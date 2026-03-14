@@ -1,4 +1,4 @@
-# azprowl
+# AzProwl
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/1cf95daf-b388-4e64-84d8-f182b011df6f" alt="azprowl - Azure Red Team Tool" width="400">
