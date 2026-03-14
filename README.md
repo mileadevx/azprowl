@@ -1,5 +1,9 @@
 # azprowl
 
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/1cf95daf-b388-4e64-84d8-f182b011df6f" alt="azprowl - Azure Red Team Tool" width="400">
+</p>
+
 All-in-one Azure red team reconnaissance platform with a browser-based web UI and headless CLI.  
 Exchanges an OAuth refresh token for ARM, Key Vault, Storage, and Graph access tokens to enumerate and extract data from Azure and Microsoft 365 environments — all from a single compiled binary with no PowerShell, Az module, or C compiler dependency.
 
