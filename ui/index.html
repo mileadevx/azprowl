@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>azprowl</title>
+  <style>
+    :root {
+      --bg:      #0d1117;
+      --surface: #161b22;
+      --overlay: #21262d;
+      --border:  #30363d;
+      --text:    #e6edf3;
+      --muted:   #8b949e;
+      --accent:  #388bfd;
+      --green:   #3fb950;
+      --red:     #f85149;
+      --yellow:  #e3b341;
+      --cyan:    #79c0ff;
+      --sidebar: 200px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ──────────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 15px; font-weight: 600; }
+    .pill {
+      font-size: 11px; font-weight: 500;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    /* ── App Layout ──────────────────────────────────────── */
+    .app { display: flex; flex: 1; overflow: hidden; height: calc(100vh - 42px); }
+
+    /* ── Sidebar ─────────────────────────────────────────── */
+    nav {
+      width: var(--sidebar);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 12px 0;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .nav-section {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 10px 14px 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--muted);
+      border-left: 2px solid transparent;
+      transition: color 0.1s, background 0.1s;
+      user-select: none;
+    }
+    .nav-item:hover   { background: var(--overlay); color: var(--text); }
+    .nav-item.active  { color: var(--text); border-left-color: var(--accent); background: var(--overlay); }
+    .nav-icon { font-size: 14px; width: 16px; text-align: center; }
+
+    /* ── Content ─────────────────────────────────────────── */
+    .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* ── Page title ──────────────────────────────────────── */
+    .page-title {
+      font-size: 16px; font-weight: 600;
+      margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ── Card ─────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .card-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-header h2 {
+      font-size: 11px; font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .card-body { padding: 16px; }
+
+    /* ── Forms ────────────────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 12px; font-weight: 500; color: var(--muted); }
+    label em { font-style: normal; color: var(--red); }
+    input, select {
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      padding: 7px 10px;
+      transition: border-color 0.12s;
+      width: 100%;
+    }
+    input[type="password"], input[data-mono] {
+      font-family: "SFMono-Regular", ui-monospace, Consolas, monospace;
+      font-size: 12px;
+    }
+    input::placeholder { color: #484f58; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    select option { background: #ffffff; color: #1a1a1a; }
+
+    /* ── Buttons ──────────────────────────────────────────── */
+    .actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    button {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 14px;
+      transition: opacity 0.12s, background 0.12s;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #1f6feb; border-color: rgba(240,246,252,0.1); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent); }
+    .btn-ghost   { background: var(--overlay); border-color: var(--border); color: var(--text); }
+    .btn-ghost:hover:not(:disabled)   { background: #30363d; }
+    .btn-danger  { background: rgba(248,81,73,0.15); border-color: rgba(248,81,73,0.4); color: var(--red); }
+    .btn-danger:hover:not(:disabled)  { background: rgba(248,81,73,0.25); }
+    .btn-sm { padding: 3px 8px; font-size: 12px; }
+
+    /* ── Status Badge ─────────────────────────────────────── */
+    .status { display: none; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 20px; }
+    .status.show     { display: inline-flex; }
+    .status.running  { background: rgba(56,139,253,0.15); border: 1px solid rgba(56,139,253,0.4); color: #58a6ff; }
+    .status.done     { background: rgba(63,185,80,0.15);  border: 1px solid rgba(63,185,80,0.4);  color: var(--green); }
+    .status.error    { background: rgba(248,81,73,0.15);  border: 1px solid rgba(248,81,73,0.4);  color: var(--red); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 11px; height: 11px; border: 2px solid rgba(88,166,255,0.3); border-top-color: #58a6ff; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+
+    /* ── Log Panel ────────────────────────────────────────── */
+    .log-meta { font-size: 12px; color: var(--muted); }
+    .log-box {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12px;
+      height: 460px;
+      line-height: 1.65;
+      overflow-y: auto;
+      padding: 12px 14px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .line        { display: block; }
+    .line-ok     { color: var(--green); }
+    .line-fail   { color: var(--red); }
+    .line-warn   { color: var(--yellow); }
+    .line-info   { color: var(--cyan); }
+    .line-banner { color: #484f58; }
+    .line-sep    { color: #3d444d; }
+    .line-plain  { color: #c9d1d9; }
+
+    /* ── Data Tables ──────────────────────────────────────── */
+    .toolbar {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .toolbar input[type="search"] {
+      width: 220px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .count-badge {
+      font-size: 11px; font-weight: 600;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 20px;
+      margin-left: auto;
+    }
+    .tbl-wrap { overflow-x: auto; border-radius: 6px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      background: var(--overlay);
+      font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      vertical-align: top;
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--overlay); }
+    .empty-row td { color: var(--muted); text-align: center; font-style: italic; padding: 24px; }
+    .badge {
+      display: inline-block;
+      font-size: 10px; font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+    .badge-green  { background: rgba(63,185,80,0.15);  border: 1px solid rgba(63,185,80,0.4);  color: var(--green); }
+    .badge-red    { background: rgba(248,81,73,0.15);  border: 1px solid rgba(248,81,73,0.4);  color: var(--red); }
+    .badge-yellow { background: rgba(227,179,65,0.15); border: 1px solid rgba(227,179,65,0.4); color: var(--yellow); }
+    .badge-gray   { background: var(--overlay);        border: 1px solid var(--border);        color: var(--muted); }
+    .badge-blue   { background: rgba(56,139,253,0.15); border: 1px solid rgba(56,139,253,0.4); color: #79beff; }
+    a.tbl-link { color: var(--accent); text-decoration: none; }
+    a.tbl-link:hover { text-decoration: underline; }
+
+    /* ── Tabs ──────────────────────────────────────────────── */
+    .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+    .tab-btn {
+      background: none; border: none; border-bottom: 2px solid transparent;
+      color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 500;
+      padding: 8px 16px; margin-bottom: -1px; transition: color 0.12s, border-color 0.12s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .jwt-box {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: "SFMono-Regular", ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      max-height: 420px;
+      overflow: auto;
+      padding: 12px 14px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .jwt-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 10px 0 4px; }
+    .jwt-section-label:first-child { margin-top: 0; }
+    .jwt-header-color  { color: #f78166; }
+    .jwt-payload-color { color: var(--cyan); }
+    .jwt-sig-color     { color: #484f58; }
+
+    /* ── Manual command blocks ──────────────────────────────── */
+    .code-block {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--cyan);
+      font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 0;
+      overflow-x: auto;
+      padding: 12px 40px 12px 14px;
+      white-space: pre;
+    }
+    .copy-code-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px 6px;
+      position: absolute;
+      right: 6px;
+      top: 6px;
+      transition: color 0.1s;
+    }
+    .copy-code-btn:hover { color: var(--text); }
+
+    /* ── Token section extras ─────────────────────────────── */
+    .token-id { font-family: monospace; font-size: 11px; color: var(--muted); }
+    .expiry-ok   { color: var(--green); }
+    .expiry-warn { color: var(--yellow); }
+    .expiry-dead { color: var(--red); }
+
+    /* ── Graph section layout ─────────────────────────────── */
+    .run-bar {
+      display: flex; align-items: flex-end; gap: 10px;
+      margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .run-bar .field { min-width: 260px; }
+    .run-bar .actions { margin-top: 0; }
+
+    @media (max-width: 700px) {
+      nav { width: 44px; }
+      .nav-item span { display: none; }
+      .nav-section { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="#8b949e"><path d="M8.878.392a1.75 1.75 0 0 0-1.756 0l-5.25 3.045A1.75 1.75 0 0 0 1 4.951v6.098c0 .624.332 1.2.872 1.514l5.25 3.045a1.75 1.75 0 0 0 1.756 0l5.25-3.045c.54-.313.872-.89.872-1.514V4.951c0-.624-.332-1.2-.872-1.514L8.878.392ZM7.875 1.69a.25.25 0 0 1 .25 0l4.63 2.685L8 6.22 3.245 4.375Zm-5.125 3.5 4.75 1.862v5.44l-4.625-2.682a.25.25 0 0 1-.125-.216V5.19Zm6.25 7.302v-5.44l4.75-1.862v5.404a.25.25 0 0 1-.125.216L9 12.492Z"/></svg>
+  <h1>azprowl</h1>
+  <span class="pill">Azure Red Team</span>
+</header>
+
+<div class="app">
+  <!-- Sidebar Navigation -->
+  <nav id="nav">
+    <div class="nav-section">Access</div>
+    <div class="nav-item active" data-section="tokens">
+      <span class="nav-icon">&#128273;</span><span>Tokens</span>
+    </div>
+    <div class="nav-item" data-section="foci">
+      <span class="nav-icon">&#128257;</span><span>FOCI Exchange</span>
+    </div>
+
+    <div class="nav-section">Key Vault</div>
+    <div class="nav-item" data-section="kvrecon">
+      <span class="nav-icon">&#128221;</span><span>KV Recon</span>
+    </div>
+
+    <div class="nav-section">Storage</div>
+    <div class="nav-item" data-section="storagerecon">
+      <span class="nav-icon">&#128230;</span><span>Storage Recon</span>
+    </div>
+
+    <div class="nav-section">Lateral Movement</div>
+    <div class="nav-item" data-section="certauth">
+      <span class="nav-icon">&#128209;</span><span>Cert Auth (PFX)</span>
+    </div>
+
+    <div class="nav-section">Graph</div>
+    <div class="nav-item" data-section="users">
+      <span class="nav-icon">&#128100;</span><span>Users</span>
+    </div>
+    <div class="nav-item" data-section="devices">
+      <span class="nav-icon">&#128187;</span><span>Devices</span>
+    </div>
+    <div class="nav-item" data-section="applications">
+      <span class="nav-icon">&#128196;</span><span>Applications</span>
+    </div>
+    <div class="nav-item" data-section="caps">
+      <span class="nav-icon">&#128737;</span><span>Cond. Access</span>
+    </div>
+    <div class="nav-item" data-section="onedrive">
+      <span class="nav-icon">&#128190;</span><span>OneDrive</span>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="content">
+
+    <!-- ═══════════════════════════════════ TOKENS ═══════════════════════════════════ -->
+    <div class="section active" id="sec-tokens">
+      <div class="page-title">&#128273; Tokens</div>
+
+      <!-- Device Code Phishing -->
+      <div class="card">
+        <div class="card-header"><h2>&#127981; Device Code Phishing</h2></div>
+        <div class="card-body">
+          <form id="dcForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label>Tenant ID <em>*</em></label>
+                <input type="text" id="dcTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Client ID</label>
+                <select id="dcClientId">
+                  <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
+                  <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
+                  <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div class="field" id="dcCustomClientIdField" style="display:none">
+                <label>Custom Client ID <em>*</em></label>
+                <input type="text" id="dcCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Scope</label>
+                <input type="text" id="dcScope" value="https://graph.microsoft.com/.default offline_access" spellcheck="false">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="dcStartBtn">&#9889; Start Device Code Flow</button>
+              <span class="status" id="dcStatus"><span class="spinner"></span><span id="dcStatusText"></span></span>
+            </div>
+          </form>
+
+          <!-- User code display (hidden until started) -->
+          <div id="dcCodeBox" style="display:none;margin-top:16px">
+            <div style="background:#010409;border:1px solid var(--border);border-radius:8px;padding:16px">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:8px">1. Open this URL in any browser (even on another device):</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+                <a id="dcVerifyLink" href="" target="_blank" rel="noopener noreferrer"
+                   style="color:var(--accent);font-size:13px;word-break:break-all"></a>
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">2. Enter this code when prompted:</div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <span id="dcUserCode"
+                  style="font-family:monospace;font-size:28px;font-weight:700;letter-spacing:4px;color:var(--cyan)"></span>
+                <button class="btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('dcUserCode').textContent)">&#128203; Copy</button>
+              </div>
+              <div id="dcMessage" style="font-size:12px;color:var(--muted);margin-top:10px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Token (manual refresh token) -->
+      <div class="card">
+        <div class="card-header"><h2>Add Token via Refresh Token</h2></div>
+        <div class="card-body">
+          <form id="addTokenForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field full">
+                <label>Refresh Token <em>*</em></label>
+                <input type="password" id="tRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Client ID <em>*</em></label>
+                <input type="text" id="tClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Tenant ID <em>*</em></label>
+                <input type="text" id="tTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="addTokenBtn">+ Add Token</button>
+              <span class="status" id="addTokenStatus">
+                <span class="spinner"></span>
+                <span id="addTokenStatusText"></span>
+              </span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- JWT Inspector -->
+      <div class="card">
+        <div class="card-header"><h2>&#128269; JWT Inspector</h2></div>
+        <div class="card-body">
+          <div class="field" style="margin-bottom:12px">
+            <label>Select Token</label>
+            <select id="jwtTokenSel" class="token-sel" onchange="renderJWT()"></select>
+          </div>
+          <div class="tabs" id="jwtTabs">
+            <button class="tab-btn active" data-tab="jwtRaw">Raw</button>
+            <button class="tab-btn" data-tab="jwtDecoded">Decoded</button>
+          </div>
+          <!-- Raw tab -->
+          <div class="tab-pane active" id="jwtRaw">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+              <span style="font-size:12px;color:var(--muted)">Access Token</span>
+              <button class="btn-ghost btn-sm" onclick="copyJWT('access')">&#128203; Copy</button>
+            </div>
+            <div class="jwt-box" id="jwtRawAccess" style="color:#8b949e">Select a token above.</div>
+            <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
+              <span style="font-size:12px;color:var(--muted)">Refresh Token</span>
+              <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">&#128203; Copy</button>
+            </div>
+            <div class="jwt-box" id="jwtRawRefresh" style="color:#8b949e">Select a token above.</div>
+          </div>
+          <!-- Decoded tab -->
+          <div class="tab-pane" id="jwtDecoded">
+            <div class="jwt-box" id="jwtDecodedBox" style="color:#8b949e">Select a token above.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Token table -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Stored Tokens</h2>
+          <button class="btn-ghost btn-sm" id="refreshTokenListBtn">&#8635; Refresh</button>
+        </div>
+        <div class="card-body">
+          <div class="tbl-wrap">
+            <table id="tokenTable">
+              <thead>
+                <tr>
+                  <th>Label</th>
+                  <th>ID</th>
+                  <th>Tenant</th>
+                  <th>Scopes</th>
+                  <th>Expires</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tokenTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ KV RECON ═════════════════════════════════ -->
+    <div class="section" id="sec-kvrecon">
+      <div class="page-title">&#128221; Key Vault Recon</div>
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <form id="kvForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field full">
+                <label>Load from stored token <span style="font-weight:400;color:#484f58">(auto-fills credentials below)</span></label>
+                <select id="kvTokenSel" class="token-sel" onchange="kvLoadStoredToken()">
+                  <option value="">— manual entry —</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label>Refresh Token <em>*</em></label>
+                <input type="password" id="kvRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Client ID <em>*</em></label>
+                <input type="text" id="kvClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Tenant ID <em>*</em></label>
+                <input type="text" id="kvTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Vault Name <span style="font-weight:400;color:#484f58">(optional)</span></label>
+                <input type="text" id="kvVaultName" placeholder="my-vault" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Output Path</label>
+                <input type="text" id="kvOutputPath" value="./KVReconOutput" spellcheck="false">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="kvRunBtn">&#9654; Run Recon</button>
+              <button type="button" class="btn-ghost" id="kvClearBtn">Clear Log</button>
+              <span class="status" id="kvStatus">
+                <span class="spinner" id="kvSpinner"></span>
+                <span id="kvStatusText"></span>
+              </span>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Output Log</h2>
+          <span class="log-meta" id="kvLogMeta"></span>
+        </div>
+        <div class="card-body">
+          <div class="log-box" id="kvLog" role="log" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════ STORAGE RECON ══════════════════════════ -->
+    <div class="section" id="sec-storagerecon">
+      <div class="page-title">&#128230; Storage Recon</div>
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <form id="storageForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field full">
+                <label>Load from stored token <span style="font-weight:400;color:#484f58">(auto-fills credentials below)</span></label>
+                <select id="storageTokenSel" class="token-sel" onchange="storageLoadStoredToken()">
+                  <option value="">&#8212; manual entry &#8212;</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label>Refresh Token <em>*</em></label>
+                <input type="password" id="storageRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Client ID <em>*</em></label>
+                <input type="text" id="storageClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Tenant ID <em>*</em></label>
+                <input type="text" id="storageTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Storage Account Name <span style="font-weight:400;color:#484f58">(optional filter)</span></label>
+                <input type="text" id="storageAccountName" placeholder="mystorageaccount" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Output Path</label>
+                <input type="text" id="storageOutputPath" value="./StorageReconOutput" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                  <input type="checkbox" id="storageListBlobs" style="width:auto">
+                  Enumerate blobs within containers (slower, more detailed)
+                </label>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="storageRunBtn">&#9654; Run Recon</button>
+              <button type="button" class="btn-ghost" id="storageClearBtn">Clear Log</button>
+              <span class="status" id="storageStatus">
+                <span class="spinner" id="storageSpinner"></span>
+                <span id="storageStatusText"></span>
+              </span>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Output Log</h2>
+          <span class="log-meta" id="storageLogMeta"></span>
+        </div>
+        <div class="card-body">
+          <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════ CERT AUTH ══════════════════════════ -->
+    <div class="section" id="sec-certauth">
+      <div class="page-title">&#128209; Cert Auth (PFX)</div>
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Authenticate as an app registration using a stolen PFX certificate (OAuth 2.0 <strong>client credentials</strong> + signed JWT client assertion). The resulting access token is saved to the token store.</p>
+          <form id="certForm" autocomplete="off" enctype="multipart/form-data">
+            <div class="form-grid">
+              <div class="field full">
+                <label>PFX File <em>*</em></label>
+                <input type="file" id="certPfxFile" accept=".pfx,.p12" style="padding:6px 10px;cursor:pointer">
+              </div>
+              <div class="field">
+                <label>PFX Password <span style="font-weight:400;color:#484f58">(leave blank if none)</span></label>
+                <input type="password" id="certPfxPassword" placeholder="password" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Client ID <em>*</em></label>
+                <input type="text" id="certClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Tenant ID <em>*</em></label>
+                <input type="text" id="certTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Scope <em>*</em></label>
+                <select id="certScopePreset" onchange="certScopePresetChange()">
+                  <option value="https://management.azure.com/.default">Azure Management (ARM)</option>
+                  <option value="https://graph.microsoft.com/.default">Microsoft Graph</option>
+                  <option value="https://vault.azure.net/.default">Key Vault</option>
+                  <option value="https://storage.azure.com/.default">Azure Storage</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div class="field full" id="certCustomScopeField" style="display:none">
+                <label>Custom Scope</label>
+                <input type="text" id="certCustomScope" placeholder="https://resource.azure.com/.default" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Label <span style="font-weight:400;color:#484f58">(optional — auto-derived from token if blank)</span></label>
+                <input type="text" id="certLabel" placeholder="e.g. corp-app-arm" spellcheck="false">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="certAuthBtn">&#128273; Authenticate</button>
+              <span class="status" id="certStatus"><span class="spinner"></span><span id="certStatusText"></span></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Result card (hidden until auth succeeds) -->
+      <div class="card" id="certResultCard" style="display:none;margin-top:16px">
+        <div class="card-header"><h2>&#10003; Token Acquired</h2></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field" style="grid-column:1/-1">
+              <label>Saved as</label>
+              <div id="certResultLabel" style="font-size:13px;padding:4px 0;font-family:monospace"></div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label>Access Token (preview)</label>
+              <div class="jwt-box" id="certAccessTokenBox" style="max-height:120px"></div>
+            </div>
+            <div class="field">
+              <label>Expires In</label>
+              <div id="certExpiresIn" style="font-size:13px;padding:4px 0"></div>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:8px">
+            <button class="btn-ghost" onclick="certCopyToken()">&#128203; Copy Access Token</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manual command reference card -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <h2>&#128196; Manual Commands</h2>
+          <span style="font-size:11px;color:var(--muted)">Updates as you fill in the form above</span>
+        </div>
+        <div class="card-body">
+          <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Use these if you prefer to run the authentication manually in PowerShell instead of through the web UI.</p>
+
+          <div style="margin-bottom:16px">
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Microsoft Graph (Connect-MgGraph)</div>
+            <div style="position:relative">
+              <pre id="cmdMgGraph" class="code-block"></pre>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdMgGraph')" title="Copy">&#128203;</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:16px">
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Azure PowerShell (Connect-AzAccount)</div>
+            <div style="position:relative">
+              <pre id="cmdAzAccount" class="code-block"></pre>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdAzAccount')" title="Copy">&#128203;</button>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Raw REST token request (PowerShell)</div>
+            <div style="position:relative">
+              <pre id="cmdRawRest" class="code-block"></pre>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdRawRest')" title="Copy">&#128203;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ USERS ════════════════════════════════════ -->
+    <div class="section" id="sec-users">
+      <div class="page-title">&#128100; Users</div>
+      <div class="run-bar">
+        <div class="field">
+          <label>Token</label>
+          <select id="usersTokenSel" class="token-sel"></select>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="usersRunBtn">&#9654; Enumerate</button>
+        </div>
+        <span class="status" id="usersStatus"><span class="spinner"></span><span id="usersStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
+        <span class="count-badge" id="usersCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Display Name</th><th>UPN</th><th>Job Title</th><th>Department</th><th>Mail</th><th>Enabled</th><th>Created</th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ DEVICES ══════════════════════════════════ -->
+    <div class="section" id="sec-devices">
+      <div class="page-title">&#128187; Devices</div>
+      <div class="run-bar">
+        <div class="field">
+          <label>Token</label>
+          <select id="devicesTokenSel" class="token-sel"></select>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="devicesRunBtn">&#9654; Enumerate</button>
+        </div>
+        <span class="status" id="devicesStatus"><span class="spinner"></span><span id="devicesStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
+        <span class="count-badge" id="devicesCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Display Name</th><th>OS</th><th>Version</th><th>Compliant</th><th>Managed</th><th>Trust Type</th><th>Last Sign-in</th></tr></thead>
+          <tbody id="devicesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ APPLICATIONS ═════════════════════════════ -->
+    <div class="section" id="sec-applications">
+      <div class="page-title">&#128196; Applications</div>
+      <div class="run-bar">
+        <div class="field">
+          <label>Token</label>
+          <select id="appsTokenSel" class="token-sel"></select>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="appsRunBtn">&#9654; Enumerate</button>
+        </div>
+        <span class="status" id="appsStatus"><span class="spinner"></span><span id="appsStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
+        <span class="count-badge" id="appsCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Display Name</th><th>App ID</th><th>Sign-in Audience</th><th>Publisher Domain</th><th>Created</th></tr></thead>
+          <tbody id="appsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ APP ROLES ════════════════════════════════ -->
+    <div class="section" id="sec-approles">
+      <div class="page-title">&#128275; App Role Assignments</div>
+      <div class="run-bar">
+        <div class="field">
+          <label>Token</label>
+          <select id="approlesTokenSel" class="token-sel"></select>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="approlesRunBtn">&#9654; Enumerate</button>
+        </div>
+        <span class="status" id="approlesStatus"><span class="spinner"></span><span id="approlesStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="approlesSearch" placeholder="Filter..." oninput="filterTable('approlesBody',this.value)">
+        <span class="count-badge" id="approlesCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Principal Name</th><th>Principal Type</th><th>Resource</th><th>Role ID</th><th>Assigned At</th></tr></thead>
+          <tbody id="approlesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ CAPs ═════════════════════════════════════ -->
+    <div class="section" id="sec-caps">
+      <div class="page-title">&#128737; Conditional Access Policies</div>
+      <div class="run-bar">
+        <div class="field">
+          <label>Token</label>
+          <select id="capsTokenSel" class="token-sel"></select>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="capsRunBtn">&#9654; Enumerate</button>
+        </div>
+        <span class="status" id="capsStatus"><span class="spinner"></span><span id="capsStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
+        <span class="count-badge" id="capsCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Display Name</th><th>State</th><th>Include Users</th><th>Include Apps</th><th>Grant Controls</th><th>Created</th></tr></thead>
+          <tbody id="capsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ ONEDRIVE ═════════════════════════════════ -->
+    <div class="section" id="sec-onedrive">
+      <div class="page-title">&#128190; OneDrive Files</div>
+      <div class="run-bar">
+        <div class="field">
+          <label>Token</label>
+          <select id="onedriveTokenSel" class="token-sel"></select>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" id="onedriveRunBtn">&#9654; Enumerate</button>
+        </div>
+        <span class="status" id="onedriveStatus"><span class="spinner"></span><span id="onedriveStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="onedriveSearch" placeholder="Filter..." oninput="filterTable('onedriveBody',this.value)">
+        <span class="count-badge" id="onedriveCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Last Modified</th><th>View</th><th>Download</th></tr></thead>
+          <tbody id="onedriveBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ FOCI ═══════════════════════════════════════════ -->
+    <div class="section" id="sec-foci">
+      <div class="page-title">&#128257; FOCI Token Exchange</div>
+      <div class="card">
+        <div class="card-header"><h2>Exchange Refresh Token</h2></div>
+        <div class="card-body">
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Use a stored refresh token with a different client ID to obtain a new access token scoped to a different resource (Family of Client IDs).</p>
+          <form id="fociForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label>Source Refresh Token <em>*</em></label>
+                <select id="fociTokenSel" class="token-sel"></select>
+              </div>
+              <div class="field">
+                <label>Target Client ID <em>*</em></label>
+                <select id="fociClientId">
+                  <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
+                  <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
+                  <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
+                  <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (ab9b8c07)</option>
+                  <option value="57fcbcfa-7cee-4eb1-8b25-12d2030b4ee0">Teams (57fcbcfa)</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div class="field" id="fociCustomClientIdField" style="display:none">
+                <label>Custom Client ID <em>*</em></label>
+                <input type="text" id="fociCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Scope <em>*</em></label>
+                <select id="fociScopePreset" onchange="fociScopePresetChange()">
+                  <option value="https://management.azure.com/.default offline_access">Azure Management</option>
+                  <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph</option>
+                  <option value="https://vault.azure.net/.default offline_access">Key Vault</option>
+                  <option value="https://storage.azure.com/.default offline_access">Azure Storage</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div class="field full" id="fociCustomScopeField" style="display:none">
+                <label>Custom Scope</label>
+                <input type="text" id="fociCustomScope" placeholder="https://resource.azure.com/.default" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Label (optional)</label>
+                <input type="text" id="fociLabel" placeholder="e.g. arm-token-from-graph" spellcheck="false">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="fociExchangeBtn">&#128257; Exchange Token</button>
+              <span class="status" id="fociStatus"><span class="spinner"></span><span id="fociStatusText"></span></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Result card (hidden until exchange succeeds) -->
+      <div class="card" id="fociResultCard" style="display:none;margin-top:16px">
+        <div class="card-header"><h2>&#10003; New Token</h2></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field" style="grid-column:1/-1">
+              <label>Access Token (preview)</label>
+              <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px"></div>
+            </div>
+            <div class="field">
+              <label>Expires In</label>
+              <div id="fociExpiresIn" style="font-size:13px;padding:4px 0"></div>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:8px">
+            <button class="btn-ghost" onclick="fociCopyToken()">&#128203; Copy Access Token</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .content -->
+</div><!-- .app -->
+
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════════
+   NAV
+   ════════════════════════════════════════════════════════════════════ */
+(function initNav() {
+  const items = document.querySelectorAll('.nav-item');
+  items.forEach(function(item) {
+    item.addEventListener('click', function() {
+      items.forEach(function(i) { i.classList.remove('active'); });
+      item.classList.add('active');
+      const id = item.dataset.section;
+      document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+      document.getElementById('sec-' + id).classList.add('active');
+      if (id !== 'tokens' && id !== 'kvrecon' && id !== 'storagerecon') {
+        refreshTokenSelectors();
+      }
+    });
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   UTILITIES
+   ════════════════════════════════════════════════════════════════════ */
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function fmt(v) { return (v == null || v === '') ? '<span style="color:#484f58">—</span>' : esc(v); }
+
+function fmtDate(s) {
+  if (!s) return '<span style="color:#484f58">—</span>';
+  try { return esc(new Date(s).toLocaleString()); } catch(_) { return esc(s); }
+}
+
+function fmtSize(bytes) {
+  if (bytes == null) return '—';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(2) + ' MB';
+}
+
+function boolBadge(v) {
+  if (v === true  || v === 'true')  return '<span class="badge badge-green">Yes</span>';
+  if (v === false || v === 'false') return '<span class="badge badge-red">No</span>';
+  return '<span class="badge badge-gray">Unknown</span>';
+}
+
+function showStatus(prefix, state, text) {
+  var el   = document.getElementById(prefix + 'Status');
+  var txt  = document.getElementById(prefix + 'StatusText');
+  el.className      = 'status show ' + state;
+  txt.textContent   = text;
+  var sp = el.querySelector('.spinner');
+  if (sp) sp.style.display = (state === 'running') ? 'inline-block' : 'none';
+}
+
+function hideStatus(prefix) {
+  var el = document.getElementById(prefix + 'Status');
+  if (el) el.className = 'status';
+}
+
+window.filterTable = function(tbodyId, q) {
+  q = q.toLowerCase();
+  var rows = document.getElementById(tbodyId).querySelectorAll('tr:not(.empty-row)');
+  var count = 0;
+  rows.forEach(function(row) {
+    var match = row.textContent.toLowerCase().includes(q);
+    row.style.display = match ? '' : 'none';
+    if (match) count++;
+  });
+  // update count badge based on parent section
+  var countEl = document.querySelector('[id$="Count"]');
+  // find domain-specific count element
+  var prefix = tbodyId.replace('Body','');
+  var cntEl = document.getElementById(prefix + 'Count');
+  if (cntEl) cntEl.textContent = count + ' result' + (count !== 1 ? 's' : '');
+};
+
+function setCount(prefix, n) {
+  var el = document.getElementById(prefix + 'Count');
+  if (el) el.textContent = n + ' result' + (n !== 1 ? 's' : '');
+}
+
+function emptyRow(cols, msg) {
+  return '<tr class="empty-row"><td colspan="' + cols + '">' + esc(msg) + '</td></tr>';
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   DEVICE CODE FLOW
+   ════════════════════════════════════════════════════════════════════ */
+(function initDeviceCode() {
+  var clientSel = document.getElementById('dcClientId');
+  var customField = document.getElementById('dcCustomClientIdField');
+
+  clientSel.addEventListener('change', function() {
+    customField.style.display = clientSel.value === 'custom' ? 'flex' : 'none';
+  });
+
+  document.getElementById('dcForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var tenantId = document.getElementById('dcTenantId').value.trim();
+    var clientId = clientSel.value === 'custom'
+      ? document.getElementById('dcCustomClientId').value.trim()
+      : clientSel.value;
+    var scope = document.getElementById('dcScope').value.trim() || 'https://graph.microsoft.com/.default offline_access';
+
+    if (!tenantId || !clientId) {
+      alert('Tenant ID and Client ID are required.');
+      return;
+    }
+
+    var btn = document.getElementById('dcStartBtn');
+    btn.disabled = true;
+    document.getElementById('dcCodeBox').style.display = 'none';
+    showStatus('dc', 'running', 'Requesting device code…');
+
+    var startResp;
+    try {
+      var r = await fetch('/api/devicecode/start', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({tenantId, clientId, scope}),
+      });
+      startResp = await r.json();
+      if (!r.ok) throw new Error(startResp.error || r.statusText);
+    } catch(e) {
+      showStatus('dc', 'error', '\u2717 ' + e.message);
+      btn.disabled = false;
+      return;
+    }
+
+    // Show the user code.
+    document.getElementById('dcUserCode').textContent = startResp.userCode;
+    var link = document.getElementById('dcVerifyLink');
+    link.href = startResp.verificationUri;
+    link.textContent = startResp.verificationUri;
+    document.getElementById('dcMessage').textContent = startResp.message || '';
+    document.getElementById('dcCodeBox').style.display = 'block';
+    showStatus('dc', 'running', 'Waiting for authentication…');
+
+    // Stream result via SSE.
+    var es = new EventSource('/api/devicecode/stream/' + startResp.sessionId);
+
+    es.addEventListener('done', async function(ev) {
+      es.close();
+      var token;
+      try { token = JSON.parse(ev.data); } catch(_) {}
+      document.getElementById('dcCodeBox').style.display = 'none';
+      showStatus('dc', 'done', '\u2713 Token saved' + (token && token.label ? ' — ' + token.label : ''));
+      document.getElementById('dcForm').reset();
+      customField.style.display = 'none';
+      btn.disabled = false;
+      await loadTokens();
+      refreshTokenSelectors();
+    });
+
+    es.addEventListener('error', function(ev) {
+      es.close();
+      var msg = 'Authentication failed';
+      try { msg = JSON.parse(ev.data).error || msg; } catch(_) {}
+      showStatus('dc', 'error', '\u2717 ' + msg);
+      document.getElementById('dcCodeBox').style.display = 'none';
+      btn.disabled = false;
+    });
+
+    es.onerror = function() {
+      // Only treat as error if stream hasn't completed normally.
+      if (es.readyState === EventSource.CLOSED) return;
+      es.close();
+      showStatus('dc', 'error', '\u2717 Stream disconnected');
+      btn.disabled = false;
+    };
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   TOKEN STORE
+   ════════════════════════════════════════════════════════════════════ */
+var storedTokens = [];
+
+async function loadTokens() {
+  try {
+    var r = await fetch('/api/tokens');
+    if (!r.ok) throw new Error(await r.text());
+    storedTokens = await r.json() || [];
+  } catch(e) {
+    storedTokens = [];
+    console.error('loadTokens:', e);
+  }
+  renderTokenTable();
+}
+
+function renderTokenTable() {
+  var tbody = document.getElementById('tokenTbody');
+  if (!storedTokens || storedTokens.length === 0) {
+    tbody.innerHTML = emptyRow(6, 'No tokens stored yet. Add one above.');
+    return;
+  }
+  var html = '';
+  storedTokens.forEach(function(t) {
+    var exp = '';
+    var now = Date.now();
+    if (t.expiresAt) {
+      var ms = new Date(t.expiresAt).getTime() - now;
+      var cls = ms < 0 ? 'expiry-dead' : ms < 300000 ? 'expiry-warn' : 'expiry-ok';
+      var label = ms < 0 ? 'Expired' : 'Expires ' + new Date(t.expiresAt).toLocaleTimeString();
+      exp = '<span class="' + cls + '">' + esc(label) + '</span>';
+    }
+    html += '<tr>' +
+      '<td><strong>' + esc(t.label || 'unknown') + '</strong></td>' +
+      '<td><span class="token-id">' + esc((t.id||'').substring(0,8)) + '…</span></td>' +
+      '<td>' + fmt(t.tenantId) + '</td>' +
+      '<td>' + fmt(t.scopes) + '</td>' +
+      '<td>' + (exp || '—') + '</td>' +
+      '<td style="white-space:nowrap">' +
+        '<button class="btn-ghost btn-sm" onclick="doRefreshToken(' + JSON.stringify(t.id) + ')">&#8635;</button> ' +
+        '<button class="btn-danger btn-sm" onclick="doDeleteToken(' + JSON.stringify(t.id) + ')">&#128465;</button>' +
+      '</td></tr>';
+  });
+  tbody.innerHTML = html;
+}
+
+function refreshTokenSelectors() {
+  var sels = document.querySelectorAll('.token-sel');
+  sels.forEach(function(sel) {
+    var prev = sel.value;
+    sel.innerHTML = '<option value="">— select a token —</option>';
+    storedTokens.forEach(function(t) {
+      var opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = (t.label || 'unknown') + ' [' + (t.id||'').substring(0,8) + ']';
+      sel.appendChild(opt);
+    });
+    sel.value = prev;
+  });
+  // KV selector has its own blank label.
+  var kvSel = document.getElementById('kvTokenSel');
+  if (kvSel) {
+    var prevKV = kvSel.value;
+    kvSel.innerHTML = '<option value="">\u2014 manual entry \u2014</option>';
+    storedTokens.forEach(function(t) {
+      var opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = (t.label || 'unknown') + ' [' + (t.id||'').substring(0,8) + ']';
+      kvSel.appendChild(opt);
+    });
+    kvSel.value = prevKV;
+  }
+  // Re-render JWT inspector if a token is selected.
+  if (typeof renderJWT === 'function') renderJWT();
+}
+
+window.doDeleteToken = async function(id) {
+  if (!confirm('Delete this token?')) return;
+  try {
+    var r = await fetch('/api/tokens/' + encodeURIComponent(id), { method: 'DELETE' });
+    if (!r.ok) throw new Error(await r.text());
+    await loadTokens();
+    refreshTokenSelectors();
+  } catch(e) { alert('Delete failed: ' + e.message); }
+};
+
+window.doRefreshToken = async function(id) {
+  try {
+    var r = await fetch('/api/tokens/' + encodeURIComponent(id) + '/refresh', { method: 'POST' });
+    if (!r.ok) throw new Error(await r.text());
+    await loadTokens();
+    refreshTokenSelectors();
+  } catch(e) { alert('Refresh failed: ' + e.message); }
+};
+
+document.getElementById('refreshTokenListBtn').addEventListener('click', async function() {
+  await loadTokens();
+  refreshTokenSelectors();
+});
+
+// Add Token form
+document.getElementById('addTokenForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  var btn = document.getElementById('addTokenBtn');
+  btn.disabled = true;
+  showStatus('addToken', 'running', 'Exchanging…');
+
+  var body = {
+    refreshToken: document.getElementById('tRefreshToken').value.trim(),
+    clientId:     document.getElementById('tClientId').value.trim(),
+    tenantId:     document.getElementById('tTenantId').value.trim(),
+  };
+  if (!body.refreshToken || !body.clientId || !body.tenantId) {
+    showStatus('addToken', 'error', 'All fields required');
+    btn.disabled = false;
+    return;
+  }
+  try {
+    var r = await fetch('/api/tokens', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    var t = await r.json();
+    showStatus('addToken', 'done', '\u2713 Saved as "' + (t.label||'unknown') + '"');
+    document.getElementById('addTokenForm').reset();
+    await loadTokens();
+    refreshTokenSelectors();
+  } catch(e) {
+    showStatus('addToken', 'error', '\u2717 ' + e.message);
+  }
+  btn.disabled = false;
+});
+
+/* ════════════════════════════════════════════════════════════════════
+   JWT INSPECTOR
+   ════════════════════════════════════════════════════════════════════ */
+(function initJWTInspector() {
+  // Tab switching.
+  document.getElementById('jwtTabs').addEventListener('click', function(e) {
+    var btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    document.querySelectorAll('#jwtTabs .tab-btn').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    var target = btn.dataset.tab;
+    document.getElementById('jwtRaw').classList.toggle('active', target === 'jwtRaw');
+    document.getElementById('jwtDecoded').classList.toggle('active', target === 'jwtDecoded');
+  });
+})();
+
+function decodeJWTPart(b64url) {
+  try {
+    var s = b64url.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    return JSON.parse(atob(s));
+  } catch(_) { return null; }
+}
+
+window.renderJWT = function() {
+  var id = document.getElementById('jwtTokenSel').value;
+  var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
+
+  var rawAccess  = document.getElementById('jwtRawAccess');
+  var rawRefresh = document.getElementById('jwtRawRefresh');
+  var decoded    = document.getElementById('jwtDecodedBox');
+
+  if (!t) {
+    rawAccess.textContent  = 'Select a token above.';
+    rawRefresh.textContent = 'Select a token above.';
+    decoded.innerHTML      = 'Select a token above.';
+    return;
+  }
+
+  rawAccess.textContent  = t.accessToken  || '(none)';
+  rawRefresh.textContent = t.refreshToken || '(none)';
+
+  // Decode the access token JWT.
+  var parts = (t.accessToken || '').split('.');
+  if (parts.length < 2) {
+    decoded.innerHTML = '<span style="color:var(--muted)">Access token is not a JWT.</span>';
+    return;
+  }
+  var header  = decodeJWTPart(parts[0]);
+  var payload = decodeJWTPart(parts[1]);
+  var html = '';
+  html += '<div class="jwt-section-label">Header</div>';
+  html += '<span class="jwt-header-color">' + esc(JSON.stringify(header, null, 2)) + '</span>';
+  html += '\n<div class="jwt-section-label" style="margin-top:12px">Payload</div>';
+  html += '<span class="jwt-payload-color">' + esc(JSON.stringify(payload, null, 2)) + '</span>';
+  html += '\n<div class="jwt-section-label" style="margin-top:12px">Signature</div>';
+  html += '<span class="jwt-sig-color">' + esc(parts[2] || '') + '</span>';
+  decoded.innerHTML = html;
+};
+
+window.copyJWT = function(which) {
+  var id = document.getElementById('jwtTokenSel').value;
+  var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
+  if (!t) return;
+  var val = which === 'access' ? (t.accessToken || '') : (t.refreshToken || '');
+  navigator.clipboard.writeText(val).catch(function() {
+    prompt('Copy this token:', val);
+  });
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   KV TOKEN AUTO-FILL
+   ════════════════════════════════════════════════════════════════════ */
+window.kvLoadStoredToken = function() {
+  var id = document.getElementById('kvTokenSel').value;
+  var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
+  if (!t) return;
+  document.getElementById('kvRefreshToken').value = t.refreshToken || '';
+  document.getElementById('kvClientId').value     = t.clientId    || '';
+  document.getElementById('kvTenantId').value     = t.tenantId    || '';
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   KV RECON (log streaming)
+   ════════════════════════════════════════════════════════════════════ */
+(function initKVRecon() {
+  var logEl    = document.getElementById('kvLog');
+  var logMeta  = document.getElementById('kvLogMeta');
+  var runBtn   = document.getElementById('kvRunBtn');
+  var clearBtn = document.getElementById('kvClearBtn');
+  var lineCount = 0;
+  var activeES  = null;
+  var startTime = null;
+  var timerIv   = null;
+
+  function classifyLine(t) {
+    if (t.startsWith('[+]'))                            return 'line-ok';
+    if (t.startsWith('[-]'))                            return 'line-fail';
+    if (t.startsWith('[!]'))                            return 'line-warn';
+    if (t.startsWith('[*]'))                            return 'line-info';
+    if (t.startsWith('###') || t.startsWith('# '))     return 'line-banner';
+    if (t.startsWith('===') || t.startsWith('   ===')) return 'line-sep';
+    return 'line-plain';
+  }
+
+  function appendLine(text) {
+    lineCount++;
+    var span = document.createElement('span');
+    span.className   = 'line ' + classifyLine(text);
+    span.textContent = text;
+    logEl.appendChild(span);
+    logEl.appendChild(document.createTextNode('\n'));
+    logEl.scrollTop = logEl.scrollHeight;
+    logMeta.textContent = lineCount + ' lines';
+  }
+
+  clearBtn.addEventListener('click', function() {
+    logEl.textContent = '';
+    lineCount = 0;
+    logMeta.textContent = '';
+    hideStatus('kv');
+  });
+
+  document.getElementById('kvForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var refreshToken = document.getElementById('kvRefreshToken').value.trim();
+    var clientId     = document.getElementById('kvClientId').value.trim();
+    var tenantId     = document.getElementById('kvTenantId').value.trim();
+    var vaultName    = document.getElementById('kvVaultName').value.trim();
+    var outputPath   = document.getElementById('kvOutputPath').value.trim() || './KVReconOutput';
+
+    if (!refreshToken || !clientId || !tenantId) {
+      alert('Refresh Token, Client ID, and Tenant ID are required.');
+      return;
+    }
+    if (activeES) { activeES.close(); activeES = null; }
+
+    runBtn.disabled     = true;
+    logEl.textContent   = '';
+    lineCount = 0;
+    logMeta.textContent = '';
+    startTime = Date.now();
+    clearInterval(timerIv);
+    timerIv = setInterval(function() {
+      var s = ((Date.now() - startTime)/1000).toFixed(0);
+      document.getElementById('kvStatusText').textContent = 'Running \u2014 ' + s + 's';
+    }, 1000);
+    showStatus('kv', 'running', 'Running \u2014 0s');
+
+    try {
+      var resp = await fetch('/run', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({refreshToken,clientId,tenantId,vaultName,outputPath}),
+      });
+      if (!resp.ok) {
+        clearInterval(timerIv);
+        appendLine('[-] Server error: ' + await resp.text());
+        showStatus('kv', 'error', '\u2717 Error');
+        runBtn.disabled = false;
+        return;
+      }
+      var data = await resp.json();
+      activeES = new EventSource('/stream/' + data.id);
+      activeES.onmessage = function(ev) {
+        try { appendLine(JSON.parse(ev.data)); } catch(_) { appendLine(ev.data); }
+      };
+      activeES.addEventListener('done', function() {
+        activeES.close(); activeES = null;
+        clearInterval(timerIv);
+        var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
+        showStatus('kv', 'done', '\u2713 Complete \u2014 ' + elapsed + 's');
+        runBtn.disabled = false;
+      });
+      activeES.onerror = function() {
+        if (activeES) { activeES.close(); activeES = null; }
+        clearInterval(timerIv);
+        showStatus('kv', 'error', '\u2717 Connection lost');
+        runBtn.disabled = false;
+      };
+    } catch(err) {
+      clearInterval(timerIv);
+      appendLine('[-] ' + err.message);
+      showStatus('kv', 'error', '\u2717 Error');
+      runBtn.disabled = false;
+    }
+  });
+})();
+
+/* ══ STORAGE RECON ══ */
+window.storageLoadStoredToken = function() {
+  var sel = document.getElementById('storageTokenSel');
+  var t = storedTokens.find(function(x) { return x.id === sel.value; });
+  if (!t) return;
+  document.getElementById('storageRefreshToken').value = t.refreshToken || '';
+  document.getElementById('storageClientId').value     = t.clientId    || '';
+  document.getElementById('storageTenantId').value     = t.tenantId    || '';
+};
+
+(function initStorageRecon() {
+  var logEl    = document.getElementById('storageLog');
+  var logMeta  = document.getElementById('storageLogMeta');
+  var runBtn   = document.getElementById('storageRunBtn');
+  var clearBtn = document.getElementById('storageClearBtn');
+  var lineCount = 0;
+  var activeES  = null;
+  var startTime = null;
+  var timerIv   = null;
+
+  function classifyLine(t) {
+    if (t.startsWith('[+]'))                            return 'line-ok';
+    if (t.startsWith('[-]'))                            return 'line-fail';
+    if (t.startsWith('[!]'))                            return 'line-warn';
+    if (t.startsWith('[*]'))                            return 'line-info';
+    if (t.startsWith('###') || t.startsWith('# '))     return 'line-banner';
+    if (t.startsWith('===') || t.startsWith('   ===')) return 'line-sep';
+    return 'line-plain';
+  }
+
+  function appendLine(text) {
+    lineCount++;
+    var span = document.createElement('span');
+    span.className   = 'line ' + classifyLine(text);
+    span.textContent = text;
+    logEl.appendChild(span);
+    logEl.appendChild(document.createTextNode('\n'));
+    logEl.scrollTop = logEl.scrollHeight;
+    logMeta.textContent = lineCount + ' lines';
+  }
+
+  clearBtn.addEventListener('click', function() {
+    logEl.textContent = '';
+    lineCount = 0;
+    logMeta.textContent = '';
+    hideStatus('storage');
+  });
+
+  document.getElementById('storageForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var refreshToken      = document.getElementById('storageRefreshToken').value.trim();
+    var clientId          = document.getElementById('storageClientId').value.trim();
+    var tenantId          = document.getElementById('storageTenantId').value.trim();
+    var storageAccountName = document.getElementById('storageAccountName').value.trim();
+    var outputPath        = document.getElementById('storageOutputPath').value.trim() || './StorageReconOutput';
+    var listBlobs         = document.getElementById('storageListBlobs').checked;
+
+    if (!refreshToken || !clientId || !tenantId) {
+      alert('Refresh Token, Client ID, and Tenant ID are required.');
+      return;
+    }
+    if (activeES) { activeES.close(); activeES = null; }
+
+    runBtn.disabled     = true;
+    logEl.textContent   = '';
+    lineCount = 0;
+    logMeta.textContent = '';
+    startTime = Date.now();
+    clearInterval(timerIv);
+    timerIv = setInterval(function() {
+      var s = ((Date.now() - startTime)/1000).toFixed(0);
+      document.getElementById('storageStatusText').textContent = 'Running \u2014 ' + s + 's';
+    }, 1000);
+    showStatus('storage', 'running', 'Running \u2014 0s');
+
+    try {
+      var resp = await fetch('/storage-run', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({refreshToken,clientId,tenantId,storageAccountName,outputPath,listBlobs}),
+      });
+      if (!resp.ok) {
+        clearInterval(timerIv);
+        appendLine('[-] Server error: ' + await resp.text());
+        showStatus('storage', 'error', '\u2717 Error');
+        runBtn.disabled = false;
+        return;
+      }
+      var data = await resp.json();
+      activeES = new EventSource('/storage-stream/' + data.id);
+      activeES.onmessage = function(ev) {
+        try { appendLine(JSON.parse(ev.data)); } catch(_) { appendLine(ev.data); }
+      };
+      activeES.addEventListener('done', function() {
+        activeES.close(); activeES = null;
+        clearInterval(timerIv);
+        var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
+        showStatus('storage', 'done', '\u2713 Complete \u2014 ' + elapsed + 's');
+        runBtn.disabled = false;
+      });
+      activeES.onerror = function() {
+        if (activeES) { activeES.close(); activeES = null; }
+        clearInterval(timerIv);
+        showStatus('storage', 'error', '\u2717 Connection lost');
+        runBtn.disabled = false;
+      };
+    } catch(err) {
+      clearInterval(timerIv);
+      appendLine('[-] ' + err.message);
+      showStatus('storage', 'error', '\u2717 Error');
+      runBtn.disabled = false;
+    }
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   GRAPH SECTIONS — generic runner
+   ════════════════════════════════════════════════════════════════════ */
+async function runGraphSection(cfg) {
+  // cfg: { endpoint, selId, btnId, statusPrefix, bodyId, countId, renderFn }
+  var tokenId = document.getElementById(cfg.selId).value;
+  if (!tokenId) { alert('Please select a token first.'); return; }
+
+  var btn = document.getElementById(cfg.btnId);
+  btn.disabled = true;
+  showStatus(cfg.statusPrefix, 'running', 'Enumerating…');
+
+  try {
+    var r = await fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ tokenId: tokenId }),
+    });
+    if (!r.ok) {
+      var msg = await r.text();
+      try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+      throw new Error(msg);
+    }
+    var data = await r.json();
+    var rows = Array.isArray(data) ? data : [];
+    cfg.renderFn(rows);
+    setCount(cfg.statusPrefix, rows.length);
+    showStatus(cfg.statusPrefix, 'done', '\u2713 ' + rows.length + ' result' + (rows.length!==1?'s':''));
+  } catch(e) {
+    showStatus(cfg.statusPrefix, 'error', '\u2717 ' + e.message);
+    document.getElementById(cfg.bodyId).innerHTML = emptyRow(10, 'Error: ' + e.message);
+    setCount(cfg.statusPrefix, 0);
+  }
+  btn.disabled = false;
+}
+
+/* ── Users ──────────────────────────────────────────────── */
+document.getElementById('usersRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/graph/users',
+    selId:         'usersTokenSel',
+    btnId:         'usersRunBtn',
+    statusPrefix:  'users',
+    bodyId:        'usersBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(u) {
+        html += '<tr>' +
+          '<td>' + fmt(u.displayName) + '</td>' +
+          '<td>' + fmt(u.userPrincipalName) + '</td>' +
+          '<td>' + fmt(u.jobTitle) + '</td>' +
+          '<td>' + fmt(u.department) + '</td>' +
+          '<td>' + fmt(u.mail) + '</td>' +
+          '<td>' + boolBadge(u.accountEnabled) + '</td>' +
+          '<td>' + fmtDate(u.createdDateTime) + '</td></tr>';
+      });
+      document.getElementById('usersBody').innerHTML = html || emptyRow(7, 'No users returned.');
+    }
+  });
+});
+
+/* ── Devices ────────────────────────────────────────────── */
+document.getElementById('devicesRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/graph/devices',
+    selId:         'devicesTokenSel',
+    btnId:         'devicesRunBtn',
+    statusPrefix:  'devices',
+    bodyId:        'devicesBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(d) {
+        html += '<tr>' +
+          '<td>' + fmt(d.displayName) + '</td>' +
+          '<td>' + fmt(d.operatingSystem) + '</td>' +
+          '<td>' + fmt(d.operatingSystemVersion) + '</td>' +
+          '<td>' + boolBadge(d.isCompliant) + '</td>' +
+          '<td>' + boolBadge(d.isManaged) + '</td>' +
+          '<td>' + fmt(d.trustType) + '</td>' +
+          '<td>' + fmtDate(d.approximateLastSignInDateTime) + '</td></tr>';
+      });
+      document.getElementById('devicesBody').innerHTML = html || emptyRow(7, 'No devices returned.');
+    }
+  });
+});
+
+/* ── Applications ───────────────────────────────────────── */
+document.getElementById('appsRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/graph/applications',
+    selId:         'appsTokenSel',
+    btnId:         'appsRunBtn',
+    statusPrefix:  'apps',
+    bodyId:        'appsBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(a) {
+        html += '<tr>' +
+          '<td>' + fmt(a.displayName) + '</td>' +
+          '<td><span class="token-id">' + esc(a.appId||'') + '</span></td>' +
+          '<td>' + fmt(a.signInAudience) + '</td>' +
+          '<td>' + fmt(a.publisherDomain) + '</td>' +
+          '<td>' + fmtDate(a.createdDateTime) + '</td></tr>';
+      });
+      document.getElementById('appsBody').innerHTML = html || emptyRow(5, 'No applications returned.');
+    }
+  });
+});
+
+/* ── App Roles ──────────────────────────────────────────── */
+document.getElementById('approlesRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/graph/approles',
+    selId:         'approlesTokenSel',
+    btnId:         'approlesRunBtn',
+    statusPrefix:  'approles',
+    bodyId:        'approlesBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(r) {
+        html += '<tr>' +
+          '<td>' + fmt(r.principalDisplayName) + '</td>' +
+          '<td>' + fmt(r.principalType) + '</td>' +
+          '<td>' + fmt(r.resourceDisplayName) + '</td>' +
+          '<td><span class="token-id">' + esc(r.appRoleId||'') + '</span></td>' +
+          '<td>' + fmtDate(r.createdDateTime) + '</td></tr>';
+      });
+      document.getElementById('approlesBody').innerHTML = html || emptyRow(5, 'No role assignments returned.');
+    }
+  });
+});
+
+/* ── Conditional Access Policies ───────────────────────── */
+document.getElementById('capsRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/graph/caps',
+    selId:         'capsTokenSel',
+    btnId:         'capsRunBtn',
+    statusPrefix:  'caps',
+    bodyId:        'capsBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(p) {
+        var state = p.state === 'enabled'
+          ? '<span class="badge badge-green">Enabled</span>'
+          : p.state === 'enabledForReportingButNotEnforced'
+            ? '<span class="badge badge-yellow">Report-only</span>'
+            : '<span class="badge badge-gray">' + esc(p.state||'disabled') + '</span>';
+        var incUsers = (p.conditions && p.conditions.users && p.conditions.users.includeUsers)
+          ? p.conditions.users.includeUsers.join(', ') : '—';
+        var incApps = (p.conditions && p.conditions.applications && p.conditions.applications.includeApplications)
+          ? p.conditions.applications.includeApplications.join(', ') : '—';
+        var grant = (p.grantControls && p.grantControls.builtInControls)
+          ? p.grantControls.builtInControls.join(', ') : '—';
+        html += '<tr>' +
+          '<td>' + fmt(p.displayName) + '</td>' +
+          '<td>' + state + '</td>' +
+          '<td style="max-width:160px">' + esc(incUsers.substring(0,80)) + '</td>' +
+          '<td style="max-width:160px">' + esc(incApps.substring(0,80)) + '</td>' +
+          '<td>' + esc(grant) + '</td>' +
+          '<td>' + fmtDate(p.createdDateTime) + '</td></tr>';
+      });
+      document.getElementById('capsBody').innerHTML = html || emptyRow(6, 'No policies returned.');
+    }
+  });
+});
+
+/* ── OneDrive ───────────────────────────────────────────── */
+document.getElementById('onedriveRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/graph/onedrive',
+    selId:         'onedriveTokenSel',
+    btnId:         'onedriveRunBtn',
+    statusPrefix:  'onedrive',
+    bodyId:        'onedriveBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(f) {
+        var type = f.folder ? '<span class="badge badge-blue">Folder</span>' : '<span class="badge badge-gray">File</span>';
+        var tokenId = document.getElementById('onedriveTokenSel').value;
+        var view = f.webUrl
+          ? '<a class="tbl-link" href="' + esc(f.webUrl) + '" target="_blank" rel="noopener noreferrer">View</a>'
+          : '—';
+        var dl = (!f.folder && f.id)
+          ? '<a class="tbl-link" href="/api/graph/onedrive/download?tokenId=' + encodeURIComponent(tokenId) + '&itemId=' + encodeURIComponent(f.id) + '">Download</a>'
+          : '—';
+        html += '<tr>' +
+          '<td>' + fmt(f.name) + '</td>' +
+          '<td>' + type + '</td>' +
+          '<td>' + fmtSize(f.size) + '</td>' +
+          '<td>' + fmtDate(f.lastModifiedDateTime) + '</td>' +
+          '<td>' + view + '</td>' +
+          '<td>' + dl + '</td></tr>';
+      });
+      document.getElementById('onedriveBody').innerHTML = html || emptyRow(6, 'No files returned.');
+    }
+  });
+});
+
+/* ══ CERT AUTH (Lateral Movement) ══ */
+var _certAccessToken = '';
+
+window.certScopePresetChange = function() {
+  var val = document.getElementById('certScopePreset').value;
+  document.getElementById('certCustomScopeField').style.display = val === 'custom' ? '' : 'none';
+  certUpdateCommands();
+};
+
+window.certCopyToken = function() {
+  if (_certAccessToken) {
+    navigator.clipboard.writeText(_certAccessToken).catch(function() {
+      prompt('Copy token:', _certAccessToken);
+    });
+  }
+};
+
+window.copyCertCmd = function(id) {
+  var text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).catch(function() { prompt('Copy:', text); });
+};
+
+function certUpdateCommands() {
+  var pfxFile  = document.getElementById('certPfxFile').files[0];
+  var pfxPath  = pfxFile ? pfxFile.name : '/path/to/certificate.pfx';
+  var clientId = document.getElementById('certClientId').value.trim() || '<ClientId>';
+  var tenantId = document.getElementById('certTenantId').value.trim() || '<TenantId>';
+  var scopePreset = document.getElementById('certScopePreset').value;
+  var scope = scopePreset === 'custom'
+    ? (document.getElementById('certCustomScope').value.trim() || '<scope>')
+    : scopePreset;
+
+  document.getElementById('cmdMgGraph').textContent =
+    '$PfxPath  = "' + pfxPath + '"\n' +
+    '$ClientId = "' + clientId + '"\n' +
+    '$TenantId = "' + tenantId + '"\n' +
+    '\n' +
+    '$AppCertificate = Get-PfxCertificate -FilePath $PfxPath\n' +
+    'Connect-MgGraph -Certificate $AppCertificate -ClientId $ClientId -TenantId $TenantId';
+
+  document.getElementById('cmdAzAccount').textContent =
+    '$PfxPath     = "' + pfxPath + '"\n' +
+    '$ClientId    = "' + clientId + '"\n' +
+    '$TenantId    = "' + tenantId + '"\n' +
+    '$Certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($PfxPath)\n' +
+    '\n' +
+    'Connect-AzAccount -ServicePrincipal `\n' +
+    '    -TenantId     $TenantId `\n' +
+    '    -ApplicationId $ClientId `\n' +
+    '    -CertificateThumbprint $Certificate.Thumbprint';
+
+  document.getElementById('cmdRawRest').textContent =
+    '$PfxPath  = "' + pfxPath + '"\n' +
+    '$ClientId = "' + clientId + '"\n' +
+    '$TenantId = "' + tenantId + '"\n' +
+    '$Scope    = "' + scope + '"\n' +
+    '\n' +
+    '# Load certificate and build signed JWT assertion\n' +
+    '$Cert    = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($PfxPath)\n' +
+    '$Now     = [int][double]::Parse((Get-Date -UFormat %s))\n' +
+    '$Aud     = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/token"\n' +
+    '$Header  = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(\'{"alg":"RS256","typ":"JWT","x5t":"\' + [Convert]::ToBase64String($Cert.GetCertHash()) + \'"}\')) -replace \'/\'\n' +
+    '$Payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(\'{"aud":"\' + $Aud + \'","exp":\' + ($Now+600) + \',"iss":"\' + $ClientId + \'","sub":"\' + $ClientId + \'","nbf":\' + $Now + \'}\')) -replace \'/\'\n' +
+    '$RSA     = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($Cert)\n' +
+    '$Sig     = [Convert]::ToBase64String($RSA.SignData([Text.Encoding]::UTF8.GetBytes("$Header.$Payload"), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)) -replace \'/\'\n' +
+    '$Assertion = "$Header.$Payload.$Sig"\n' +
+    '\n' +
+    '# Exchange assertion for access token\n' +
+    '$Body = @{\n' +
+    '    client_id             = $ClientId\n' +
+    '    client_assertion_type = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"\n' +
+    '    client_assertion      = $Assertion\n' +
+    '    grant_type            = "client_credentials"\n' +
+    '    scope                 = $Scope\n' +
+    '}\n' +
+    '$Token = Invoke-RestMethod -Method POST -Uri $Aud -Body $Body\n' +
+    '$Token.access_token';
+}
+
+// Wire up live update on all relevant inputs.
+['certPfxFile','certClientId','certTenantId','certCustomScope'].forEach(function(id) {
+  var el = document.getElementById(id);
+  if (el) el.addEventListener(id === 'certPfxFile' ? 'change' : 'input', certUpdateCommands);
+});
+certUpdateCommands(); // initial render
+
+document.getElementById('certForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  var pfxFile = document.getElementById('certPfxFile').files[0];
+  if (!pfxFile) { alert('Please select a PFX file.'); return; }
+
+  var clientId = document.getElementById('certClientId').value.trim();
+  var tenantId = document.getElementById('certTenantId').value.trim();
+  if (!clientId || !tenantId) { alert('Client ID and Tenant ID are required.'); return; }
+
+  var scopePreset = document.getElementById('certScopePreset').value;
+  var scope = scopePreset === 'custom'
+    ? document.getElementById('certCustomScope').value.trim()
+    : scopePreset;
+  if (!scope) { alert('Please select or enter a scope.'); return; }
+
+  var fd = new FormData();
+  fd.append('pfxFile',      pfxFile);
+  fd.append('pfxPassword',  document.getElementById('certPfxPassword').value);
+  fd.append('clientId',     clientId);
+  fd.append('tenantId',     tenantId);
+  fd.append('scope',        scope);
+  fd.append('label',        document.getElementById('certLabel').value.trim());
+
+  var btn = document.getElementById('certAuthBtn');
+  btn.disabled = true;
+  showStatus('cert', 'running', 'Authenticating\u2026');
+  document.getElementById('certResultCard').style.display = 'none';
+
+  try {
+    var r = await fetch('/api/lateral/cert-auth', { method: 'POST', body: fd });
+    var data = await r.json();
+    if (!r.ok) { throw new Error(data.error || r.statusText); }
+
+    _certAccessToken = data.accessToken || '';
+    var mins = Math.round((data.expiresIn || 3600) / 60);
+    document.getElementById('certAccessTokenBox').textContent =
+      _certAccessToken.substring(0, 200) + (_certAccessToken.length > 200 ? '\u2026' : '');
+    document.getElementById('certExpiresIn').textContent = mins + ' minutes';
+    document.getElementById('certResultLabel').textContent = data.label || '';
+    document.getElementById('certResultCard').style.display = '';
+    showStatus('cert', 'done', '\u2713 Token saved \u2014 ' + (data.label || ''));
+    loadTokens();
+  } catch(err) {
+    showStatus('cert', 'error', '\u2717 ' + err.message);
+  }
+  btn.disabled = false;
+});
+
+/* ════════════════════════════════════════════════════════════════════
+   FOCI EXCHANGE
+   ════════════════════════════════════════════════════════════════════ */
+var _fociAccessToken = '';
+
+document.getElementById('fociClientId').addEventListener('change', function() {
+  document.getElementById('fociCustomClientIdField').style.display =
+    this.value === 'custom' ? '' : 'none';
+});
+
+window.fociScopePresetChange = function() {
+  var val = document.getElementById('fociScopePreset').value;
+  document.getElementById('fociCustomScopeField').style.display = val === 'custom' ? '' : 'none';
+};
+
+window.fociCopyToken = function() {
+  if (_fociAccessToken) navigator.clipboard.writeText(_fociAccessToken);
+};
+
+document.getElementById('fociForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  var tokenId = document.getElementById('fociTokenSel').value;
+  if (!tokenId) { alert('Please select a source token.'); return; }
+
+  var clientId = document.getElementById('fociClientId').value === 'custom'
+    ? document.getElementById('fociCustomClientId').value.trim()
+    : document.getElementById('fociClientId').value;
+  if (!clientId) { alert('Please provide a client ID.'); return; }
+
+  var scope = document.getElementById('fociScopePreset').value === 'custom'
+    ? document.getElementById('fociCustomScope').value.trim()
+    : document.getElementById('fociScopePreset').value;
+  if (!scope) { alert('Please provide a scope.'); return; }
+
+  var label = document.getElementById('fociLabel').value.trim();
+
+  var btn = document.getElementById('fociExchangeBtn');
+  btn.disabled = true;
+  showStatus('foci', 'running', 'Exchanging token\u2026');
+  document.getElementById('fociResultCard').style.display = 'none';
+
+  try {
+    var r = await fetch('/api/foci/exchange', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({tokenId: tokenId, clientId: clientId, scope: scope, label: label}),
+    });
+    var data = await r.json();
+    if (!r.ok) { throw new Error(data.error || r.statusText); }
+
+    _fociAccessToken = data.accessToken || '';
+    var mins = Math.round((data.expiresIn || 3600) / 60);
+    document.getElementById('fociAccessTokenBox').textContent = _fociAccessToken.substring(0, 200) + (
+      _fociAccessToken.length > 200 ? '\u2026' : '');
+    document.getElementById('fociExpiresIn').textContent = mins + ' minutes';
+    document.getElementById('fociResultCard').style.display = '';
+    showStatus('foci', 'done', '\u2713 Token saved \u2014 label: ' + (label || 'auto'));
+    loadTokens(); // refresh stored-token lists
+  } catch(err) {
+    showStatus('foci', 'error', '\u2717 ' + err.message);
+  }
+  btn.disabled = false;
+});
+
+/* ════════════════════════════════════════════════════════════════════
+   INIT
+   ════════════════════════════════════════════════════════════════════ */
+loadTokens();
+</script>
+</body>
+</html>
+  <style>
+    :root {
+      --bg:      #0d1117;
+      --surface: #161b22;
+      --overlay: #21262d;
+      --border:  #30363d;
+      --text:    #e6edf3;
+      --muted:   #8b949e;
+      --accent:  #388bfd;
+      --green:   #3fb950;
+      --red:     #f85149;
+      --yellow:  #e3b341;
+      --cyan:    #79c0ff;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Header ──────────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { font-size: 16px; font-weight: 600; margin: 0; }
+    .pill {
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    /* ── Layout ──────────────────────────────────────────── */
+    main {
+      max-width: 960px;
+      margin: 24px auto;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Card ─────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-header h2 {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0;
+    }
+    .card-body { padding: 16px; }
+
+    /* ── Form ─────────────────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field      { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    label em { font-style: normal; color: var(--red); }
+    input {
+      background: var(--overlay);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
+      padding: 7px 10px;
+      transition: border-color 0.12s;
+      width: 100%;
+    }
+    input::placeholder { color: #484f58; }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    /* ── Buttons ──────────────────────────────────────────── */
+    .actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+    button {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 16px;
+      transition: opacity 0.12s, background 0.12s;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-run {
+      background: #1f6feb;
+      border-color: rgba(240,246,252,0.1);
+      color: #fff;
+    }
+    .btn-run:hover:not(:disabled) { background: #388bfd; }
+    .btn-clear {
+      background: var(--overlay);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-clear:hover:not(:disabled) { background: #30363d; }
+
+    /* ── Status Badge ─────────────────────────────────────── */
+    .status {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+    .status.show { display: inline-flex; }
+    .status.running {
+      background: rgba(56,139,253,0.15);
+      border: 1px solid rgba(56,139,253,0.4);
+      color: #58a6ff;
+    }
+    .status.done {
+      background: rgba(63,185,80,0.15);
+      border: 1px solid rgba(63,185,80,0.4);
+      color: var(--green);
+    }
+    .status.error {
+      background: rgba(248,81,73,0.15);
+      border: 1px solid rgba(248,81,73,0.4);
+      color: var(--red);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 11px; height: 11px;
+      border: 2px solid rgba(88,166,255,0.3);
+      border-top-color: #58a6ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* ── Log Panel ────────────────────────────────────────── */
+    .log-meta { font-size: 12px; color: var(--muted); }
+    #log {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 12px;
+      height: 500px;
+      line-height: 1.65;
+      overflow-y: auto;
+      padding: 12px 14px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .line        { display: block; }
+    .line-ok     { color: var(--green); }
+    .line-fail   { color: var(--red); }
+    .line-warn   { color: var(--yellow); }
+    .line-info   { color: var(--cyan); }
+    .line-banner { color: #484f58; }
+    .line-sep    { color: #3d444d; }
+    .line-plain  { color: #c9d1d9; }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="18" height="18" viewBox="0 0 16 16" fill="#8b949e" aria-hidden="true">
+    <path d="M8.878.392a1.75 1.75 0 0 0-1.756 0l-5.25 3.045A1.75 1.75 0 0 0 1 4.951v6.098c0 .624.332 1.2.872 1.514l5.25 3.045a1.75 1.75 0 0 0 1.756 0l5.25-3.045c.54-.313.872-.89.872-1.514V4.951c0-.624-.332-1.2-.872-1.514L8.878.392ZM7.875 1.69a.25.25 0 0 1 .25 0l4.63 2.685L8 6.22 3.245 4.375Zm-5.125 3.5 4.75 1.862v5.44l-4.625-2.682a.25.25 0 0 1-.125-.216V5.19Zm6.25 7.302v-5.44l4.75-1.862v5.404a.25.25 0 0 1-.125.216L9 12.492Z"/>
+  </svg>
+  <h1>azprowl</h1>
+  <span class="pill">Azure Key Vault Recon</span>
+</header>
+
+<main>
+
+  <!-- Configuration card -->
+  <div class="card">
+    <div class="card-header"><h2>Configuration</h2></div>
+    <div class="card-body">
+      <form id="form" autocomplete="off">
+        <div class="form-grid">
+
+          <div class="field full">
+            <label>Refresh Token <em>*</em></label>
+            <input type="password" id="fRefreshToken"
+                   placeholder="0.AROA..."
+                   spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label>Client ID <em>*</em></label>
+            <input type="text" id="fClientId"
+                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                   spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label>Tenant ID <em>*</em></label>
+            <input type="text" id="fTenantId"
+                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                   spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label>Vault Name
+              <span style="font-weight:400;color:#484f58">(optional — blank enumerates all)</span>
+            </label>
+            <input type="text" id="fVaultName"
+                   placeholder="my-vault"
+                   spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label>Output Path</label>
+            <input type="text" id="fOutputPath"
+                   value="./KVReconOutput"
+                   spellcheck="false">
+          </div>
+
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn-run" id="runBtn">&#9654; Run Recon</button>
+          <button type="button" class="btn-clear" id="clearBtn">Clear Log</button>
+          <span class="status" id="status">
+            <span class="spinner" id="spinner"></span>
+            <span id="statusText"></span>
+          </span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Log card -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Output Log</h2>
+      <span class="log-meta" id="logMeta"></span>
+    </div>
+    <div class="card-body">
+      <div id="log" role="log" aria-live="polite" aria-atomic="false"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const form       = document.getElementById('form');
+  const runBtn     = document.getElementById('runBtn');
+  const clearBtn   = document.getElementById('clearBtn');
+  const logEl      = document.getElementById('log');
+  const statusEl   = document.getElementById('status');
+  const statusText = document.getElementById('statusText');
+  const spinnerEl  = document.getElementById('spinner');
+  const logMeta    = document.getElementById('logMeta');
+
+  let lineCount    = 0;
+  let activeES     = null;
+  let startTime    = null;
+  let timerIv      = null;
+
+  /* ── Status ────────────────────────────────────────────── */
+  function setStatus(state, text) {
+    statusEl.className   = 'status show ' + state;
+    statusText.textContent = text;
+    spinnerEl.style.display = (state === 'running') ? 'block' : 'none';
+  }
+  function clearStatus() {
+    statusEl.className = 'status';
+    spinnerEl.style.display = 'none';
+  }
+
+  /* ── Timer ─────────────────────────────────────────────── */
+  function startTimer() {
+    startTime = Date.now();
+    clearInterval(timerIv);
+    timerIv = setInterval(function () {
+      var s = ((Date.now() - startTime) / 1000).toFixed(0);
+      statusText.textContent = 'Running \u2014 ' + s + 's';
+    }, 1000);
+  }
+  function stopTimer() {
+    clearInterval(timerIv);
+    timerIv = null;
+  }
+
+  /* ── Log ───────────────────────────────────────────────── */
+  function classifyLine(t) {
+    if (t.startsWith('[+]'))                           return 'line-ok';
+    if (t.startsWith('[-]'))                           return 'line-fail';
+    if (t.startsWith('[!]'))                           return 'line-warn';
+    if (t.startsWith('[*]'))                           return 'line-info';
+    if (t.startsWith('###') || t.startsWith('# '))    return 'line-banner';
+    if (t.startsWith('===') || t.startsWith('   ===')) return 'line-sep';
+    return 'line-plain';
+  }
+
+  function appendLine(text) {
+    lineCount++;
+    var span = document.createElement('span');
+    span.className   = 'line ' + classifyLine(text);
+    span.textContent = text;
+    logEl.appendChild(span);
+    logEl.appendChild(document.createTextNode('\n'));
+    logEl.scrollTop = logEl.scrollHeight;
+    logMeta.textContent = lineCount + ' lines';
+  }
+
+  /* ── Clear ─────────────────────────────────────────────── */
+  clearBtn.addEventListener('click', function () {
+    logEl.textContent = '';
+    lineCount = 0;
+    logMeta.textContent = '';
+    clearStatus();
+  });
+
+  /* ── Submit ────────────────────────────────────────────── */
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    var refreshToken = document.getElementById('fRefreshToken').value.trim();
+    var clientId     = document.getElementById('fClientId').value.trim();
+    var tenantId     = document.getElementById('fTenantId').value.trim();
+    var vaultName    = document.getElementById('fVaultName').value.trim();
+    var outputPath   = document.getElementById('fOutputPath').value.trim() || './KVReconOutput';
+
+    if (!refreshToken || !clientId || !tenantId) {
+      alert('Refresh Token, Client ID, and Tenant ID are all required.');
+      return;
+    }
+
+    if (activeES) { activeES.close(); activeES = null; }
+
+    runBtn.disabled     = true;
+    logEl.textContent   = '';
+    lineCount           = 0;
+    logMeta.textContent = '';
+    startTimer();
+    setStatus('running', 'Running \u2014 0s');
+
+    /* 1. POST /run — start the recon, get a stream ID back */
+    var runId;
+    try {
+      var resp = await fetch('/run', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ refreshToken, clientId, tenantId, vaultName, outputPath }),
+      });
+      if (!resp.ok) {
+        var msg = await resp.text();
+        stopTimer();
+        appendLine('[-] Server error: ' + msg);
+        setStatus('error', '\u2717 Error');
+        runBtn.disabled = false;
+        return;
+      }
+      var data = await resp.json();
+      runId = data.id;
+    } catch (err) {
+      stopTimer();
+      appendLine('[-] Fetch failed: ' + err.message);
+      setStatus('error', '\u2717 Error');
+      runBtn.disabled = false;
+      return;
+    }
+
+    /* 2. Open SSE stream — receive log lines in real time */
+    activeES = new EventSource('/stream/' + runId);
+
+    activeES.onmessage = function (ev) {
+      try { appendLine(JSON.parse(ev.data)); }
+      catch (_) { appendLine(ev.data); }
+    };
+
+    activeES.addEventListener('done', function () {
+      activeES.close();
+      activeES = null;
+      stopTimer();
+      var elapsed = startTime ? ((Date.now() - startTime) / 1000).toFixed(1) : '?';
+      setStatus('done', '\u2713 Complete \u2014 ' + elapsed + 's');
+      runBtn.disabled = false;
+    });
+
+    activeES.onerror = function () {
+      if (activeES) { activeES.close(); activeES = null; }
+      stopTimer();
+      setStatus('error', '\u2717 Connection lost');
+      runBtn.disabled = false;
+    };
+  });
+
+})();
+</script>
+</body>
+</html>
