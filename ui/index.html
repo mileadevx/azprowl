@@ -339,9 +339,100 @@
 
     @media (max-width: 700px) {
       nav { width: 44px; }
-      .nav-item span { display: none; }
+      .nav-item > span:not(.nav-icon) { display: none; }
       .nav-section { display: none; }
+      .nav-key { display: none; }
     }
+
+    /* ── Collapsible Cards ────────────────────────────────── */
+    .card-header { cursor: pointer; user-select: none; }
+    .card-header .chevron {
+      font-size: 11px;
+      color: var(--muted);
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .card.collapsed .chevron { transform: rotate(-90deg); }
+    .card.collapsed .card-body {
+      max-height: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      overflow: hidden;
+      opacity: 0;
+      transition: max-height 0.25s ease, padding 0.25s ease, opacity 0.15s ease;
+    }
+    .card:not(.collapsed) .card-body {
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    /* ── Alternating Row Striping ─────────────────────────── */
+    tbody tr:nth-child(even) td { background: rgba(22,27,34,0.5); }
+    tbody tr:hover td { background: var(--overlay) !important; }
+
+    /* ── Focus Rings ──────────────────────────────────────── */
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* ── Toast Notifications ──────────────────────────────── */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      animation: toastIn 0.25s ease;
+      max-width: 360px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .toast.removing { opacity: 0; transform: translateY(-8px); }
+    .toast-success { border-left: 3px solid var(--green); color: var(--green); }
+    .toast-error   { border-left: 3px solid var(--red); color: var(--red); }
+    .toast-info    { border-left: 3px solid var(--accent); color: var(--accent); }
+    .toast-warn    { border-left: 3px solid var(--yellow); color: var(--yellow); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+    /* ── Keyboard Nav Hints ───────────────────────────────── */
+    .nav-key {
+      font-size: 9px;
+      font-weight: 600;
+      color: #484f58;
+      background: rgba(110,118,129,0.1);
+      border: 1px solid rgba(48,54,61,0.6);
+      border-radius: 3px;
+      padding: 0 4px;
+      line-height: 16px;
+      margin-left: auto;
+      font-family: inherit;
+    }
+    .nav-item:hover .nav-key { color: var(--muted); border-color: var(--border); }
+
+    /* ── Log Resizable ────────────────────────────────────── */
+    .log-box { resize: vertical; min-height: 120px; }
+
+    /* ── Smooth Scroll + Scrollbar ────────────────────────── */
+    .content { scroll-behavior: smooth; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
   </style>
 </head>
 <body>
@@ -357,39 +448,42 @@
   <nav id="nav">
     <div class="nav-section">Access</div>
     <div class="nav-item active" data-section="tokens">
-      <span class="nav-icon">&#128273;</span><span>Tokens</span>
+      <span class="nav-icon">&#128273;</span><span>Tokens</span><span class="nav-key">1</span>
     </div>
     <div class="nav-item" data-section="foci">
-      <span class="nav-icon">&#128257;</span><span>FOCI Exchange</span>
+      <span class="nav-icon">&#128257;</span><span>FOCI Exchange</span><span class="nav-key">2</span>
     </div>
 
     <div class="nav-section">Key Vault</div>
     <div class="nav-item" data-section="kvrecon">
-      <span class="nav-icon">&#128221;</span><span>KV Recon</span>
+      <span class="nav-icon">&#128221;</span><span>KV Recon</span><span class="nav-key">3</span>
     </div>
 
     <div class="nav-section">Storage</div>
     <div class="nav-item" data-section="storagerecon">
-      <span class="nav-icon">&#128230;</span><span>Storage Recon</span>
+      <span class="nav-icon">&#128230;</span><span>Storage Recon</span><span class="nav-key">4</span>
     </div>
 
     <div class="nav-section">Lateral Movement</div>
     <div class="nav-item" data-section="certauth">
-      <span class="nav-icon">&#128209;</span><span>Cert Auth (PFX)</span>
+      <span class="nav-icon">&#128209;</span><span>Cert Auth (PFX)</span><span class="nav-key">5</span>
     </div>
 
     <div class="nav-section">Graph</div>
     <div class="nav-item" data-section="users">
-      <span class="nav-icon">&#128100;</span><span>Users</span>
+      <span class="nav-icon">&#128100;</span><span>Users</span><span class="nav-key">6</span>
     </div>
     <div class="nav-item" data-section="devices">
-      <span class="nav-icon">&#128187;</span><span>Devices</span>
+      <span class="nav-icon">&#128187;</span><span>Devices</span><span class="nav-key">7</span>
     </div>
     <div class="nav-item" data-section="applications">
-      <span class="nav-icon">&#128196;</span><span>Applications</span>
+      <span class="nav-icon">&#128196;</span><span>Applications</span><span class="nav-key">8</span>
+    </div>
+    <div class="nav-item" data-section="approles">
+      <span class="nav-icon">&#128275;</span><span>App Roles</span><span class="nav-key">9</span>
     </div>
     <div class="nav-item" data-section="caps">
-      <span class="nav-icon">&#128737;</span><span>Cond. Access</span>
+      <span class="nav-icon">&#128737;</span><span>Cond. Access</span><span class="nav-key">0</span>
     </div>
     <div class="nav-item" data-section="onedrive">
       <span class="nav-icon">&#128190;</span><span>OneDrive</span>
@@ -449,7 +543,7 @@
               <div style="display:flex;align-items:center;gap:12px">
                 <span id="dcUserCode"
                   style="font-family:monospace;font-size:28px;font-weight:700;letter-spacing:4px;color:var(--cyan)"></span>
-                <button class="btn-ghost btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('dcUserCode').textContent)">&#128203; Copy</button>
+                <button class="btn-ghost btn-sm" onclick="copyWithFeedback(document.getElementById('dcUserCode').textContent, 'Device code')">&#128203; Copy</button>
               </div>
               <div id="dcMessage" style="font-size:12px;color:var(--muted);margin-top:10px"></div>
             </div>
@@ -1010,6 +1104,91 @@
 'use strict';
 
 /* ════════════════════════════════════════════════════════════════════
+   TOAST NOTIFICATIONS
+   ════════════════════════════════════════════════════════════════════ */
+(function initToastContainer() {
+  var container = document.createElement('div');
+  container.className = 'toast-container';
+  container.id = 'toastContainer';
+  document.body.appendChild(container);
+})();
+
+window.toast = function(message, type) {
+  type = type || 'info';
+  var container = document.getElementById('toastContainer');
+  var el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(function() {
+    el.classList.add('removing');
+    setTimeout(function() { el.remove(); }, 250);
+  }, 3500);
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   COLLAPSIBLE CARDS
+   ════════════════════════════════════════════════════════════════════ */
+(function initCollapsibleCards() {
+  document.querySelectorAll('.card-header').forEach(function(header) {
+    var chevron = document.createElement('span');
+    chevron.className = 'chevron';
+    chevron.innerHTML = '&#9660;';
+    header.appendChild(chevron);
+  });
+
+  var collapsed = {};
+  try { collapsed = JSON.parse(sessionStorage.getItem('azprowl-collapsed') || '{}'); } catch(_) {}
+  document.querySelectorAll('.card').forEach(function(card, i) {
+    card.dataset.cardIdx = i;
+    if (collapsed[i]) card.classList.add('collapsed');
+  });
+
+  document.addEventListener('click', function(e) {
+    var header = e.target.closest('.card-header');
+    if (!header) return;
+    if (e.target.closest('button, input, select, a')) return;
+    var card = header.closest('.card');
+    card.classList.toggle('collapsed');
+    var state = {};
+    document.querySelectorAll('.card').forEach(function(c) {
+      if (c.classList.contains('collapsed')) state[c.dataset.cardIdx] = true;
+    });
+    sessionStorage.setItem('azprowl-collapsed', JSON.stringify(state));
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   KEYBOARD NAVIGATION (1-9, 0 for sidebar sections)
+   ════════════════════════════════════════════════════════════════════ */
+(function initKeyboardNav() {
+  var navItems = Array.from(document.querySelectorAll('.nav-item'));
+  var keyMap = {};
+  navItems.forEach(function(item, i) {
+    if (i < 9) keyMap[String(i + 1)] = item;
+    else if (i === 9) keyMap['0'] = item;
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    var item = keyMap[e.key];
+    if (item) { e.preventDefault(); item.click(); }
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   COPY HELPER
+   ════════════════════════════════════════════════════════════════════ */
+window.copyWithFeedback = function(text, label) {
+  navigator.clipboard.writeText(text).then(function() {
+    toast((label || 'Value') + ' copied to clipboard', 'success');
+  }).catch(function() {
+    prompt('Copy this value:', text);
+  });
+};
+
+/* ════════════════════════════════════════════════════════════════════
    NAV
    ════════════════════════════════════════════════════════════════════ */
 (function initNav() {
@@ -1021,6 +1200,7 @@
       const id = item.dataset.section;
       document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
       document.getElementById('sec-' + id).classList.add('active');
+      document.querySelector('.content').scrollTop = 0;
       if (id !== 'tokens' && id !== 'kvrecon' && id !== 'storagerecon') {
         refreshTokenSelectors();
       }
@@ -1116,7 +1296,7 @@ function emptyRow(cols, msg) {
     var scope = document.getElementById('dcScope').value.trim() || 'https://graph.microsoft.com/.default offline_access';
 
     if (!tenantId || !clientId) {
-      alert('Tenant ID and Client ID are required.');
+      toast('Tenant ID and Client ID are required.', 'warn');
       return;
     }
 
@@ -1268,7 +1448,7 @@ window.doDeleteToken = async function(id) {
     if (!r.ok) throw new Error(await r.text());
     await loadTokens();
     refreshTokenSelectors();
-  } catch(e) { alert('Delete failed: ' + e.message); }
+  } catch(e) { toast('Delete failed: ' + e.message, 'error'); }
 };
 
 window.doRefreshToken = async function(id) {
@@ -1277,7 +1457,7 @@ window.doRefreshToken = async function(id) {
     if (!r.ok) throw new Error(await r.text());
     await loadTokens();
     refreshTokenSelectors();
-  } catch(e) { alert('Refresh failed: ' + e.message); }
+  } catch(e) { toast('Refresh failed: ' + e.message, 'error'); }
 };
 
 document.getElementById('refreshTokenListBtn').addEventListener('click', async function() {
@@ -1385,9 +1565,7 @@ window.copyJWT = function(which) {
   var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
   if (!t) return;
   var val = which === 'access' ? (t.accessToken || '') : (t.refreshToken || '');
-  navigator.clipboard.writeText(val).catch(function() {
-    prompt('Copy this token:', val);
-  });
+  copyWithFeedback(val, which === 'access' ? 'Access token' : 'Refresh token');
 };
 
 /* ════════════════════════════════════════════════════════════════════
@@ -1452,7 +1630,7 @@ window.kvLoadStoredToken = function() {
     var outputPath   = document.getElementById('kvOutputPath').value.trim() || './KVReconOutput';
 
     if (!refreshToken || !clientId || !tenantId) {
-      alert('Refresh Token, Client ID, and Tenant ID are required.');
+      toast('Refresh Token, Client ID, and Tenant ID are required.', 'warn');
       return;
     }
     if (activeES) { activeES.close(); activeES = null; }
@@ -1567,7 +1745,7 @@ window.storageLoadStoredToken = function() {
     var listBlobs         = document.getElementById('storageListBlobs').checked;
 
     if (!refreshToken || !clientId || !tenantId) {
-      alert('Refresh Token, Client ID, and Tenant ID are required.');
+      toast('Refresh Token, Client ID, and Tenant ID are required.', 'warn');
       return;
     }
     if (activeES) { activeES.close(); activeES = null; }
@@ -1630,7 +1808,7 @@ window.storageLoadStoredToken = function() {
 async function runGraphSection(cfg) {
   // cfg: { endpoint, selId, btnId, statusPrefix, bodyId, countId, renderFn }
   var tokenId = document.getElementById(cfg.selId).value;
-  if (!tokenId) { alert('Please select a token first.'); return; }
+  if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
 
   var btn = document.getElementById(cfg.btnId);
   btn.disabled = true;
@@ -1834,15 +2012,13 @@ window.certScopePresetChange = function() {
 
 window.certCopyToken = function() {
   if (_certAccessToken) {
-    navigator.clipboard.writeText(_certAccessToken).catch(function() {
-      prompt('Copy token:', _certAccessToken);
-    });
+    copyWithFeedback(_certAccessToken, 'Access token');
   }
 };
 
 window.copyCertCmd = function(id) {
   var text = document.getElementById(id).textContent;
-  navigator.clipboard.writeText(text).catch(function() { prompt('Copy:', text); });
+  copyWithFeedback(text, 'Command');
 };
 
 function certUpdateCommands() {
@@ -1912,17 +2088,17 @@ certUpdateCommands(); // initial render
 document.getElementById('certForm').addEventListener('submit', async function(e) {
   e.preventDefault();
   var pfxFile = document.getElementById('certPfxFile').files[0];
-  if (!pfxFile) { alert('Please select a PFX file.'); return; }
+  if (!pfxFile) { toast('Please select a PFX file.', 'warn'); return; }
 
   var clientId = document.getElementById('certClientId').value.trim();
   var tenantId = document.getElementById('certTenantId').value.trim();
-  if (!clientId || !tenantId) { alert('Client ID and Tenant ID are required.'); return; }
+  if (!clientId || !tenantId) { toast('Client ID and Tenant ID are required.', 'warn'); return; }
 
   var scopePreset = document.getElementById('certScopePreset').value;
   var scope = scopePreset === 'custom'
     ? document.getElementById('certCustomScope').value.trim()
     : scopePreset;
-  if (!scope) { alert('Please select or enter a scope.'); return; }
+  if (!scope) { toast('Please select or enter a scope.', 'warn'); return; }
 
   var fd = new FormData();
   fd.append('pfxFile',      pfxFile);
@@ -1973,23 +2149,23 @@ window.fociScopePresetChange = function() {
 };
 
 window.fociCopyToken = function() {
-  if (_fociAccessToken) navigator.clipboard.writeText(_fociAccessToken);
+  if (_fociAccessToken) copyWithFeedback(_fociAccessToken, 'Access token');
 };
 
 document.getElementById('fociForm').addEventListener('submit', async function(e) {
   e.preventDefault();
   var tokenId = document.getElementById('fociTokenSel').value;
-  if (!tokenId) { alert('Please select a source token.'); return; }
+  if (!tokenId) { toast('Please select a source token.', 'warn'); return; }
 
   var clientId = document.getElementById('fociClientId').value === 'custom'
     ? document.getElementById('fociCustomClientId').value.trim()
     : document.getElementById('fociClientId').value;
-  if (!clientId) { alert('Please provide a client ID.'); return; }
+  if (!clientId) { toast('Please provide a client ID.', 'warn'); return; }
 
   var scope = document.getElementById('fociScopePreset').value === 'custom'
     ? document.getElementById('fociCustomScope').value.trim()
     : document.getElementById('fociScopePreset').value;
-  if (!scope) { alert('Please provide a scope.'); return; }
+  if (!scope) { toast('Please provide a scope.', 'warn'); return; }
 
   var label = document.getElementById('fociLabel').value.trim();
 
@@ -2025,441 +2201,6 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
    INIT
    ════════════════════════════════════════════════════════════════════ */
 loadTokens();
-</script>
-</body>
-</html>
-  <style>
-    :root {
-      --bg:      #0d1117;
-      --surface: #161b22;
-      --overlay: #21262d;
-      --border:  #30363d;
-      --text:    #e6edf3;
-      --muted:   #8b949e;
-      --accent:  #388bfd;
-      --green:   #3fb950;
-      --red:     #f85149;
-      --yellow:  #e3b341;
-      --cyan:    #79c0ff;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-      font-size: 14px;
-      line-height: 1.5;
-    }
-
-    /* ── Header ──────────────────────────────────────────── */
-    header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 24px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    header h1 { font-size: 16px; font-weight: 600; margin: 0; }
-    .pill {
-      font-size: 11px;
-      font-weight: 500;
-      background: var(--overlay);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 2px 8px;
-      border-radius: 20px;
-    }
-
-    /* ── Layout ──────────────────────────────────────────── */
-    main {
-      max-width: 960px;
-      margin: 24px auto;
-      padding: 0 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    /* ── Card ─────────────────────────────────────────────── */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    .card-header {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .card-header h2 {
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin: 0;
-    }
-    .card-body { padding: 16px; }
-
-    /* ── Form ─────────────────────────────────────────────── */
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    .field      { display: flex; flex-direction: column; gap: 5px; }
-    .field.full { grid-column: 1 / -1; }
-    label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
-    }
-    label em { font-style: normal; color: var(--red); }
-    input {
-      background: var(--overlay);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      color: var(--text);
-      font-size: 13px;
-      font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
-      padding: 7px 10px;
-      transition: border-color 0.12s;
-      width: 100%;
-    }
-    input::placeholder { color: #484f58; }
-    input:focus { outline: none; border-color: var(--accent); }
-
-    /* ── Buttons ──────────────────────────────────────────── */
-    .actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-    button {
-      border: 1px solid transparent;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 500;
-      padding: 7px 16px;
-      transition: opacity 0.12s, background 0.12s;
-      white-space: nowrap;
-    }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-run {
-      background: #1f6feb;
-      border-color: rgba(240,246,252,0.1);
-      color: #fff;
-    }
-    .btn-run:hover:not(:disabled) { background: #388bfd; }
-    .btn-clear {
-      background: var(--overlay);
-      border-color: var(--border);
-      color: var(--text);
-    }
-    .btn-clear:hover:not(:disabled) { background: #30363d; }
-
-    /* ── Status Badge ─────────────────────────────────────── */
-    .status {
-      display: none;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 4px 10px;
-      border-radius: 20px;
-    }
-    .status.show { display: inline-flex; }
-    .status.running {
-      background: rgba(56,139,253,0.15);
-      border: 1px solid rgba(56,139,253,0.4);
-      color: #58a6ff;
-    }
-    .status.done {
-      background: rgba(63,185,80,0.15);
-      border: 1px solid rgba(63,185,80,0.4);
-      color: var(--green);
-    }
-    .status.error {
-      background: rgba(248,81,73,0.15);
-      border: 1px solid rgba(248,81,73,0.4);
-      color: var(--red);
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .spinner {
-      width: 11px; height: 11px;
-      border: 2px solid rgba(88,166,255,0.3);
-      border-top-color: #58a6ff;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      flex-shrink: 0;
-    }
-
-    /* ── Log Panel ────────────────────────────────────────── */
-    .log-meta { font-size: 12px; color: var(--muted); }
-    #log {
-      background: #010409;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
-      font-size: 12px;
-      height: 500px;
-      line-height: 1.65;
-      overflow-y: auto;
-      padding: 12px 14px;
-      white-space: pre-wrap;
-      word-break: break-all;
-    }
-    .line        { display: block; }
-    .line-ok     { color: var(--green); }
-    .line-fail   { color: var(--red); }
-    .line-warn   { color: var(--yellow); }
-    .line-info   { color: var(--cyan); }
-    .line-banner { color: #484f58; }
-    .line-sep    { color: #3d444d; }
-    .line-plain  { color: #c9d1d9; }
-
-    @media (max-width: 600px) {
-      .form-grid { grid-template-columns: 1fr; }
-      .field.full { grid-column: 1; }
-    }
-  </style>
-</head>
-<body>
-
-<header>
-  <svg width="18" height="18" viewBox="0 0 16 16" fill="#8b949e" aria-hidden="true">
-    <path d="M8.878.392a1.75 1.75 0 0 0-1.756 0l-5.25 3.045A1.75 1.75 0 0 0 1 4.951v6.098c0 .624.332 1.2.872 1.514l5.25 3.045a1.75 1.75 0 0 0 1.756 0l5.25-3.045c.54-.313.872-.89.872-1.514V4.951c0-.624-.332-1.2-.872-1.514L8.878.392ZM7.875 1.69a.25.25 0 0 1 .25 0l4.63 2.685L8 6.22 3.245 4.375Zm-5.125 3.5 4.75 1.862v5.44l-4.625-2.682a.25.25 0 0 1-.125-.216V5.19Zm6.25 7.302v-5.44l4.75-1.862v5.404a.25.25 0 0 1-.125.216L9 12.492Z"/>
-  </svg>
-  <h1>azprowl</h1>
-  <span class="pill">Azure Key Vault Recon</span>
-</header>
-
-<main>
-
-  <!-- Configuration card -->
-  <div class="card">
-    <div class="card-header"><h2>Configuration</h2></div>
-    <div class="card-body">
-      <form id="form" autocomplete="off">
-        <div class="form-grid">
-
-          <div class="field full">
-            <label>Refresh Token <em>*</em></label>
-            <input type="password" id="fRefreshToken"
-                   placeholder="0.AROA..."
-                   spellcheck="false">
-          </div>
-
-          <div class="field">
-            <label>Client ID <em>*</em></label>
-            <input type="text" id="fClientId"
-                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                   spellcheck="false">
-          </div>
-
-          <div class="field">
-            <label>Tenant ID <em>*</em></label>
-            <input type="text" id="fTenantId"
-                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                   spellcheck="false">
-          </div>
-
-          <div class="field">
-            <label>Vault Name
-              <span style="font-weight:400;color:#484f58">(optional — blank enumerates all)</span>
-            </label>
-            <input type="text" id="fVaultName"
-                   placeholder="my-vault"
-                   spellcheck="false">
-          </div>
-
-          <div class="field">
-            <label>Output Path</label>
-            <input type="text" id="fOutputPath"
-                   value="./KVReconOutput"
-                   spellcheck="false">
-          </div>
-
-        </div>
-
-        <div class="actions">
-          <button type="submit" class="btn-run" id="runBtn">&#9654; Run Recon</button>
-          <button type="button" class="btn-clear" id="clearBtn">Clear Log</button>
-          <span class="status" id="status">
-            <span class="spinner" id="spinner"></span>
-            <span id="statusText"></span>
-          </span>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Log card -->
-  <div class="card">
-    <div class="card-header">
-      <h2>Output Log</h2>
-      <span class="log-meta" id="logMeta"></span>
-    </div>
-    <div class="card-body">
-      <div id="log" role="log" aria-live="polite" aria-atomic="false"></div>
-    </div>
-  </div>
-
-</main>
-
-<script>
-(function () {
-  'use strict';
-
-  const form       = document.getElementById('form');
-  const runBtn     = document.getElementById('runBtn');
-  const clearBtn   = document.getElementById('clearBtn');
-  const logEl      = document.getElementById('log');
-  const statusEl   = document.getElementById('status');
-  const statusText = document.getElementById('statusText');
-  const spinnerEl  = document.getElementById('spinner');
-  const logMeta    = document.getElementById('logMeta');
-
-  let lineCount    = 0;
-  let activeES     = null;
-  let startTime    = null;
-  let timerIv      = null;
-
-  /* ── Status ────────────────────────────────────────────── */
-  function setStatus(state, text) {
-    statusEl.className   = 'status show ' + state;
-    statusText.textContent = text;
-    spinnerEl.style.display = (state === 'running') ? 'block' : 'none';
-  }
-  function clearStatus() {
-    statusEl.className = 'status';
-    spinnerEl.style.display = 'none';
-  }
-
-  /* ── Timer ─────────────────────────────────────────────── */
-  function startTimer() {
-    startTime = Date.now();
-    clearInterval(timerIv);
-    timerIv = setInterval(function () {
-      var s = ((Date.now() - startTime) / 1000).toFixed(0);
-      statusText.textContent = 'Running \u2014 ' + s + 's';
-    }, 1000);
-  }
-  function stopTimer() {
-    clearInterval(timerIv);
-    timerIv = null;
-  }
-
-  /* ── Log ───────────────────────────────────────────────── */
-  function classifyLine(t) {
-    if (t.startsWith('[+]'))                           return 'line-ok';
-    if (t.startsWith('[-]'))                           return 'line-fail';
-    if (t.startsWith('[!]'))                           return 'line-warn';
-    if (t.startsWith('[*]'))                           return 'line-info';
-    if (t.startsWith('###') || t.startsWith('# '))    return 'line-banner';
-    if (t.startsWith('===') || t.startsWith('   ===')) return 'line-sep';
-    return 'line-plain';
-  }
-
-  function appendLine(text) {
-    lineCount++;
-    var span = document.createElement('span');
-    span.className   = 'line ' + classifyLine(text);
-    span.textContent = text;
-    logEl.appendChild(span);
-    logEl.appendChild(document.createTextNode('\n'));
-    logEl.scrollTop = logEl.scrollHeight;
-    logMeta.textContent = lineCount + ' lines';
-  }
-
-  /* ── Clear ─────────────────────────────────────────────── */
-  clearBtn.addEventListener('click', function () {
-    logEl.textContent = '';
-    lineCount = 0;
-    logMeta.textContent = '';
-    clearStatus();
-  });
-
-  /* ── Submit ────────────────────────────────────────────── */
-  form.addEventListener('submit', async function (e) {
-    e.preventDefault();
-
-    var refreshToken = document.getElementById('fRefreshToken').value.trim();
-    var clientId     = document.getElementById('fClientId').value.trim();
-    var tenantId     = document.getElementById('fTenantId').value.trim();
-    var vaultName    = document.getElementById('fVaultName').value.trim();
-    var outputPath   = document.getElementById('fOutputPath').value.trim() || './KVReconOutput';
-
-    if (!refreshToken || !clientId || !tenantId) {
-      alert('Refresh Token, Client ID, and Tenant ID are all required.');
-      return;
-    }
-
-    if (activeES) { activeES.close(); activeES = null; }
-
-    runBtn.disabled     = true;
-    logEl.textContent   = '';
-    lineCount           = 0;
-    logMeta.textContent = '';
-    startTimer();
-    setStatus('running', 'Running \u2014 0s');
-
-    /* 1. POST /run — start the recon, get a stream ID back */
-    var runId;
-    try {
-      var resp = await fetch('/run', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ refreshToken, clientId, tenantId, vaultName, outputPath }),
-      });
-      if (!resp.ok) {
-        var msg = await resp.text();
-        stopTimer();
-        appendLine('[-] Server error: ' + msg);
-        setStatus('error', '\u2717 Error');
-        runBtn.disabled = false;
-        return;
-      }
-      var data = await resp.json();
-      runId = data.id;
-    } catch (err) {
-      stopTimer();
-      appendLine('[-] Fetch failed: ' + err.message);
-      setStatus('error', '\u2717 Error');
-      runBtn.disabled = false;
-      return;
-    }
-
-    /* 2. Open SSE stream — receive log lines in real time */
-    activeES = new EventSource('/stream/' + runId);
-
-    activeES.onmessage = function (ev) {
-      try { appendLine(JSON.parse(ev.data)); }
-      catch (_) { appendLine(ev.data); }
-    };
-
-    activeES.addEventListener('done', function () {
-      activeES.close();
-      activeES = null;
-      stopTimer();
-      var elapsed = startTime ? ((Date.now() - startTime) / 1000).toFixed(1) : '?';
-      setStatus('done', '\u2713 Complete \u2014 ' + elapsed + 's');
-      runBtn.disabled = false;
-    });
-
-    activeES.onerror = function () {
-      if (activeES) { activeES.close(); activeES = null; }
-      stopTimer();
-      setStatus('error', '\u2717 Connection lost');
-      runBtn.disabled = false;
-    };
-  });
-
-})();
 </script>
 </body>
 </html>
