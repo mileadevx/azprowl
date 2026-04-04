@@ -3,21 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>azprowl</title>
+  <title>AZPROWL — Red Team</title>
   <style>
     :root {
-      --bg:      #0d1117;
-      --surface: #161b22;
-      --overlay: #21262d;
-      --border:  #30363d;
-      --text:    #e6edf3;
-      --muted:   #8b949e;
-      --accent:  #388bfd;
-      --green:   #3fb950;
-      --red:     #f85149;
-      --yellow:  #e3b341;
-      --cyan:    #79c0ff;
-      --sidebar: 200px;
+      --bg:      #080808;
+      --surface: #0f0e13;
+      --overlay: #17151e;
+      --border:  #241f2e;
+      --text:    #e8e2ec;
+      --muted:   #6e6578;
+      --accent:  #dc2626;
+      --accent-bright: #ef4444;
+      --accent-dim: rgba(220,38,38,0.12);
+      --green:   #34d058;
+      --red:     #f87171;
+      --yellow:  #eab308;
+      --cyan:    #a5b4fc;
+      --sidebar: 210px;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -33,23 +35,27 @@
 
     /* ── Header ──────────────────────────────────────────── */
     header {
-      background: var(--surface);
+      background: linear-gradient(180deg, #12101a 0%, var(--surface) 100%);
       border-bottom: 1px solid var(--border);
+      box-shadow: 0 1px 16px rgba(220,38,38,0.08);
       padding: 10px 20px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       flex-shrink: 0;
       z-index: 10;
     }
-    header h1 { font-size: 15px; font-weight: 600; }
+    header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.08em; color: var(--text); }
+    .header-logo { height: 30px; border-radius: 4px; flex-shrink: 0; }
     .pill {
-      font-size: 11px; font-weight: 500;
-      background: var(--overlay);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 2px 8px;
+      font-size: 10px; font-weight: 600;
+      background: var(--accent-dim);
+      border: 1px solid rgba(220,38,38,0.3);
+      color: var(--accent-bright);
+      padding: 2px 10px;
       border-radius: 20px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
     }
 
     /* ── App Layout ──────────────────────────────────────── */
@@ -107,6 +113,11 @@
       border-radius: 8px;
       overflow: hidden;
       margin-bottom: 16px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+      border-color: rgba(220,38,38,0.18);
+      box-shadow: 0 0 24px rgba(220,38,38,0.04);
     }
     .card-header {
       padding: 10px 16px;
@@ -148,7 +159,7 @@
       font-family: "SFMono-Regular", ui-monospace, Consolas, monospace;
       font-size: 12px;
     }
-    input::placeholder { color: #484f58; }
+    input::placeholder { color: #3d3548; }
     input:focus, select:focus { outline: none; border-color: var(--accent); }
     select option { background: #ffffff; color: #1a1a1a; }
 
@@ -165,10 +176,10 @@
       white-space: nowrap;
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: #1f6feb; border-color: rgba(240,246,252,0.1); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--accent); }
+    .btn-primary { background: #b91c1c; border-color: rgba(220,38,38,0.3); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-bright); }
     .btn-ghost   { background: var(--overlay); border-color: var(--border); color: var(--text); }
-    .btn-ghost:hover:not(:disabled)   { background: #30363d; }
+    .btn-ghost:hover:not(:disabled)   { background: #241f2e; }
     .btn-danger  { background: rgba(248,81,73,0.15); border-color: rgba(248,81,73,0.4); color: var(--red); }
     .btn-danger:hover:not(:disabled)  { background: rgba(248,81,73,0.25); }
     .btn-sm { padding: 3px 8px; font-size: 12px; }
@@ -176,16 +187,16 @@
     /* ── Status Badge ─────────────────────────────────────── */
     .status { display: none; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 20px; }
     .status.show     { display: inline-flex; }
-    .status.running  { background: rgba(56,139,253,0.15); border: 1px solid rgba(56,139,253,0.4); color: #58a6ff; }
+    .status.running  { background: rgba(220,38,38,0.15); border: 1px solid rgba(220,38,38,0.35); color: var(--accent-bright); }
     .status.done     { background: rgba(63,185,80,0.15);  border: 1px solid rgba(63,185,80,0.4);  color: var(--green); }
     .status.error    { background: rgba(248,81,73,0.15);  border: 1px solid rgba(248,81,73,0.4);  color: var(--red); }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .spinner { width: 11px; height: 11px; border: 2px solid rgba(88,166,255,0.3); border-top-color: #58a6ff; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
+    .spinner { width: 11px; height: 11px; border: 2px solid rgba(220,38,38,0.3); border-top-color: var(--accent-bright); border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
 
     /* ── Log Panel ────────────────────────────────────────── */
     .log-meta { font-size: 12px; color: var(--muted); }
     .log-box {
-      background: #010409;
+      background: #06060a;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
@@ -202,9 +213,9 @@
     .line-fail   { color: var(--red); }
     .line-warn   { color: var(--yellow); }
     .line-info   { color: var(--cyan); }
-    .line-banner { color: #484f58; }
-    .line-sep    { color: #3d444d; }
-    .line-plain  { color: #c9d1d9; }
+    .line-banner { color: #3d3548; }
+    .line-sep    { color: #2d2538; }
+    .line-plain  { color: #ccc5d3; }
 
     /* ── Data Tables ──────────────────────────────────────── */
     .toolbar {
@@ -261,7 +272,7 @@
     .badge-red    { background: rgba(248,81,73,0.15);  border: 1px solid rgba(248,81,73,0.4);  color: var(--red); }
     .badge-yellow { background: rgba(227,179,65,0.15); border: 1px solid rgba(227,179,65,0.4); color: var(--yellow); }
     .badge-gray   { background: var(--overlay);        border: 1px solid var(--border);        color: var(--muted); }
-    .badge-blue   { background: rgba(56,139,253,0.15); border: 1px solid rgba(56,139,253,0.4); color: #79beff; }
+    .badge-blue   { background: rgba(220,38,38,0.15); border: 1px solid rgba(220,38,38,0.35); color: var(--accent-bright); }
     a.tbl-link { color: var(--accent); text-decoration: none; }
     a.tbl-link:hover { text-decoration: underline; }
 
@@ -277,7 +288,7 @@
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
     .jwt-box {
-      background: #010409;
+      background: #06060a;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-family: "SFMono-Regular", ui-monospace, Consolas, monospace;
@@ -293,11 +304,11 @@
     .jwt-section-label:first-child { margin-top: 0; }
     .jwt-header-color  { color: #f78166; }
     .jwt-payload-color { color: var(--cyan); }
-    .jwt-sig-color     { color: #484f58; }
+    .jwt-sig-color     { color: #3d3548; }
 
     /* ── Manual command blocks ──────────────────────────────── */
     .code-block {
-      background: #010409;
+      background: #06060a;
       border: 1px solid var(--border);
       border-radius: 6px;
       color: var(--cyan);
@@ -367,7 +378,7 @@
     }
 
     /* ── Alternating Row Striping ─────────────────────────── */
-    tbody tr:nth-child(even) td { background: rgba(22,27,34,0.5); }
+    tbody tr:nth-child(even) td { background: rgba(15,14,19,0.5); }
     tbody tr:hover td { background: var(--overlay) !important; }
 
     /* ── Focus Rings ──────────────────────────────────────── */
@@ -413,9 +424,9 @@
     .nav-key {
       font-size: 9px;
       font-weight: 600;
-      color: #484f58;
-      background: rgba(110,118,129,0.1);
-      border: 1px solid rgba(48,54,61,0.6);
+      color: #3d3548;
+      background: rgba(110,101,120,0.08);
+      border: 1px solid rgba(36,31,46,0.6);
       border-radius: 3px;
       padding: 0 4px;
       line-height: 16px;
@@ -429,7 +440,7 @@
 
     /* ── Logic Apps ─────────────────────────────────────── */
     .la-action-card {
-      background: #010409;
+      background: #06060a;
       border: 1px solid var(--border);
       border-radius: 6px;
       margin-bottom: 12px;
@@ -472,7 +483,7 @@
       overflow: auto;
       white-space: pre-wrap;
       word-break: break-all;
-      color: #c9d1d9;
+      color: #ccc5d3;
     }
     .la-findings-bar {
       display: flex;
@@ -499,9 +510,9 @@
 <body>
 
 <header>
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="#8b949e"><path d="M8.878.392a1.75 1.75 0 0 0-1.756 0l-5.25 3.045A1.75 1.75 0 0 0 1 4.951v6.098c0 .624.332 1.2.872 1.514l5.25 3.045a1.75 1.75 0 0 0 1.756 0l5.25-3.045c.54-.313.872-.89.872-1.514V4.951c0-.624-.332-1.2-.872-1.514L8.878.392ZM7.875 1.69a.25.25 0 0 1 .25 0l4.63 2.685L8 6.22 3.245 4.375Zm-5.125 3.5 4.75 1.862v5.44l-4.625-2.682a.25.25 0 0 1-.125-.216V5.19Zm6.25 7.302v-5.44l4.75-1.862v5.404a.25.25 0 0 1-.125.216L9 12.492Z"/></svg>
-  <h1>azprowl</h1>
-  <span class="pill">Azure Red Team</span>
+  <img src="https://github.com/user-attachments/assets/1cf95daf-b388-4e64-84d8-f182b011df6f" alt="AzProwl" class="header-logo" onerror="this.style.display='none'">
+  <h1>AZPROWL</h1>
+  <span class="pill">Red Team</span>
 </header>
 
 <div class="app">
