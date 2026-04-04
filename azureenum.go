@@ -257,11 +257,19 @@ func IsAdminAccess(permissions []string) bool {
 }
 
 // overallRisk picks the highest risk level from the classified permissions.
-func overallRisk(critical, high, medium []string) string {
-	if len(critical) > 0 {
+// resourceType scopes which resources can be classified as "critical" —
+// only Key Vault and Storage resources can reach critical; all others cap at high.
+func overallRisk(critical, high, medium []string, resourceType string) string {
+	allowCritical := false
+	rt := strings.ToLower(resourceType)
+	if strings.Contains(rt, "keyvault") || strings.Contains(rt, "storage") || rt == "subscription" {
+		allowCritical = true
+	}
+
+	if len(critical) > 0 && allowCritical {
 		return "critical"
 	}
-	if len(high) > 0 {
+	if len(critical) > 0 || len(high) > 0 {
 		return "high"
 	}
 	if len(medium) > 0 {
@@ -343,7 +351,7 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 		} else if len(subPerms) > 0 {
 			isAdmin := IsAdminAccess(subPerms)
 			critical, high, medium, low := AnalyzePermissions(subPerms)
-			risk := overallRisk(critical, high, medium)
+			risk := overallRisk(critical, high, medium, "subscription")
 
 			res := EnumResource{
 				ID:            subResourceID,
@@ -404,7 +412,7 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 
 			isAdmin := IsAdminAccess(perms)
 			critical, high, medium, low := AnalyzePermissions(perms)
-			risk := overallRisk(critical, high, medium)
+			risk := overallRisk(critical, high, medium, res.Type)
 
 			er := EnumResource{
 				ID:            res.ID,

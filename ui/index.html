@@ -532,6 +532,9 @@
     <div class="nav-item" data-section="storagerecon">
       <span class="nav-icon">&#128230;</span><span>Storage Recon</span><span class="nav-key">4</span>
     </div>
+    <div class="nav-item" data-section="blobbrowser">
+      <span class="nav-icon">&#128451;</span><span>Blob Browser</span><span class="nav-key">B</span>
+    </div>
 
     <div class="nav-section">Lateral Movement</div>
     <div class="nav-item" data-section="certauth">
@@ -827,7 +830,6 @@
                   <th>State</th>
                   <th>Location</th>
                   <th>Created</th>
-                  <th>Edit</th>
                   <th>Runs</th>
                 </tr>
               </thead>
@@ -996,6 +998,111 @@
         </div>
         <div class="card-body">
           <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════ BLOB BROWSER ══════════════════════════ -->
+    <div class="section" id="sec-blobbrowser">
+      <div class="page-title">&#128451; Blob Browser</div>
+
+      <!-- Configuration -->
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <div class="run-bar">
+            <div class="field"><label>Token <em>*</em></label>
+              <select id="blobTokenSel" class="token-sel"></select>
+            </div>
+            <div class="actions">
+              <button class="btn-primary" id="blobEnumBtn">&#9654; Enumerate Storage Accounts</button>
+            </div>
+            <span class="status" id="blobStatus">
+              <span class="spinner"></span><span id="blobStatusText"></span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Breadcrumb -->
+      <div id="blobBreadcrumb" style="display:none;padding:8px 0;font-size:13px;color:var(--muted);margin-bottom:4px;">
+      </div>
+
+      <!-- Storage Accounts table -->
+      <div class="card" id="blobAccountsCard" style="display:none;">
+        <div class="card-header">
+          <h2>Storage Accounts</h2>
+          <span class="count-badge" id="blobAccountsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Location</th><th>Kind</th><th>Public Blob Access</th><th>Browse</th></tr>
+              </thead>
+              <tbody id="blobAccountsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Containers table -->
+      <div class="card" id="blobContainersCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="blobContainersTitle">Containers</h2>
+          <span class="count-badge" id="blobContainersCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="blobContainersLoading" style="padding:16px;color:var(--muted);display:none;">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading containers…
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>Container</th><th>Public Access</th><th>Last Modified</th><th>Browse</th></tr>
+              </thead>
+              <tbody id="blobContainersTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blobs table -->
+      <div class="card" id="blobListCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="blobListTitle">Blobs</h2>
+          <span class="count-badge" id="blobListCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div class="toolbar" style="padding:10px 16px;">
+            <input type="search" id="blobSearch" placeholder="Filter blobs…">
+          </div>
+          <div id="blobListLoading" style="padding:16px;color:var(--muted);display:none;">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading blobs…
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Size</th><th>Content Type</th><th>Last Modified</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="blobListTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blob viewer -->
+      <div class="card" id="blobViewCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="blobViewTitle">Blob Content</h2>
+          <button class="btn-ghost btn-sm" id="blobViewClose">&times; Close</button>
+        </div>
+        <div class="card-body">
+          <div id="blobViewLoading" style="display:none;padding:16px;color:var(--muted);">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading content…
+          </div>
+          <div id="blobViewMeta" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
+          <pre id="blobViewContent" style="background:var(--overlay);padding:12px;border-radius:6px;overflow:auto;max-height:600px;font-size:12px;white-space:pre-wrap;word-break:break-all;"></pre>
         </div>
       </div>
     </div>
@@ -2715,18 +2822,17 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
     });
     countBadge.textContent = filtered.length + ' / ' + cachedApps.length;
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No Logic Apps found.</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No Logic Apps found.</td></tr>';
       return;
     }
     var html = '';
-    filtered.forEach(function(a) {
+    filtered.forEach(function(a, idx) {
       html += '<tr>' +
         '<td><strong>' + esc(a.name) + '</strong></td>' +
         '<td>' + statusBadge(a.state) + '</td>' +
         '<td>' + esc(a.location) + '</td>' +
         '<td>' + fmtDate(a.createdTime) + '</td>' +
-        '<td><a class="tbl-link" href="' + esc(a.designerUrl) + '" target="_blank" rel="noopener noreferrer">&#9998; Edit in Portal</a></td>' +
-        '<td><button class="btn-ghost btn-sm" onclick="laViewRuns(' + JSON.stringify(a.id) + ',' + JSON.stringify(a.name) + ')">&#128270; View Runs</button></td>' +
+        '<td><button class="btn-ghost btn-sm" onclick="laViewRuns(' + idx + ')">&#128270; View Runs</button></td>' +
         '</tr>';
     });
     tbody.innerHTML = html;
@@ -2769,7 +2875,12 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
   });
 
   // View Runs for a Logic App
-  window.laViewRuns = async function(resourceId, appName) {
+  var cachedRuns = [];
+  window.laViewRuns = async function(appIdx) {
+    var a = cachedApps[appIdx];
+    if (!a) return;
+    var resourceId = a.id;
+    var appName = a.name;
     var tokenId = document.getElementById('logicappsTokenSel').value;
     if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
 
@@ -2791,22 +2902,22 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
         try { msg = JSON.parse(msg).error || msg; } catch(_) {}
         throw new Error(msg);
       }
-      var runs = await r.json() || [];
+      cachedRuns = await r.json() || [];
       document.getElementById('logicappsRunsLoading').style.display = 'none';
 
-      if (runs.length === 0) {
+      if (cachedRuns.length === 0) {
         runsTbody.innerHTML = '<tr class="empty-row"><td colspan="6">No runs found for this Logic App.</td></tr>';
         return;
       }
       var html = '';
-      runs.forEach(function(run) {
+      cachedRuns.forEach(function(run, idx) {
         html += '<tr>' +
           '<td><span class="token-id" title="' + esc(run.id) + '">' + esc(run.name.substring(0, 16)) + '…</span></td>' +
           '<td>' + statusBadge(run.status) + '</td>' +
           '<td>' + fmt(run.trigger) + '</td>' +
           '<td>' + fmtDate(run.startTime) + '</td>' +
           '<td>' + fmtDate(run.endTime) + '</td>' +
-          '<td><button class="btn-ghost btn-sm" onclick="laViewActions(' + JSON.stringify(run.id) + ',' + JSON.stringify(run.name) + ')">&#128269; Inspect Actions</button></td>' +
+          '<td><button class="btn-ghost btn-sm" onclick="laViewActions(' + idx + ')">&#128269; Inspect Actions</button></td>' +
           '</tr>';
       });
       runsTbody.innerHTML = html;
@@ -2820,7 +2931,11 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
   };
 
   // Inspect Actions for a Run
-  window.laViewActions = async function(runResourceId, runName) {
+  window.laViewActions = async function(runIdx) {
+    var run = cachedRuns[runIdx];
+    if (!run) return;
+    var runResourceId = run.id;
+    var runName = run.name;
     var tokenId = document.getElementById('logicappsTokenSel').value;
     if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
 
@@ -2921,6 +3036,326 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
   });
   document.getElementById('logicappsActionsBack').addEventListener('click', function() {
     actionsCard.style.display = 'none';
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   BLOB BROWSER
+   ════════════════════════════════════════════════════════════════════ */
+(function initBlobBrowser() {
+  var cachedAccounts = [];
+  var currentAccount = null;   // {name, resourceGroup, subscriptionId}
+  var currentContainer = null; // string
+  var currentPrefix = '';      // virtual folder path
+  var cachedBlobs = [];
+  var cachedPrefixes = [];
+
+  var accountsCard   = document.getElementById('blobAccountsCard');
+  var containersCard = document.getElementById('blobContainersCard');
+  var listCard       = document.getElementById('blobListCard');
+  var viewCard       = document.getElementById('blobViewCard');
+  var breadcrumb     = document.getElementById('blobBreadcrumb');
+
+  function tokenId() { return document.getElementById('blobTokenSel').value; }
+
+  function setStatus(msg, show) {
+    document.getElementById('blobStatusText').textContent = msg;
+    document.getElementById('blobStatus').style.display = show ? 'inline-flex' : 'none';
+  }
+
+  function formatBytes(bytes) {
+    if (bytes == null) return '—';
+    if (bytes === 0) return '0 B';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = Math.floor(Math.log(bytes) / Math.log(1024));
+    return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+  }
+
+  function shortName(fullName, prefix) {
+    if (prefix && fullName.startsWith(prefix)) return fullName.substring(prefix.length);
+    return fullName;
+  }
+
+  // ── Breadcrumb ──────────────────────────────────────────────
+  function updateBreadcrumb() {
+    var parts = ['<a href="#" onclick="blobNavAccounts();return false" style="color:var(--accent);">Storage Accounts</a>'];
+    if (currentAccount) {
+      parts.push(' <span style="color:var(--muted);">›</span> <a href="#" onclick="blobNavContainers();return false" style="color:var(--accent);">' + esc(currentAccount.name) + '</a>');
+    }
+    if (currentContainer) {
+      if (currentPrefix) {
+        parts.push(' <span style="color:var(--muted);">›</span> <a href="#" onclick="blobNavBlobs(\'\');return false" style="color:var(--accent);">' + esc(currentContainer) + '</a>');
+        // Show prefix segments
+        var segments = currentPrefix.replace(/\/$/, '').split('/');
+        for (var i = 0; i < segments.length; i++) {
+          var partial = segments.slice(0, i + 1).join('/') + '/';
+          if (i < segments.length - 1) {
+            parts.push(' <span style="color:var(--muted);">›</span> <a href="#" onclick="blobNavBlobs(\'' + esc(partial) + '\');return false" style="color:var(--accent);">' + esc(segments[i]) + '</a>');
+          } else {
+            parts.push(' <span style="color:var(--muted);">›</span> <strong>' + esc(segments[i]) + '</strong>');
+          }
+        }
+      } else {
+        parts.push(' <span style="color:var(--muted);">›</span> <strong>' + esc(currentContainer) + '</strong>');
+      }
+    }
+    breadcrumb.innerHTML = parts.join('');
+    breadcrumb.style.display = currentAccount ? 'block' : 'none';
+  }
+
+  // ── Navigation helpers (exposed globally) ───────────────────
+  window.blobNavAccounts = function() {
+    currentAccount = null; currentContainer = null; currentPrefix = '';
+    containersCard.style.display = 'none';
+    listCard.style.display = 'none';
+    viewCard.style.display = 'none';
+    accountsCard.style.display = '';
+    updateBreadcrumb();
+  };
+
+  window.blobNavContainers = async function() {
+    currentContainer = null; currentPrefix = '';
+    listCard.style.display = 'none';
+    viewCard.style.display = 'none';
+    await loadContainers();
+    updateBreadcrumb();
+  };
+
+  window.blobNavBlobs = async function(prefix) {
+    currentPrefix = prefix || '';
+    viewCard.style.display = 'none';
+    await loadBlobs();
+    updateBreadcrumb();
+  };
+
+  // ── Enumerate storage accounts ──────────────────────────────
+  document.getElementById('blobEnumBtn').addEventListener('click', async function() {
+    if (!tokenId()) { toast('Select a token first', 'error'); return; }
+    var btn = document.getElementById('blobEnumBtn');
+    btn.disabled = true;
+    setStatus('Enumerating…', true);
+    containersCard.style.display = 'none';
+    listCard.style.display = 'none';
+    viewCard.style.display = 'none';
+    currentAccount = null; currentContainer = null; currentPrefix = '';
+    try {
+      var resp = await fetch('/api/blob/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tokenId: tokenId() })
+      });
+      var data = await resp.json();
+      if (data.error) throw new Error(data.error);
+      cachedAccounts = data || [];
+      document.getElementById('blobAccountsCount').textContent = cachedAccounts.length;
+      var tbody = document.getElementById('blobAccountsTbody');
+      if (cachedAccounts.length === 0) {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No storage accounts found.</td></tr>';
+      } else {
+        tbody.innerHTML = cachedAccounts.map(function(a, idx) {
+          var pub = (a.properties && a.properties.allowBlobPublicAccess) ? 'Yes' : 'No';
+          return '<tr>' +
+            '<td title="' + esc(a.id) + '">' + esc(a.name) + '</td>' +
+            '<td>' + esc(a.location) + '</td>' +
+            '<td>' + esc(a.kind) + '</td>' +
+            '<td>' + pub + '</td>' +
+            '<td><button class="btn-ghost btn-sm" onclick="blobBrowseAccount(' + idx + ')">&#128193; Browse</button></td>' +
+          '</tr>';
+        }).join('');
+      }
+      accountsCard.style.display = '';
+      setStatus('', false);
+      updateBreadcrumb();
+    } catch(e) {
+      setStatus('', false);
+      toast('Error: ' + e.message, 'error');
+    }
+    btn.disabled = false;
+  });
+
+  // ── Browse a storage account → load containers ──────────────
+  window.blobBrowseAccount = async function(idx) {
+    var a = cachedAccounts[idx];
+    currentAccount = { name: a.name, resourceGroup: a.resourceGroup, subscriptionId: a.subscriptionId };
+    currentContainer = null; currentPrefix = '';
+    accountsCard.style.display = 'none';
+    listCard.style.display = 'none';
+    viewCard.style.display = 'none';
+    await loadContainers();
+    updateBreadcrumb();
+  };
+
+  async function loadContainers() {
+    document.getElementById('blobContainersTitle').textContent = 'Containers — ' + currentAccount.name;
+    document.getElementById('blobContainersLoading').style.display = '';
+    containersCard.style.display = '';
+    document.getElementById('blobContainersTbody').innerHTML = '';
+    try {
+      var resp = await fetch('/api/blob/containers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tokenId: tokenId(),
+          accountName: currentAccount.name,
+          resourceGroup: currentAccount.resourceGroup,
+          subscriptionId: currentAccount.subscriptionId
+        })
+      });
+      var data = await resp.json();
+      if (data.error) throw new Error(data.error);
+      var containers = data || [];
+      document.getElementById('blobContainersCount').textContent = containers.length;
+      var tbody = document.getElementById('blobContainersTbody');
+      if (containers.length === 0) {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="4">No containers found.</td></tr>';
+      } else {
+        tbody.innerHTML = containers.map(function(c) {
+          var pub = (c.properties && c.properties.publicAccess) || 'None';
+          var mod = (c.properties && c.properties.lastModifiedTime) || '—';
+          return '<tr>' +
+            '<td>' + esc(c.name) + '</td>' +
+            '<td>' + esc(pub) + '</td>' +
+            '<td>' + fmtDate(mod) + '</td>' +
+            '<td><button class="btn-ghost btn-sm" onclick="blobBrowseContainer(\'' + esc(c.name) + '\')">&#128193; Browse</button></td>' +
+          '</tr>';
+        }).join('');
+      }
+    } catch(e) {
+      document.getElementById('blobContainersTbody').innerHTML =
+        '<tr class="empty-row"><td colspan="4" style="color:var(--red);">Error: ' + esc(e.message) + '</td></tr>';
+    }
+    document.getElementById('blobContainersLoading').style.display = 'none';
+    containersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ── Browse a container → load blobs ─────────────────────────
+  window.blobBrowseContainer = async function(name) {
+    currentContainer = name;
+    currentPrefix = '';
+    containersCard.style.display = 'none';
+    viewCard.style.display = 'none';
+    await loadBlobs();
+    updateBreadcrumb();
+  };
+
+  async function loadBlobs() {
+    var title = currentContainer;
+    if (currentPrefix) title += ' / ' + currentPrefix;
+    document.getElementById('blobListTitle').textContent = title;
+    document.getElementById('blobListLoading').style.display = '';
+    listCard.style.display = '';
+    document.getElementById('blobListTbody').innerHTML = '';
+    document.getElementById('blobSearch').value = '';
+    try {
+      var resp = await fetch('/api/blob/list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tokenId: tokenId(),
+          accountName: currentAccount.name,
+          containerName: currentContainer,
+          prefix: currentPrefix
+        })
+      });
+      var data = await resp.json();
+      if (data.error) throw new Error(data.error);
+      cachedBlobs = data.blobs || [];
+      cachedPrefixes = data.prefixes || [];
+      renderBlobTable();
+    } catch(e) {
+      document.getElementById('blobListTbody').innerHTML =
+        '<tr class="empty-row"><td colspan="5" style="color:var(--red);">Error: ' + esc(e.message) + '</td></tr>';
+    }
+    document.getElementById('blobListLoading').style.display = 'none';
+    listCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderBlobTable(filter) {
+    var tbody = document.getElementById('blobListTbody');
+    var rows = [];
+    var total = 0;
+    var lc = (filter || '').toLowerCase();
+
+    // Virtual folders first
+    cachedPrefixes.forEach(function(p) {
+      var name = shortName(p.Name, currentPrefix);
+      if (lc && name.toLowerCase().indexOf(lc) === -1) return;
+      total++;
+      rows.push('<tr>' +
+        '<td>&#128193; <a href="#" onclick="blobNavBlobs(\'' + esc(p.Name) + '\');return false" style="color:var(--accent);text-decoration:none;font-weight:600;">' + esc(name) + '</a></td>' +
+        '<td>—</td><td>Folder</td><td>—</td><td>—</td>' +
+      '</tr>');
+    });
+
+    // Files
+    cachedBlobs.forEach(function(b, idx) {
+      var name = shortName(b.Name, currentPrefix);
+      if (lc && name.toLowerCase().indexOf(lc) === -1) return;
+      total++;
+      var dlUrl = '/api/blob/download?tokenId=' + encodeURIComponent(tokenId()) +
+        '&account=' + encodeURIComponent(currentAccount.name) +
+        '&container=' + encodeURIComponent(currentContainer) +
+        '&blob=' + encodeURIComponent(b.Name);
+      rows.push('<tr>' +
+        '<td title="' + esc(b.Name) + '">' + esc(name) + '</td>' +
+        '<td>' + formatBytes(b.ContentLength) + '</td>' +
+        '<td>' + esc(b.ContentType || '—') + '</td>' +
+        '<td>' + fmtDate(b.LastModified) + '</td>' +
+        '<td>' +
+          '<button class="btn-ghost btn-sm" onclick="blobViewFile(' + idx + ')" title="View">&#128065;</button> ' +
+          '<a class="btn-ghost btn-sm" href="' + esc(dlUrl) + '" style="text-decoration:none;" title="Download">&#11015;</a>' +
+        '</td>' +
+      '</tr>');
+    });
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No blobs found at this path.</td></tr>';
+    } else {
+      tbody.innerHTML = rows.join('');
+    }
+    document.getElementById('blobListCount').textContent = total;
+  }
+
+  // Search / filter
+  document.getElementById('blobSearch').addEventListener('input', function() {
+    renderBlobTable(this.value);
+  });
+
+  // ── View blob content ───────────────────────────────────────
+  window.blobViewFile = async function(idx) {
+    var b = cachedBlobs[idx];
+    document.getElementById('blobViewTitle').textContent = shortName(b.Name, currentPrefix);
+    document.getElementById('blobViewLoading').style.display = '';
+    document.getElementById('blobViewContent').textContent = '';
+    document.getElementById('blobViewMeta').textContent = '';
+    viewCard.style.display = '';
+    viewCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      var resp = await fetch('/api/blob/view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tokenId: tokenId(),
+          accountName: currentAccount.name,
+          containerName: currentContainer,
+          blobName: b.Name
+        })
+      });
+      var data = await resp.json();
+      if (data.error) throw new Error(data.error);
+      var meta = formatBytes(data.size) + '  •  ' + (data.contentType || 'unknown');
+      if (data.truncated) meta += '  •  (truncated to 1 MB)';
+      document.getElementById('blobViewMeta').textContent = meta;
+      document.getElementById('blobViewContent').textContent = data.content;
+    } catch(e) {
+      document.getElementById('blobViewContent').textContent = 'Error: ' + e.message;
+    }
+    document.getElementById('blobViewLoading').style.display = 'none';
+  };
+
+  // Close viewer
+  document.getElementById('blobViewClose').addEventListener('click', function() {
+    viewCard.style.display = 'none';
   });
 })();
 

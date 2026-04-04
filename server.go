@@ -78,6 +78,13 @@ func StartServer(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/api/logicapps/runs", handleLogicAppsRuns)
 	mux.HandleFunc("/api/logicapps/actions", handleLogicAppsActions)
 
+	// Blob Browser
+	mux.HandleFunc("/api/blob/accounts", handleBlobAccounts)
+	mux.HandleFunc("/api/blob/containers", handleBlobContainers)
+	mux.HandleFunc("/api/blob/list", handleBlobList)
+	mux.HandleFunc("/api/blob/download", handleBlobDownload)
+	mux.HandleFunc("/api/blob/view", handleBlobView)
+
 	fmt.Printf("[*] azprowl web UI → %s\n", baseURL)
 	fmt.Println("[*] Press Ctrl+C to stop.")
 
@@ -1262,5 +1269,229 @@ func handleFOCIExchange(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, map[string]interface{}{
 		"accessToken": at,
 		"expiresIn":   exp,
+	})
+}
+
+// ── Blob Browser ──────────────────────────────────────────────────────────────
+
+// handleBlobAccounts lists storage accounts accessible by the token.
+// POST /api/blob/accounts  body: {tokenId}
+func handleBlobAccounts(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	const armScope = "https://management.azure.com/.default"
+	armToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, armScope)
+	if err != nil {
+		jsonError(w, "ARM token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	sub, err := GetSubscription(armToken)
+	if err != nil {
+		jsonError(w, "subscription lookup failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	accounts, err := ListStorageAccounts(armToken, sub.SubscriptionID, "")
+	if err != nil {
+		jsonError(w, "listing storage accounts failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	// Attach resource group and subscription ID for downstream calls.
+	type accountResp struct {
+		StorageAccount
+		ResourceGroup  string `json:"resourceGroup"`
+		SubscriptionID string `json:"subscriptionId"`
+	}
+	var results []accountResp
+	for _, a := range accounts {
+		results = append(results, accountResp{
+			StorageAccount: a,
+			ResourceGroup:  ResourceGroupFromID(a.ID),
+			SubscriptionID: sub.SubscriptionID,
+		})
+	}
+	respondJSON(w, results)
+}
+
+// handleBlobContainers lists containers in a storage account.
+// POST /api/blob/containers  body: {tokenId, accountName, resourceGroup, subscriptionId}
+func handleBlobContainers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TokenID        string `json:"tokenId"`
+		AccountName    string `json:"accountName"`
+		ResourceGroup  string `json:"resourceGroup"`
+		SubscriptionID string `json:"subscriptionId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if req.TokenID == "" || req.AccountName == "" || req.ResourceGroup == "" || req.SubscriptionID == "" {
+		jsonError(w, "tokenId, accountName, resourceGroup, and subscriptionId are required", http.StatusBadRequest)
+		return
+	}
+	t, err := GetToken(req.TokenID)
+	if err != nil {
+		jsonError(w, "token not found: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	const armScope = "https://management.azure.com/.default"
+	armToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, armScope)
+	if err != nil {
+		jsonError(w, "ARM token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	containers, err := ListContainersViaARM(armToken, req.SubscriptionID, req.ResourceGroup, req.AccountName)
+	if err != nil {
+		jsonError(w, "listing containers failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, containers)
+}
+
+// handleBlobList lists blobs (hierarchical) in a container.
+// POST /api/blob/list  body: {tokenId, accountName, containerName, prefix}
+func handleBlobList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TokenID       string `json:"tokenId"`
+		AccountName   string `json:"accountName"`
+		ContainerName string `json:"containerName"`
+		Prefix        string `json:"prefix"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if req.TokenID == "" || req.AccountName == "" || req.ContainerName == "" {
+		jsonError(w, "tokenId, accountName, and containerName are required", http.StatusBadRequest)
+		return
+	}
+	t, err := GetToken(req.TokenID)
+	if err != nil {
+		jsonError(w, "token not found: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	const storageScope = "https://storage.azure.com/.default"
+	storageToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, storageScope)
+	if err != nil {
+		jsonError(w, "storage token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	blobs, prefixes, err := ListBlobsHierarchical(storageToken, req.AccountName, req.ContainerName, req.Prefix)
+	if err != nil {
+		jsonError(w, "listing blobs failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, map[string]interface{}{
+		"blobs":    blobs,
+		"prefixes": prefixes,
+	})
+}
+
+// handleBlobDownload proxies a blob download to the browser.
+// GET /api/blob/download?tokenId=xxx&account=yyy&container=zzz&blob=name
+func handleBlobDownload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	tokenID := r.URL.Query().Get("tokenId")
+	account := r.URL.Query().Get("account")
+	container := r.URL.Query().Get("container")
+	blobName := r.URL.Query().Get("blob")
+	if tokenID == "" || account == "" || container == "" || blobName == "" {
+		jsonError(w, "tokenId, account, container, and blob are required", http.StatusBadRequest)
+		return
+	}
+	t, err := GetToken(tokenID)
+	if err != nil {
+		jsonError(w, "token not found: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	const storageScope = "https://storage.azure.com/.default"
+	storageToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, storageScope)
+	if err != nil {
+		jsonError(w, "storage token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	data, contentType, _, err := DownloadBlob(storageToken, account, container, blobName)
+	if err != nil {
+		jsonError(w, "download failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	parts := strings.Split(blobName, "/")
+	filename := parts[len(parts)-1]
+	if contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	} else {
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename=%q`, filename))
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
+	w.Write(data) //nolint:errcheck
+}
+
+// handleBlobView returns blob content for inline preview (max 1 MB).
+// POST /api/blob/view  body: {tokenId, accountName, containerName, blobName}
+func handleBlobView(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TokenID       string `json:"tokenId"`
+		AccountName   string `json:"accountName"`
+		ContainerName string `json:"containerName"`
+		BlobName      string `json:"blobName"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if req.TokenID == "" || req.AccountName == "" || req.ContainerName == "" || req.BlobName == "" {
+		jsonError(w, "tokenId, accountName, containerName, and blobName are required", http.StatusBadRequest)
+		return
+	}
+	t, err := GetToken(req.TokenID)
+	if err != nil {
+		jsonError(w, "token not found: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	const storageScope = "https://storage.azure.com/.default"
+	storageToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, storageScope)
+	if err != nil {
+		jsonError(w, "storage token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	data, contentType, totalSize, err := DownloadBlob(storageToken, req.AccountName, req.ContainerName, req.BlobName)
+	if err != nil {
+		jsonError(w, "download failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	const maxView = 1 << 20 // 1 MB
+	truncated := false
+	if len(data) > maxView {
+		data = data[:maxView]
+		truncated = true
+	}
+	respondJSON(w, map[string]interface{}{
+		"content":     string(data),
+		"contentType": contentType,
+		"truncated":   truncated,
+		"size":        totalSize,
 	})
 }

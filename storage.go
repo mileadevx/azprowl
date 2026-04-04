@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -227,4 +228,82 @@ func blobGet(storageToken, uri string) ([]byte, error) {
 		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
 	}
 	return body, nil
+}
+
+// ── Hierarchical Blob Listing ─────────────────────────────────────────────────
+
+// BlobPrefix represents a virtual directory in hierarchical blob listing.
+type BlobPrefix struct {
+	Name string `xml:"Name"`
+}
+
+type blobListHierarchicalResponse struct {
+	XMLName      xml.Name     `xml:"EnumerationResults"`
+	Blobs        []BlobItem   `xml:"Blobs>Blob"`
+	BlobPrefixes []BlobPrefix `xml:"Blobs>BlobPrefix"`
+	NextMarker   string       `xml:"NextMarker"`
+}
+
+// ListBlobsHierarchical lists blobs and virtual directories at a given prefix level.
+func ListBlobsHierarchical(storageToken, accountName, containerName, prefix string) ([]BlobItem, []BlobPrefix, error) {
+	base := fmt.Sprintf(
+		"https://%s.blob.core.windows.net/%s?restype=container&comp=list&delimiter=/",
+		accountName, containerName)
+	if prefix != "" {
+		base += "&prefix=" + url.QueryEscape(prefix)
+	}
+	var allBlobs []BlobItem
+	var allPrefixes []BlobPrefix
+	marker := ""
+	for {
+		uri := base
+		if marker != "" {
+			uri += "&marker=" + marker
+		}
+		body, err := blobGet(storageToken, uri)
+		if err != nil {
+			return allBlobs, allPrefixes, err
+		}
+		var result blobListHierarchicalResponse
+		if err := xml.Unmarshal(body, &result); err != nil {
+			return allBlobs, allPrefixes, fmt.Errorf("parse blobs XML: %w", err)
+		}
+		allBlobs = append(allBlobs, result.Blobs...)
+		allPrefixes = append(allPrefixes, result.BlobPrefixes...)
+		if result.NextMarker == "" {
+			break
+		}
+		marker = result.NextMarker
+	}
+	return allBlobs, allPrefixes, nil
+}
+
+// DownloadBlob fetches the full content of a blob and returns the body, content-type, and total size.
+func DownloadBlob(storageToken, accountName, containerName, blobName string) ([]byte, string, int64, error) {
+	uri := fmt.Sprintf("https://%s.blob.core.windows.net/%s/%s",
+		accountName, containerName, blobName)
+	req, err := http.NewRequest(http.MethodGet, uri, nil)
+	if err != nil {
+		return nil, "", 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+storageToken)
+	req.Header.Set("x-ms-version", blobAPIVersion)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, "", 0, fmt.Errorf("blob download: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, "", 0, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
+	}
+
+	contentType := resp.Header.Get("Content-Type")
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, contentType, 0, fmt.Errorf("reading blob body: %w", err)
+	}
+	return body, contentType, int64(len(body)), nil
 }
