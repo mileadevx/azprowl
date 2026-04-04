@@ -20,6 +20,9 @@ import (
 //go:embed ui/index.html
 var uiHTML []byte
 
+//go:embed ui/logo.png
+var logoPNG []byte
+
 // runRecord holds the log channel for a single recon run.
 type runRecord struct {
 	logCh chan string
@@ -42,6 +45,7 @@ func StartServer(addr, port string, openBrowser bool) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveUI)
+	mux.HandleFunc("/logo.png", serveLogo)
 	mux.HandleFunc("/run", handleRun)
 	mux.HandleFunc("/stream/", handleStream)
 	mux.HandleFunc("/storage-run", handleStorageRun)
@@ -113,6 +117,13 @@ func serveUI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(uiHTML) //nolint:errcheck
+}
+
+func serveLogo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(logoPNG) //nolint:errcheck
 }
 
 // runRequest is the JSON body accepted by POST /run.

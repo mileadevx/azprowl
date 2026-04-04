@@ -463,9 +463,12 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 	// Emit JSON results as a special event the UI can parse
 	logCh <- "___ENUM_RESULTS_START___"
 	for _, r := range allResults {
-		logCh <- fmt.Sprintf("ENUMRES|%s|%s|%s|%s|%v|%d|%d|%d",
+		logCh <- fmt.Sprintf("ENUMRES|%s|%s|%s|%s|%v|%d|%d|%d|%s|%s|%s",
 			r.ID, r.Name, r.Type, r.RiskLevel, r.IsAdmin,
-			len(r.CriticalPerms), len(r.HighPerms), len(r.MediumPerms))
+			len(r.CriticalPerms), len(r.HighPerms), len(r.MediumPerms),
+			strings.Join(r.CriticalPerms, ","),
+			strings.Join(r.HighPerms, ","),
+			strings.Join(r.MediumPerms, ","))
 	}
 	logCh <- "___ENUM_RESULTS_END___"
 }
