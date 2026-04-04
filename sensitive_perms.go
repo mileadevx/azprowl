@@ -73,6 +73,11 @@ var VerySensitiveCombinations = [][]string{
 
 	// Logic Apps
 	{"Microsoft.Logic/workflows/write"},
+	{"Microsoft.Logic/workflows/delete"},
+	{"Microsoft.Logic/workflows/run/action"},
+	{"Microsoft.Logic/workflows/accessKeys/list/action"},
+	{"Microsoft.Logic/workflows/listCallbackUrl/action"},
+	{"Microsoft.Logic/workflows/triggers/listCallbackUrl/action"},
 
 	// Web Apps extended
 	{"Microsoft.Web/sites/basicPublishingCredentialsPolicies/read", "Microsoft.Web/sites/write", "Microsoft.Web/sites/config/list/action)"},
@@ -147,4 +152,8 @@ var SensitiveCombinations = [][]string{
 	{"Microsoft.KeyVault/vaults/certificates/purge/action"},
 	{"Microsoft.Storage/storageAccounts/queueServices/queues/messages/read"},
 	{"Microsoft.Storage/storageAccounts/tableServices/tables/entities/read"},
+	{"Microsoft.Logic/workflows/read"},
+	{"Microsoft.Logic/workflows/runs/read"},
+	{"Microsoft.Logic/workflows/runs/actions/read"},
+	{"Microsoft.Logic/workflows/runs/actions/listExpressionTraces/action"},
 }

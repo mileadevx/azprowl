@@ -73,6 +73,11 @@ func StartServer(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/enum-run", handleEnumRun)
 	mux.HandleFunc("/enum-stream/", handleEnumStream)
 
+	// Logic Apps Enumeration
+	mux.HandleFunc("/api/logicapps/list", handleLogicAppsList)
+	mux.HandleFunc("/api/logicapps/runs", handleLogicAppsRuns)
+	mux.HandleFunc("/api/logicapps/actions", handleLogicAppsActions)
+
 	fmt.Printf("[*] azprowl web UI → %s\n", baseURL)
 	fmt.Println("[*] Press Ctrl+C to stop.")
 
@@ -917,6 +922,208 @@ func handleOneDriveDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, item.DownloadURL, http.StatusFound)
+}
+
+// ── Logic Apps Enumeration ────────────────────────────────────────────────────
+
+// logicAppsListResponse is the JSON response for /api/logicapps/list.
+type logicAppsListResponse struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Location    string `json:"location"`
+	State       string `json:"state"`
+	CreatedTime string `json:"createdTime"`
+	ChangedTime string `json:"changedTime"`
+	DesignerURL string `json:"designerUrl"`
+	RunsURL     string `json:"runsUrl"`
+}
+
+// handleLogicAppsList lists all Logic Apps across the token's subscription.
+// POST /api/logicapps/list  body: {tokenId}
+func handleLogicAppsList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Exchange for ARM scope.
+	const armScope = "https://management.azure.com/.default"
+	armToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, armScope)
+	if err != nil {
+		jsonError(w, "ARM token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	sub, err := GetSubscription(armToken)
+	if err != nil {
+		jsonError(w, "subscription lookup failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	apps, err := ListLogicApps(armToken, sub.SubscriptionID)
+	if err != nil {
+		jsonError(w, "listing logic apps failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	var results []logicAppsListResponse
+	for _, a := range apps {
+		results = append(results, logicAppsListResponse{
+			ID:          a.ID,
+			Name:        a.Name,
+			Location:    a.Location,
+			State:       a.Properties.State,
+			CreatedTime: a.Properties.CreatedTime,
+			ChangedTime: a.Properties.ChangedTime,
+			DesignerURL: LogicAppDesignerURL(a.ID),
+			RunsURL:     LogicAppRunHistoryURL(a.ID),
+		})
+	}
+	respondJSON(w, results)
+}
+
+// logicAppsRunResponse is the JSON response for /api/logicapps/runs.
+type logicAppsRunResponse struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Status    string `json:"status"`
+	StartTime string `json:"startTime"`
+	EndTime   string `json:"endTime"`
+	Trigger   string `json:"trigger"`
+}
+
+// handleLogicAppsRuns lists recent runs for a specific Logic App.
+// POST /api/logicapps/runs  body: {tokenId, resourceId}
+func handleLogicAppsRuns(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TokenID    string `json:"tokenId"`
+		ResourceID string `json:"resourceId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if req.TokenID == "" || req.ResourceID == "" {
+		jsonError(w, "tokenId and resourceId are required", http.StatusBadRequest)
+		return
+	}
+
+	t, err := GetToken(req.TokenID)
+	if err != nil {
+		jsonError(w, "token not found: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	const armScope = "https://management.azure.com/.default"
+	armToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, armScope)
+	if err != nil {
+		jsonError(w, "ARM token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	runs, err := ListLogicAppRuns(armToken, req.ResourceID, 25)
+	if err != nil {
+		jsonError(w, "listing runs failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	var results []logicAppsRunResponse
+	for _, run := range runs {
+		results = append(results, logicAppsRunResponse{
+			ID:        run.ID,
+			Name:      run.Name,
+			Status:    run.Properties.Status,
+			StartTime: run.Properties.StartTime,
+			EndTime:   run.Properties.EndTime,
+			Trigger:   run.Properties.Trigger.Name,
+		})
+	}
+	respondJSON(w, results)
+}
+
+// logicAppsActionResponse is the JSON response for each action.
+type logicAppsActionResponse struct {
+	Name              string             `json:"name"`
+	Status            string             `json:"status"`
+	Code              string             `json:"code"`
+	StartTime         string             `json:"startTime"`
+	EndTime           string             `json:"endTime"`
+	Inputs            string             `json:"inputs"`
+	Outputs           string             `json:"outputs"`
+	SensitiveFindings []SensitiveFinding `json:"sensitiveFindings"`
+}
+
+// handleLogicAppsActions fetches all actions for a run, downloads inputs/outputs,
+// and scans for sensitive data.
+// POST /api/logicapps/actions  body: {tokenId, runResourceId}
+func handleLogicAppsActions(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		TokenID       string `json:"tokenId"`
+		RunResourceID string `json:"runResourceId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		jsonError(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if req.TokenID == "" || req.RunResourceID == "" {
+		jsonError(w, "tokenId and runResourceId are required", http.StatusBadRequest)
+		return
+	}
+
+	t, err := GetToken(req.TokenID)
+	if err != nil {
+		jsonError(w, "token not found: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	const armScope = "https://management.azure.com/.default"
+	armToken, _, _, err := exchangeToken(t.TenantID, t.ClientID, t.RefreshToken, armScope)
+	if err != nil {
+		jsonError(w, "ARM token exchange failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	actions, err := ListRunActions(armToken, req.RunResourceID)
+	if err != nil {
+		jsonError(w, "listing actions failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	var results []logicAppsActionResponse
+	for _, a := range actions {
+		inputs, _ := FetchContentLink(a.Properties.InputsLink.URI)
+		outputs, _ := FetchContentLink(a.Properties.OutputsLink.URI)
+
+		// Scan both inputs and outputs for sensitive data.
+		var findings []SensitiveFinding
+		findings = append(findings, ScanForSensitiveData(inputs)...)
+		findings = append(findings, ScanForSensitiveData(outputs)...)
+
+		results = append(results, logicAppsActionResponse{
+			Name:              a.Name,
+			Status:            a.Properties.Status,
+			Code:              a.Properties.Code,
+			StartTime:         a.Properties.StartTime,
+			EndTime:           a.Properties.EndTime,
+			Inputs:            inputs,
+			Outputs:           outputs,
+			SensitiveFindings: findings,
+		})
+	}
+	respondJSON(w, results)
 }
 
 // handleCertAuth authenticates as an app registration using a stolen PFX certificate.

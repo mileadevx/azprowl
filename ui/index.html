@@ -427,6 +427,67 @@
     /* ── Log Resizable ────────────────────────────────────── */
     .log-box { resize: vertical; min-height: 120px; }
 
+    /* ── Logic Apps ─────────────────────────────────────── */
+    .la-action-card {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .la-action-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border);
+    }
+    .la-action-header:hover { background: var(--overlay); }
+    .la-action-body {
+      display: none;
+      padding: 12px 14px;
+    }
+    .la-action-body.open { display: block; }
+    .la-io-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .la-io-label:first-child { margin-top: 0; }
+    .la-io-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: "SFMono-Regular", ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.6;
+      max-height: 300px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #c9d1d9;
+    }
+    .la-findings-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    mark.sensitive-apikey       { background: rgba(248,81,73,0.25); color: var(--red); border-radius: 2px; padding: 0 2px; }
+    mark.sensitive-password     { background: rgba(248,81,73,0.25); color: var(--red); border-radius: 2px; padding: 0 2px; }
+    mark.sensitive-bearer       { background: rgba(248,81,73,0.25); color: var(--red); border-radius: 2px; padding: 0 2px; }
+    mark.sensitive-connection   { background: rgba(248,81,73,0.25); color: var(--red); border-radius: 2px; padding: 0 2px; }
+    mark.sensitive-tenantid     { background: rgba(240,136,62,0.25); color: #f0883e; border-radius: 2px; padding: 0 2px; }
+    mark.sensitive-appid        { background: rgba(240,136,62,0.25); color: #f0883e; border-radius: 2px; padding: 0 2px; }
+    mark.sensitive-username     { background: rgba(227,179,65,0.25); color: var(--yellow); border-radius: 2px; padding: 0 2px; }
+
     /* ── Smooth Scroll + Scrollbar ────────────────────────── */
     .content { scroll-behavior: smooth; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -457,6 +518,9 @@
     <div class="nav-section">Enumeration</div>
     <div class="nav-item" data-section="azureenum">
       <span class="nav-icon">&#128269;</span><span>Azure Enum</span><span class="nav-key">E</span>
+    </div>
+    <div class="nav-item" data-section="logicapps">
+      <span class="nav-icon">&#9889;</span><span>Logic Apps</span><span class="nav-key">L</span>
     </div>
 
     <div class="nav-section">Key Vault</div>
@@ -713,6 +777,105 @@
         <div class="card-header"><h2>Log Output</h2></div>
         <div class="card-body">
           <div class="log-box" id="enumLog"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ LOGIC APPS ══════════════════════════════ -->
+    <div class="section" id="sec-logicapps">
+      <div class="page-title">&#9889; Logic Apps</div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">
+        Enumerate Logic Apps across subscriptions, edit them in the Azure Portal, and inspect run history for sensitive data like
+        <span style="color:var(--red);font-weight:600;">API Keys</span>,
+        <span style="color:var(--red);font-weight:600;">Passwords</span>,
+        <span style="color:#f0883e;font-weight:600;">Tenant IDs</span>,
+        <span style="color:#f0883e;font-weight:600;">App IDs</span>, and
+        <span style="color:var(--yellow);font-weight:600;">Usernames</span>.
+      </p>
+
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <div class="run-bar">
+            <div class="field" style="min-width:300px">
+              <label>Token <em>*</em></label>
+              <select id="logicappsTokenSel" class="token-sel"></select>
+            </div>
+            <div class="actions">
+              <button class="btn-primary" id="logicappsRunBtn">&#9654; Enumerate Logic Apps</button>
+            </div>
+            <span class="status" id="logicappsStatus"><span class="spinner"></span><span id="logicappsStatusText"></span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results table -->
+      <div class="card" id="logicappsResultsCard" style="display:none;">
+        <div class="card-header">
+          <h2>Logic Apps</h2>
+          <span class="count-badge" id="logicappsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div class="toolbar" style="padding:10px 16px;">
+            <input type="search" id="logicappsSearch" placeholder="Filter Logic Apps…">
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>State</th>
+                  <th>Location</th>
+                  <th>Created</th>
+                  <th>Edit</th>
+                  <th>Runs</th>
+                </tr>
+              </thead>
+              <tbody id="logicappsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Run history drill-down (hidden until user clicks View Runs) -->
+      <div class="card" id="logicappsRunsCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="logicappsRunsTitle">Run History</h2>
+          <button class="btn-ghost btn-sm" id="logicappsRunsBack">&larr; Back to list</button>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="logicappsRunsLoading" style="padding:16px;color:var(--muted);font-size:13px;display:none;">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading runs…
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Run ID</th>
+                  <th>Status</th>
+                  <th>Trigger</th>
+                  <th>Start Time</th>
+                  <th>End Time</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="logicappsRunsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action drill-down (hidden until user clicks Inspect Actions) -->
+      <div class="card" id="logicappsActionsCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="logicappsActionsTitle">Run Actions</h2>
+          <button class="btn-ghost btn-sm" id="logicappsActionsBack">&larr; Back to runs</button>
+        </div>
+        <div class="card-body">
+          <div id="logicappsActionsLoading" style="color:var(--muted);font-size:13px;display:none;">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading actions &amp; scanning for sensitive data…
+          </div>
+          <div id="logicappsActionsContent"></div>
         </div>
       </div>
     </div>
@@ -2489,6 +2652,277 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
   }
   btn.disabled = false;
 });
+
+/* ════════════════════════════════════════════════════════════════════
+   LOGIC APPS ENUMERATION
+   ════════════════════════════════════════════════════════════════════ */
+(function initLogicApps() {
+  var resultsCard  = document.getElementById('logicappsResultsCard');
+  var runsCard     = document.getElementById('logicappsRunsCard');
+  var actionsCard  = document.getElementById('logicappsActionsCard');
+  var tbody        = document.getElementById('logicappsTbody');
+  var countBadge   = document.getElementById('logicappsCount');
+  var searchInput  = document.getElementById('logicappsSearch');
+  var runsTbody    = document.getElementById('logicappsRunsTbody');
+  var actionsContent = document.getElementById('logicappsActionsContent');
+  var cachedApps   = [];
+  var currentAppId = '';
+
+  function statusBadge(s) {
+    if (!s) return '<span class="badge badge-gray">Unknown</span>';
+    var sl = s.toLowerCase();
+    if (sl === 'succeeded')  return '<span class="badge badge-green">Succeeded</span>';
+    if (sl === 'failed')     return '<span class="badge badge-red">Failed</span>';
+    if (sl === 'running')    return '<span class="badge badge-blue">Running</span>';
+    if (sl === 'cancelled' || sl === 'canceled')  return '<span class="badge badge-gray">Cancelled</span>';
+    if (sl === 'waiting')    return '<span class="badge badge-yellow">Waiting</span>';
+    if (sl === 'enabled')    return '<span class="badge badge-green">Enabled</span>';
+    if (sl === 'disabled')   return '<span class="badge badge-gray">Disabled</span>';
+    return '<span class="badge badge-gray">' + esc(s) + '</span>';
+  }
+
+  function sensitiveClass(type) {
+    var t = type.toLowerCase();
+    if (t.indexOf('api key') !== -1)       return 'sensitive-apikey';
+    if (t.indexOf('password') !== -1 || t.indexOf('secret') !== -1) return 'sensitive-password';
+    if (t.indexOf('bearer') !== -1)        return 'sensitive-bearer';
+    if (t.indexOf('connection') !== -1)    return 'sensitive-connection';
+    if (t.indexOf('tenant') !== -1)        return 'sensitive-tenantid';
+    if (t.indexOf('app') !== -1 || t.indexOf('client') !== -1) return 'sensitive-appid';
+    if (t.indexOf('username') !== -1 || t.indexOf('email') !== -1) return 'sensitive-username';
+    return 'sensitive-apikey';
+  }
+
+  function highlightSensitive(text, findings) {
+    if (!findings || findings.length === 0) return esc(text);
+    var escaped = esc(text);
+    findings.forEach(function(f) {
+      var safeVal = esc(f.value);
+      if (safeVal.length > 0) {
+        var cls = sensitiveClass(f.type);
+        // Only replace the first occurrence to avoid false positives.
+        escaped = escaped.replace(safeVal,
+          '<mark class="' + cls + '" title="' + esc(f.type) + ': ' + esc(f.key) + '">' + safeVal + '</mark>');
+      }
+    });
+    return escaped;
+  }
+
+  function renderApps() {
+    var q = (searchInput.value || '').toLowerCase();
+    var filtered = cachedApps.filter(function(a) {
+      return !q || a.name.toLowerCase().indexOf(q) !== -1 || a.location.toLowerCase().indexOf(q) !== -1;
+    });
+    countBadge.textContent = filtered.length + ' / ' + cachedApps.length;
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No Logic Apps found.</td></tr>';
+      return;
+    }
+    var html = '';
+    filtered.forEach(function(a) {
+      html += '<tr>' +
+        '<td><strong>' + esc(a.name) + '</strong></td>' +
+        '<td>' + statusBadge(a.state) + '</td>' +
+        '<td>' + esc(a.location) + '</td>' +
+        '<td>' + fmtDate(a.createdTime) + '</td>' +
+        '<td><a class="tbl-link" href="' + esc(a.designerUrl) + '" target="_blank" rel="noopener noreferrer">&#9998; Edit in Portal</a></td>' +
+        '<td><button class="btn-ghost btn-sm" onclick="laViewRuns(' + JSON.stringify(a.id) + ',' + JSON.stringify(a.name) + ')">&#128270; View Runs</button></td>' +
+        '</tr>';
+    });
+    tbody.innerHTML = html;
+  }
+
+  searchInput.addEventListener('input', renderApps);
+
+  // Enumerate Logic Apps
+  document.getElementById('logicappsRunBtn').addEventListener('click', async function() {
+    var tokenId = document.getElementById('logicappsTokenSel').value;
+    if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+
+    var btn = document.getElementById('logicappsRunBtn');
+    btn.disabled = true;
+    showStatus('logicapps', 'running', 'Enumerating…');
+    resultsCard.style.display = 'none';
+    runsCard.style.display = 'none';
+    actionsCard.style.display = 'none';
+    cachedApps = [];
+
+    try {
+      var r = await fetch('/api/logicapps/list', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ tokenId: tokenId }),
+      });
+      if (!r.ok) {
+        var msg = await r.text();
+        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+        throw new Error(msg);
+      }
+      cachedApps = await r.json() || [];
+      resultsCard.style.display = '';
+      renderApps();
+      showStatus('logicapps', 'done', '\u2713 ' + cachedApps.length + ' Logic App' + (cachedApps.length !== 1 ? 's' : '') + ' found');
+    } catch(e) {
+      showStatus('logicapps', 'error', '\u2717 ' + e.message);
+    }
+    btn.disabled = false;
+  });
+
+  // View Runs for a Logic App
+  window.laViewRuns = async function(resourceId, appName) {
+    var tokenId = document.getElementById('logicappsTokenSel').value;
+    if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+
+    currentAppId = resourceId;
+    runsCard.style.display = '';
+    actionsCard.style.display = 'none';
+    document.getElementById('logicappsRunsTitle').textContent = 'Run History — ' + appName;
+    runsTbody.innerHTML = '';
+    document.getElementById('logicappsRunsLoading').style.display = '';
+
+    try {
+      var r = await fetch('/api/logicapps/runs', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ tokenId: tokenId, resourceId: resourceId }),
+      });
+      if (!r.ok) {
+        var msg = await r.text();
+        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+        throw new Error(msg);
+      }
+      var runs = await r.json() || [];
+      document.getElementById('logicappsRunsLoading').style.display = 'none';
+
+      if (runs.length === 0) {
+        runsTbody.innerHTML = '<tr class="empty-row"><td colspan="6">No runs found for this Logic App.</td></tr>';
+        return;
+      }
+      var html = '';
+      runs.forEach(function(run) {
+        html += '<tr>' +
+          '<td><span class="token-id" title="' + esc(run.id) + '">' + esc(run.name.substring(0, 16)) + '…</span></td>' +
+          '<td>' + statusBadge(run.status) + '</td>' +
+          '<td>' + fmt(run.trigger) + '</td>' +
+          '<td>' + fmtDate(run.startTime) + '</td>' +
+          '<td>' + fmtDate(run.endTime) + '</td>' +
+          '<td><button class="btn-ghost btn-sm" onclick="laViewActions(' + JSON.stringify(run.id) + ',' + JSON.stringify(run.name) + ')">&#128269; Inspect Actions</button></td>' +
+          '</tr>';
+      });
+      runsTbody.innerHTML = html;
+    } catch(e) {
+      document.getElementById('logicappsRunsLoading').style.display = 'none';
+      runsTbody.innerHTML = '<tr class="empty-row"><td colspan="6">Error: ' + esc(e.message) + '</td></tr>';
+    }
+
+    // Scroll to runs card.
+    runsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Inspect Actions for a Run
+  window.laViewActions = async function(runResourceId, runName) {
+    var tokenId = document.getElementById('logicappsTokenSel').value;
+    if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+
+    actionsCard.style.display = '';
+    document.getElementById('logicappsActionsTitle').textContent = 'Actions — Run ' + runName.substring(0, 16) + '…';
+    actionsContent.innerHTML = '';
+    document.getElementById('logicappsActionsLoading').style.display = '';
+
+    try {
+      var r = await fetch('/api/logicapps/actions', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ tokenId: tokenId, runResourceId: runResourceId }),
+      });
+      if (!r.ok) {
+        var msg = await r.text();
+        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+        throw new Error(msg);
+      }
+      var actions = await r.json() || [];
+      document.getElementById('logicappsActionsLoading').style.display = 'none';
+
+      if (actions.length === 0) {
+        actionsContent.innerHTML = '<p style="color:var(--muted);font-size:13px;">No actions found for this run.</p>';
+        return;
+      }
+
+      // Count total findings across all actions.
+      var totalFindings = 0;
+      actions.forEach(function(a) {
+        totalFindings += (a.sensitiveFindings || []).length;
+      });
+
+      var summaryHtml = '';
+      if (totalFindings > 0) {
+        summaryHtml = '<div style="margin-bottom:14px;padding:10px 14px;background:rgba(248,81,73,0.08);border:1px solid rgba(248,81,73,0.3);border-radius:6px;">' +
+          '<span style="color:var(--red);font-weight:600;">&#9888; ' + totalFindings + ' sensitive value' + (totalFindings !== 1 ? 's' : '') + ' found in this run</span></div>';
+      }
+
+      var cardsHtml = '';
+      actions.forEach(function(a, idx) {
+        var findings = a.sensitiveFindings || [];
+        var findingsBadge = findings.length > 0
+          ? ' <span class="badge badge-red" style="font-size:9px;">' + findings.length + ' sensitive</span>'
+          : '';
+
+        cardsHtml += '<div class="la-action-card">' +
+          '<div class="la-action-header" onclick="this.nextElementSibling.classList.toggle(\'open\')">' +
+            statusBadge(a.status) +
+            ' <strong>' + esc(a.name) + '</strong>' +
+            ' <span style="color:var(--muted);font-size:11px;margin-left:auto;">' + fmtDate(a.startTime) + '</span>' +
+            findingsBadge +
+          '</div>' +
+          '<div class="la-action-body">';
+
+        // Sensitive findings summary for this action.
+        if (findings.length > 0) {
+          cardsHtml += '<div class="la-findings-bar">';
+          findings.forEach(function(f) {
+            var cls = sensitiveClass(f.type);
+            cardsHtml += '<mark class="' + cls + '" title="' + esc(f.key) + '">' + esc(f.type) + ': ' + esc(f.value.substring(0, 40)) + (f.value.length > 40 ? '…' : '') + '</mark> ';
+          });
+          cardsHtml += '</div>';
+        }
+
+        // Inputs
+        if (a.inputs) {
+          cardsHtml += '<div class="la-io-label">Inputs</div>' +
+            '<div class="la-io-box">' + highlightSensitive(a.inputs, findings) + '</div>';
+        }
+
+        // Outputs
+        if (a.outputs) {
+          cardsHtml += '<div class="la-io-label">Outputs</div>' +
+            '<div class="la-io-box">' + highlightSensitive(a.outputs, findings) + '</div>';
+        }
+
+        if (!a.inputs && !a.outputs) {
+          cardsHtml += '<p style="color:var(--muted);font-size:12px;">No input/output data available.</p>';
+        }
+
+        cardsHtml += '</div></div>';
+      });
+
+      actionsContent.innerHTML = summaryHtml + cardsHtml;
+    } catch(e) {
+      document.getElementById('logicappsActionsLoading').style.display = 'none';
+      actionsContent.innerHTML = '<p style="color:var(--red);font-size:13px;">Error: ' + esc(e.message) + '</p>';
+    }
+
+    actionsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Back buttons
+  document.getElementById('logicappsRunsBack').addEventListener('click', function() {
+    runsCard.style.display = 'none';
+    actionsCard.style.display = 'none';
+  });
+  document.getElementById('logicappsActionsBack').addEventListener('click', function() {
+    actionsCard.style.display = 'none';
+  });
+})();
 
 /* ════════════════════════════════════════════════════════════════════
    INIT
