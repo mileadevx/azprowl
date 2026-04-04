@@ -454,6 +454,11 @@
       <span class="nav-icon">&#128257;</span><span>FOCI Exchange</span><span class="nav-key">2</span>
     </div>
 
+    <div class="nav-section">Enumeration</div>
+    <div class="nav-item" data-section="azureenum">
+      <span class="nav-icon">&#128269;</span><span>Azure Enum</span><span class="nav-key">E</span>
+    </div>
+
     <div class="nav-section">Key Vault</div>
     <div class="nav-item" data-section="kvrecon">
       <span class="nav-icon">&#128221;</span><span>KV Recon</span><span class="nav-key">3</span>
@@ -635,6 +640,79 @@
               <tbody id="tokenTbody"></tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ AZURE ENUM ═══════════════════════════════ -->
+    <div class="section" id="sec-azureenum">
+      <div class="page-title">&#128269; Azure Enumeration</div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">
+        Enumerate all Azure subscriptions, resources and permissions.
+        Classifies each permission as <span style="color:var(--red);font-weight:600;background:rgba(227,179,65,0.18);padding:0 4px;border-radius:3px;">Critical</span>,
+        <span style="color:var(--red);font-weight:600;">High</span>,
+        <span style="color:var(--yellow);font-weight:600;">Medium</span>, or
+        <span style="color:var(--muted);">Low</span> risk.
+      </p>
+
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <form id="enumForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field full">
+                <label>Token <em>*</em></label>
+                <select id="enumTokenSelect">
+                  <option value="">— select a saved token —</option>
+                </select>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="enumBtn">&#9654; Start Enumeration</button>
+              <span class="status" id="enumStatus"><span class="spinner"></span> Running…</span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Results table (hidden until results arrive) -->
+      <div class="card" id="enumResultsCard" style="display:none;">
+        <div class="card-header">
+          <h2>Results</h2>
+          <span class="count-badge" id="enumCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div style="display:flex;gap:8px;align-items:center;padding:10px 16px;flex-wrap:wrap;">
+            <input type="search" id="enumSearch" placeholder="Filter resources…" style="width:220px;padding:5px 10px;font-size:12px;background:var(--overlay);border:1px solid var(--border);border-radius:6px;color:var(--text);">
+            <label style="font-size:12px;display:flex;gap:4px;align-items:center;">
+              <input type="checkbox" id="enumHidelow" checked> Hide low-risk
+            </label>
+            <span id="enumSummaryBadges" style="margin-left:auto;display:flex;gap:6px;"></span>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:40px;">Risk</th>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Critical</th>
+                  <th>High</th>
+                  <th>Medium</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="enumTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log output -->
+      <div class="card">
+        <div class="card-header"><h2>Log Output</h2></div>
+        <div class="card-body">
+          <div class="log-box" id="enumLog"></div>
         </div>
       </div>
     </div>
@@ -1168,11 +1246,19 @@ window.toast = function(message, type) {
     if (i < 9) keyMap[String(i + 1)] = item;
     else if (i === 9) keyMap['0'] = item;
   });
+  // Extra key bindings from data-section hints
+  navItems.forEach(function(item) {
+    var hint = item.querySelector('.nav-key');
+    if (hint) {
+      var k = hint.textContent.trim().toLowerCase();
+      if (k.length === 1 && !keyMap[k]) keyMap[k] = item;
+    }
+  });
 
   document.addEventListener('keydown', function(e) {
     if (e.target.matches('input, select, textarea')) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    var item = keyMap[e.key];
+    var item = keyMap[e.key] || keyMap[e.key.toLowerCase()];
     if (item) { e.preventDefault(); item.click(); }
   });
 })();
@@ -1437,6 +1523,8 @@ function refreshTokenSelectors() {
     });
     kvSel.value = prevKV;
   }
+  // Enum selector
+  if (typeof window.enumPopulateTokens === 'function') window.enumPopulateTokens();
   // Re-render JWT inspector if a token is selected.
   if (typeof renderJWT === 'function') renderJWT();
 }
@@ -1579,6 +1667,211 @@ window.kvLoadStoredToken = function() {
   document.getElementById('kvClientId').value     = t.clientId    || '';
   document.getElementById('kvTenantId').value     = t.tenantId    || '';
 };
+
+/* ════════════════════════════════════════════════════════════════════
+   AZURE ENUMERATION (AzurePEAS-style)
+   ════════════════════════════════════════════════════════════════════ */
+(function initAzureEnum() {
+  var logEl       = document.getElementById('enumLog');
+  var enumBtn     = document.getElementById('enumBtn');
+  var statusEl    = document.getElementById('enumStatus');
+  var resultsCard = document.getElementById('enumResultsCard');
+  var tbody       = document.getElementById('enumTbody');
+  var countBadge  = document.getElementById('enumCount');
+  var searchInput = document.getElementById('enumSearch');
+  var hideLow     = document.getElementById('enumHidelow');
+  var summaryEl   = document.getElementById('enumSummaryBadges');
+  var activeES    = null;
+  var timerIv     = null;
+  var startTime   = null;
+  var results     = [];
+
+  function riskBadge(level) {
+    switch(level) {
+      case 'critical': return '<span class="badge" style="background:rgba(248,81,73,0.2);border:1px solid rgba(248,81,73,0.5);color:var(--red);">&#9888; CRITICAL</span>';
+      case 'high':     return '<span class="badge badge-red">HIGH</span>';
+      case 'medium':   return '<span class="badge badge-yellow">MEDIUM</span>';
+      default:         return '<span class="badge badge-gray">LOW</span>';
+    }
+  }
+
+  function riskOrder(level) {
+    return {critical:0, high:1, medium:2, low:3}[level] || 4;
+  }
+
+  function renderResults() {
+    var q = (searchInput.value || '').toLowerCase();
+    var hide = hideLow.checked;
+    var filtered = results.filter(function(r) {
+      if (hide && r.risk === 'low') return false;
+      if (q && r.name.toLowerCase().indexOf(q) === -1 && r.type.toLowerCase().indexOf(q) === -1 && r.id.toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    filtered.sort(function(a,b) { return riskOrder(a.risk) - riskOrder(b.risk); });
+    countBadge.textContent = filtered.length + ' / ' + results.length;
+    tbody.innerHTML = '';
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No results</td></tr>';
+      return;
+    }
+    filtered.forEach(function(r) {
+      var tr = document.createElement('tr');
+      if (r.risk === 'critical') tr.style.background = 'rgba(248,81,73,0.06)';
+      else if (r.risk === 'high') tr.style.background = 'rgba(248,81,73,0.03)';
+      tr.innerHTML =
+        '<td>' + riskBadge(r.risk) + (r.admin ? ' <span title="Admin/Owner" style="color:var(--red);font-weight:700;">&#9733;</span>' : '') + '</td>' +
+        '<td title="' + r.id.replace(/"/g,'&quot;') + '" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + r.name + '</td>' +
+        '<td style="color:var(--muted);font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + r.type + '</td>' +
+        '<td style="color:var(--red);font-weight:600;">' + (r.crit > 0 ? r.crit : '') + '</td>' +
+        '<td style="color:var(--red);">' + (r.high > 0 ? r.high : '') + '</td>' +
+        '<td style="color:var(--yellow);">' + (r.med > 0 ? r.med : '') + '</td>' +
+        '<td>' + r.total + '</td>';
+      tbody.appendChild(tr);
+    });
+
+    // Summary badges
+    var nC = results.filter(function(r){return r.risk==='critical';}).length;
+    var nH = results.filter(function(r){return r.risk==='high';}).length;
+    var nM = results.filter(function(r){return r.risk==='medium';}).length;
+    var nL = results.filter(function(r){return r.risk==='low';}).length;
+    summaryEl.innerHTML =
+      (nC ? '<span class="badge" style="background:rgba(248,81,73,0.2);border:1px solid rgba(248,81,73,0.5);color:var(--red);">' + nC + ' Critical</span>' : '') +
+      (nH ? '<span class="badge badge-red">' + nH + ' High</span>' : '') +
+      (nM ? '<span class="badge badge-yellow">' + nM + ' Medium</span>' : '') +
+      '<span class="badge badge-gray">' + nL + ' Low</span>';
+  }
+
+  searchInput.addEventListener('input', renderResults);
+  hideLow.addEventListener('change', renderResults);
+
+  // Populate token dropdown
+  window.enumPopulateTokens = function() {
+    var sel = document.getElementById('enumTokenSelect');
+    sel.innerHTML = '<option value="">— select a saved token —</option>';
+    storedTokens.forEach(function(t) {
+      var opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = (t.label || t.id) + ' (' + t.tenantId + ')';
+      sel.appendChild(opt);
+    });
+  };
+
+  function classifyLine(t) {
+    if (t.startsWith('[!!!]'))                          return 'line-fail';
+    if (t.startsWith('[!!]'))                           return 'line-fail';
+    if (t.startsWith('[+]'))                            return 'line-ok';
+    if (t.startsWith('[-]'))                            return 'line-fail';
+    if (t.startsWith('[!]'))                            return 'line-warn';
+    if (t.startsWith('[*]'))                            return 'line-info';
+    if (t.startsWith('###') || t.startsWith('# '))     return 'line-banner';
+    if (t.startsWith('===') || t.startsWith('   ===')) return 'line-sep';
+    if (t.startsWith('!!!'))                            return 'line-fail';
+    if (t.indexOf('CRITICAL:') !== -1)                  return 'line-fail';
+    if (t.indexOf('HIGH:') !== -1)                      return 'line-fail';
+    if (t.indexOf('ADMINISTRATOR ACCESS') !== -1)       return 'line-fail';
+    return 'line-plain';
+  }
+
+  var inResults = false;
+  function appendLine(text) {
+    // Parse structured result lines
+    if (text === '___ENUM_RESULTS_START___') { inResults = true; results = []; return; }
+    if (text === '___ENUM_RESULTS_END___') {
+      inResults = false;
+      if (results.length > 0) {
+        resultsCard.style.display = '';
+        renderResults();
+      }
+      return;
+    }
+    if (inResults && text.startsWith('ENUMRES|')) {
+      var parts = text.split('|');
+      results.push({
+        id: parts[1], name: parts[2], type: parts[3], risk: parts[4],
+        admin: parts[5] === 'true',
+        crit: parseInt(parts[6])||0, high: parseInt(parts[7])||0,
+        med: parseInt(parts[8])||0,
+        total: (parseInt(parts[6])||0) + (parseInt(parts[7])||0) + (parseInt(parts[8])||0)
+      });
+      return;
+    }
+
+    var span = document.createElement('span');
+    span.className = 'line ' + classifyLine(text);
+    span.textContent = text;
+    logEl.appendChild(span);
+    logEl.appendChild(document.createTextNode('\n'));
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  document.getElementById('enumForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var sel = document.getElementById('enumTokenSelect');
+    var t = storedTokens.find(function(x) { return x.id === sel.value; });
+    if (!t) { toast('Select a saved token first.', 'warn'); return; }
+    if (activeES) { activeES.close(); activeES = null; }
+
+    enumBtn.disabled = true;
+    logEl.textContent = '';
+    results = [];
+    resultsCard.style.display = 'none';
+    tbody.innerHTML = '';
+    startTime = Date.now();
+    clearInterval(timerIv);
+    statusEl.className = 'status show running';
+    statusEl.innerHTML = '<span class="spinner"></span> Running\u2026';
+    timerIv = setInterval(function() {
+      var s = ((Date.now() - startTime)/1000).toFixed(0);
+      statusEl.innerHTML = '<span class="spinner"></span> Running \u2014 ' + s + 's';
+    }, 1000);
+
+    try {
+      var resp = await fetch('/enum-run', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          refreshToken: t.refreshToken,
+          clientId: t.clientId,
+          tenantId: t.tenantId
+        }),
+      });
+      if (!resp.ok) {
+        clearInterval(timerIv);
+        appendLine('[-] Server error: ' + await resp.text());
+        statusEl.className = 'status show error';
+        statusEl.textContent = '\u2717 Error';
+        enumBtn.disabled = false;
+        return;
+      }
+      var data = await resp.json();
+      activeES = new EventSource('/enum-stream/' + data.id);
+      activeES.onmessage = function(ev) {
+        try { appendLine(JSON.parse(ev.data)); } catch(_) { appendLine(ev.data); }
+      };
+      activeES.addEventListener('done', function() {
+        activeES.close(); activeES = null;
+        clearInterval(timerIv);
+        var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
+        statusEl.className = 'status show done';
+        statusEl.textContent = '\u2713 Complete \u2014 ' + elapsed + 's';
+        enumBtn.disabled = false;
+      });
+      activeES.onerror = function() {
+        if (activeES) { activeES.close(); activeES = null; }
+        clearInterval(timerIv);
+        statusEl.className = 'status show error';
+        statusEl.textContent = '\u2717 Connection lost';
+        enumBtn.disabled = false;
+      };
+    } catch(err) {
+      clearInterval(timerIv);
+      appendLine('[-] ' + err.message);
+      statusEl.className = 'status show error';
+      statusEl.textContent = '\u2717 Error';
+      enumBtn.disabled = false;
+    }
+  });
+})();
 
 /* ════════════════════════════════════════════════════════════════════
    KV RECON (log streaming)

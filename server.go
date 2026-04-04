@@ -69,6 +69,10 @@ func StartServer(addr, port string, openBrowser bool) {
 	// Lateral movement — certificate auth
 	mux.HandleFunc("/api/lateral/cert-auth", handleCertAuth)
 
+	// Azure Enumeration (AzurePEAS-style)
+	mux.HandleFunc("/enum-run", handleEnumRun)
+	mux.HandleFunc("/enum-stream/", handleEnumStream)
+
 	fmt.Printf("[*] azprowl web UI → %s\n", baseURL)
 	fmt.Println("[*] Press Ctrl+C to stop.")
 
@@ -293,6 +297,85 @@ func handleStorageRun(w http.ResponseWriter, r *http.Request) {
 
 func handleStorageStream(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/storage-stream/")
+	if id == "" {
+		http.Error(w, "missing run id", http.StatusBadRequest)
+		return
+	}
+	runsMu.Lock()
+	rec, ok := runs[id]
+	runsMu.Unlock()
+	if !ok {
+		http.Error(w, "run not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+	for line := range rec.logCh {
+		encoded, err := json.Marshal(line)
+		if err != nil {
+			continue
+		}
+		fmt.Fprintf(w, "data: %s\n\n", encoded)
+		flusher.Flush()
+	}
+	fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+	flusher.Flush()
+}
+
+// ── Azure Enumeration (AzurePEAS-style) ──────────────────────────────────────
+
+type enumRunRequest struct {
+	RefreshToken string `json:"refreshToken"`
+	ClientID     string `json:"clientId"`
+	TenantID     string `json:"tenantId"`
+}
+
+func handleEnumRun(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req enumRunRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	if req.RefreshToken == "" || req.ClientID == "" || req.TenantID == "" {
+		http.Error(w, "refreshToken, clientId, and tenantId are required", http.StatusBadRequest)
+		return
+	}
+	cfg := EnumConfig{
+		RefreshToken: req.RefreshToken,
+		ClientID:     req.ClientID,
+		TenantID:     req.TenantID,
+	}
+	id := newRunID()
+	rec := &runRecord{logCh: make(chan string, 512)}
+	runsMu.Lock()
+	runs[id] = rec
+	runsMu.Unlock()
+	go func() {
+		RunEnumRecon(cfg, rec.logCh)
+		close(rec.logCh)
+		time.AfterFunc(5*time.Minute, func() {
+			runsMu.Lock()
+			delete(runs, id)
+			runsMu.Unlock()
+		})
+	}()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck
+}
+
+func handleEnumStream(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/enum-stream/")
 	if id == "" {
 		http.Error(w, "missing run id", http.StatusBadRequest)
 		return
