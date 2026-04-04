@@ -12,7 +12,7 @@ Exchanges an OAuth refresh token for ARM, Key Vault, Storage, and Graph access t
 ## Features
 
 ### Web UI
-- **Dark-themed single-page app** — run `azprowl.exe` with no flags to open `http://127.0.0.1:8080`
+- **Dark crimson-themed single-page app** — sleek dark red color scheme designed for red team operators; run `azprowl.exe` with no flags to open `http://127.0.0.1:8080`
 - **Persistent token store** — save and manage refresh tokens across sessions (backed by bbolt, stored at `~/.azprowl.db`); all credential forms support one-click auto-fill from stored tokens
 - **JWT Inspector** — paste any JWT to decode the header and claims inline
 - **Device Code Phishing** — initiate an OAuth device code flow and display the user code; captures the resulting refresh token automatically and saves it to the token store
@@ -38,6 +38,33 @@ Exchanges an OAuth refresh token for ARM, Key Vault, Storage, and Graph access t
 - Token-driven enumeration against Microsoft Graph (any stored or manually entered access token)
 - Enumerates: **Users**, **Devices**, **Applications**, **Service Principals**, **Groups**, **OneDrive** (with file download proxy), **Mail**, **Teams**, **SharePoint sites**
 - Results rendered in sortable tables with live client-side filtering
+
+### Azure Enumeration
+- Enumerates all Azure subscriptions, resources, and RBAC permissions using an ARM token
+- Classifies every permission as **Critical**, **High**, **Medium**, or **Low** risk
+- Detects **Owner/Admin** access on resources
+- Click any resource row to view the full list of classified permissions (critical, high, medium) in a detail panel
+- Live search filtering and hide-low-risk toggle
+- Summary badges show counts per risk level
+- Streams enumeration progress in real time via SSE log panel
+
+### Logic Apps Enumeration
+- Enumerates Logic Apps across all subscriptions
+- Browse **run history** per Logic App with status, timestamps, and duration
+- Drill into individual run **actions** to inspect inputs and outputs
+- Highlights sensitive data in action payloads: **API Keys**, **Passwords**, **Bearer Tokens**, **Connection Strings**, **Tenant IDs**, **App IDs**, and **Usernames**
+
+### Blob Browser
+- Interactive hierarchical browser for Azure Blob Storage
+- Drill down: **Storage Accounts** → **Containers** → **Virtual Folders** → **Blobs**
+- Navigate with breadcrumb trail
+- Preview text-based blobs inline (JSON, XML, config files, scripts, etc.)
+- Download any blob directly from the browser
+
+### Certificate Authentication (Lateral Movement)
+- Authenticate as an app registration using a stolen PFX certificate
+- OAuth 2.0 client credentials flow with signed JWT client assertion
+- Resulting access token is automatically saved to the token store
 
 ### FOCI Token Exchange
 - Exchanges a refresh token for a new token against any resource using any client ID
@@ -217,6 +244,10 @@ $clientId = "04b07795-8ddb-461a-bbee-02f9e1bf7b46"   # Azure CLI public client
 #   KV Recon      → Key Vault enumeration and secret/cert export
 #   Storage Recon → Azure Blob Storage enumeration
 #   Graph         → Microsoft Graph enumeration (users, devices, apps, etc.)
+#   Azure Enum    → Full subscription/resource/permission enumeration with risk classification
+#   Logic Apps    → Logic Apps enumeration with run history and sensitive data detection
+#   Blob Browser  → Interactive drill-down blob storage browser with preview/download
+#   Cert Auth     → Lateral movement via stolen PFX certificate authentication
 ```
 
 **Option B — Headless CLI**
@@ -338,7 +369,11 @@ Lists all blobs within each container. Logs blob name, size, and content type.
 | Read KV secrets | `Key Vault Secrets User` (data plane) |
 | Export certificate with private key | `Key Vault Secrets User` (data plane) |
 | List blob containers | `Storage Blob Data Reader` (data plane) |
-| List blobs | `Storage Blob Data Reader` (data plane) |
+| List / download blobs | `Storage Blob Data Reader` (data plane) |
+| Azure Enumeration (resources + perms) | `Reader` on the subscription |
+| Logic Apps list / run history | `Reader` on the subscription |
+| Logic Apps action inputs/outputs | `Logic App Operator` or `Contributor` |
+| Certificate auth (lateral movement) | App registration with certificate credential |
 
 ---
 
@@ -346,21 +381,26 @@ Lists all blobs within each container. Logs blob name, size, and content type.
 
 ```
 azprowl/
-  main.go          — Entry point: detects web UI vs headless CLI mode
-  server.go        — HTTP server, routes, SSE log streaming, browser auto-open
-  ui/index.html    — Embedded single-page web UI (dark theme)
-  recon.go         — KV recon orchestrator (all phases)
-  storagerecon.go  — Storage recon orchestrator (all phases)
-  tokens.go        — OAuth refresh token exchange
-  arm.go           — Subscription discovery, vault/storage enumeration, RBAC
-  keyvault.go      — Secret and certificate retrieval, PFX/PEM export
-  storage.go       — Azure Blob Storage REST API (containers, blobs)
-  graph.go         — Microsoft Graph API enumeration
-  store.go         — Persistent token store (bbolt)
-  jwt.go           — JWT decode helpers
-  output.go        — File I/O helpers, log channel helpers
-  util.go          — Shared utilities
-  go.mod           — Module definition and dependencies
+  main.go            — Entry point: detects web UI vs headless CLI mode
+  server.go          — HTTP server, routes, SSE log streaming, browser auto-open
+  ui/index.html      — Embedded single-page web UI (dark crimson theme)
+  ui/logo.png        — Embedded panther logo served at /logo.png
+  recon.go           — KV recon orchestrator (all phases)
+  storagerecon.go    — Storage recon orchestrator (all phases)
+  azureenum.go       — Azure resource enumeration and permission risk classification
+  logicapps.go       — Logic Apps enumeration, run history, action inspection
+  sensitive_perms.go — Permission classification lists (critical/high/medium/low)
+  certauth.go        — Certificate-based authentication (PFX + JWT assertion)
+  tokens.go          — OAuth refresh token exchange
+  arm.go             — Subscription discovery, vault/storage enumeration, RBAC
+  keyvault.go        — Secret and certificate retrieval, PFX/PEM export
+  storage.go         — Azure Blob Storage REST API (containers, blobs, download)
+  graph.go           — Microsoft Graph API enumeration
+  store.go           — Persistent token store (bbolt)
+  jwt.go             — JWT decode helpers
+  output.go          — File I/O helpers, log channel helpers
+  util.go            — Shared utilities
+  go.mod             — Module definition and dependencies
 ```
 
 ---
