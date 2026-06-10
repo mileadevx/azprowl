@@ -2,7 +2,7 @@ package main
 
 import (
 	"crypto/rand"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -17,11 +17,16 @@ import (
 	"time"
 )
 
-//go:embed ui/index.html
-var uiHTML []byte
+//go:embed ui
+var uiFS embed.FS
 
-//go:embed ui/logo.png
-var logoPNG []byte
+func uiFile(name string) []byte {
+	b, err := uiFS.ReadFile("ui/" + name)
+	if err != nil {
+		return nil
+	}
+	return b
+}
 
 // runRecord holds the log channel for a single recon run.
 type runRecord struct {
@@ -47,6 +52,8 @@ func StartServer(addr, port string, openBrowser bool) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveUI)
 	mux.HandleFunc("/logo.png", serveLogo)
+	mux.HandleFunc("/styles.css", serveStyles)
+	mux.HandleFunc("/app.js", serveApp)
 	mux.HandleFunc("/run", handleRun)
 	mux.HandleFunc("/stream/", handleStream)
 	mux.HandleFunc("/storage-run", handleStorageRun)
@@ -117,14 +124,26 @@ func serveUI(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Write(uiHTML) //nolint:errcheck
+	w.Write(uiFile("index.html")) //nolint:errcheck
 }
 
 func serveLogo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Write(logoPNG) //nolint:errcheck
+	w.Write(uiFile("logo.png")) //nolint:errcheck
+}
+
+func serveStyles(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(uiFile("styles.css")) //nolint:errcheck
+}
+
+func serveApp(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(uiFile("app.js")) //nolint:errcheck
 }
 
 // runRequest is the JSON body accepted by POST /run.
