@@ -36,8 +36,9 @@ var (
 // StartServer starts the HTTP server and optionally opens the browser.
 func StartServer(addr, port string, openBrowser bool) {
 	if err := openDB(); err != nil {
-		fmt.Fprintf(os.Stderr, "[!] Token database unavailable: %v\n", err)
-		// Non-fatal — enumeration features will fail gracefully without the DB.
+		fmt.Fprintf(os.Stderr, "[-] Token database failed to open: %v\n", err)
+		fmt.Fprintln(os.Stderr, "    azprowl cannot run without a token store. Refusing to start.")
+		os.Exit(1)
 	}
 
 	listenAddr := addr + ":" + port

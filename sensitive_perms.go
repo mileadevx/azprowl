@@ -80,7 +80,7 @@ var VerySensitiveCombinations = [][]string{
 	{"Microsoft.Logic/workflows/triggers/listCallbackUrl/action"},
 
 	// Web Apps extended
-	{"Microsoft.Web/sites/basicPublishingCredentialsPolicies/read", "Microsoft.Web/sites/write", "Microsoft.Web/sites/config/list/action)"},
+	{"Microsoft.Web/sites/basicPublishingCredentialsPolicies/read", "Microsoft.Web/sites/write", "Microsoft.Web/sites/config/list/action"},
 
 	// MySQL
 	{"Microsoft.DBforMySQL/flexibleServers/write"},

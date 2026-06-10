@@ -562,11 +562,8 @@
     <div class="nav-item" data-section="applications">
       <span class="nav-icon">&#128196;</span><span>Applications</span><span class="nav-key">8</span>
     </div>
-    <div class="nav-item" data-section="approles">
-      <span class="nav-icon">&#128275;</span><span>App Roles</span><span class="nav-key">9</span>
-    </div>
     <div class="nav-item" data-section="caps">
-      <span class="nav-icon">&#128737;</span><span>Cond. Access</span><span class="nav-key">0</span>
+      <span class="nav-icon">&#128737;</span><span>Cond. Access</span><span class="nav-key">9</span>
     </div>
     <div class="nav-item" data-section="onedrive">
       <span class="nav-icon">&#128190;</span><span>OneDrive</span>
@@ -1310,31 +1307,6 @@
         <table>
           <thead><tr><th>Display Name</th><th>App ID</th><th>Sign-in Audience</th><th>Publisher Domain</th><th>Created</th></tr></thead>
           <tbody id="appsBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ═══════════════════════════════════ APP ROLES ════════════════════════════════ -->
-    <div class="section" id="sec-approles">
-      <div class="page-title">&#128275; App Role Assignments</div>
-      <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="approlesTokenSel" class="token-sel"></select>
-        </div>
-        <div class="actions">
-          <button class="btn-primary" id="approlesRunBtn">&#9654; Enumerate</button>
-        </div>
-        <span class="status" id="approlesStatus"><span class="spinner"></span><span id="approlesStatusText"></span></span>
-      </div>
-      <div class="toolbar">
-        <input type="search" id="approlesSearch" placeholder="Filter..." oninput="filterTable('approlesBody',this.value)">
-        <span class="count-badge" id="approlesCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Principal Name</th><th>Principal Type</th><th>Resource</th><th>Role ID</th><th>Assigned At</th></tr></thead>
-          <tbody id="approlesBody"></tbody>
         </table>
       </div>
     </div>

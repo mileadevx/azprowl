@@ -1,0 +1,7 @@
+azprowl
+azprowl.exe
+KVReconOutput/
+StorageReconOutput/
+*.pfx
+*.pem
+*-secrets.txt
