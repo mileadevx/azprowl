@@ -1,4 +1,6 @@
-package main
+// Package auth handles OAuth token exchange, JWT decoding, and certificate-based
+// app registration authentication.
+package auth
 
 import (
 	"encoding/json"
@@ -20,10 +22,10 @@ type TokenResponse struct {
 	ErrorDesc    string `json:"error_description"`
 }
 
-// exchangeToken exchanges a refresh token for an access token scoped to the
-// given resource. tenantID may be a GUID or "common".
-// Returns: accessToken, newRefreshToken (may be empty if server didn't rotate it), expiresIn seconds, error.
-func exchangeToken(tenantID, clientID, refreshToken, scope string) (string, string, int, error) {
+// Exchange swaps a refresh token for an access token scoped to the given
+// resource. tenantID may be a GUID or "common".
+// Returns: accessToken, newRefreshToken (empty if server did not rotate), expiresIn seconds, error.
+func Exchange(tenantID, clientID, refreshToken, scope string) (string, string, int, error) {
 	endpoint := fmt.Sprintf(
 		"https://login.microsoftonline.com/%s/oauth2/v2.0/token", tenantID)
 
@@ -61,13 +63,13 @@ func exchangeToken(tenantID, clientID, refreshToken, scope string) (string, stri
 	}
 	expiresIn := tr.ExpiresIn
 	if expiresIn == 0 {
-		expiresIn = 3600 // default 1 hour if server omits the field
+		expiresIn = 3600
 	}
 	return tr.AccessToken, tr.RefreshToken, expiresIn, nil
 }
 
-// tokenPreview returns the first 50 characters of a token for safe display.
-func tokenPreview(token string) string {
+// Preview returns the first 50 characters of a token for safe display.
+func Preview(token string) string {
 	if len(token) <= 50 {
 		return token
 	}

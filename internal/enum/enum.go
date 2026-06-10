@@ -1,123 +1,37 @@
-package main
+// Package enum enumerates all Azure subscriptions and resources, classifies
+// per-resource permissions into critical/high/medium/low risk, and detects
+// Owner/Admin access.
+package enum
 
 import (
 	"fmt"
 	"strings"
+
+	"azprowl/internal/arm"
+	"azprowl/internal/auth"
+	"azprowl/internal/sse"
 )
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-// EnumConfig holds all parameters for an Azure Enumeration run.
-type EnumConfig struct {
+// Config holds all parameters for an Azure Enumeration run.
+type Config struct {
 	RefreshToken string
 	ClientID     string
 	TenantID     string
 }
 
-// EnumResource represents a single Azure resource with its computed permissions
+// Resource represents a single Azure resource with its computed permissions
 // and risk classification.
-type EnumResource struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Type         string   `json:"type"`
-	Permissions  []string `json:"permissions"`
-	RiskLevel    string   `json:"riskLevel"`    // "critical", "high", "medium", "low"
-	IsAdmin      bool     `json:"isAdmin"`
+type Resource struct {
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Type          string   `json:"type"`
+	Permissions   []string `json:"permissions"`
+	RiskLevel     string   `json:"riskLevel"`
+	IsAdmin       bool     `json:"isAdmin"`
 	CriticalPerms []string `json:"criticalPerms,omitempty"`
 	HighPerms     []string `json:"highPerms,omitempty"`
 	MediumPerms   []string `json:"mediumPerms,omitempty"`
 }
-
-// ── ARM resource listing ──────────────────────────────────────────────────────
-
-type armResource struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Location string `json:"location"`
-}
-
-type armResourceList struct {
-	Value    []armResource `json:"value"`
-	NextLink string        `json:"nextLink"`
-}
-
-const armResourceAPI = "2021-04-01"
-
-// ListAllSubscriptions returns every subscription visible to the token.
-func ListAllSubscriptions(armToken string) ([]Subscription, error) {
-	uri := fmt.Sprintf("%s/subscriptions?api-version=%s", armBase, armSubAPI)
-	var all []Subscription
-	for uri != "" {
-		var page subscriptionList
-		if err := armGet(armToken, uri, &page); err != nil {
-			return nil, err
-		}
-		all = append(all, page.Value...)
-		uri = page.NextLink
-	}
-	return all, nil
-}
-
-// ListResourcesInSubscription returns all ARM resources in a subscription.
-func ListResourcesInSubscription(armToken, subID string) ([]armResource, error) {
-	uri := fmt.Sprintf("%s/subscriptions/%s/resources?api-version=%s",
-		armBase, subID, armResourceAPI)
-	var all []armResource
-	pages := 0
-	for uri != "" && pages <= 30 {
-		var page armResourceList
-		if err := armGet(armToken, uri, &page); err != nil {
-			return all, err
-		}
-		all = append(all, page.Value...)
-		uri = page.NextLink
-		pages++
-	}
-	return all, nil
-}
-
-// GetPermissionsForResource fetches the effective permissions on any ARM resource.
-func GetPermissionsForResource(armToken, resourceID string) ([]string, error) {
-	uri := fmt.Sprintf("https://management.azure.com%s/providers/Microsoft.Authorization/permissions?api-version=%s",
-		resourceID, armPermAPI)
-
-	var list permissionList
-	if err := armGet(armToken, uri, &list); err != nil {
-		// 403 means no IAM read access — return empty, not error
-		if strings.Contains(err.Error(), "HTTP 403") {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	perms := make(map[string]bool)
-	for _, block := range list.Value {
-		actions := setFromSlice(block.Actions)
-		notActions := setFromSlice(block.NotActions)
-		dataActions := setFromSlice(block.DataActions)
-		notDataActions := setFromSlice(block.NotDataActions)
-
-		for a := range actions {
-			if !notActions[a] {
-				perms[a] = true
-			}
-		}
-		for a := range dataActions {
-			if !notDataActions[a] {
-				perms[a] = true
-			}
-		}
-	}
-
-	out := make([]string, 0, len(perms))
-	for p := range perms {
-		out = append(out, p)
-	}
-	return out, nil
-}
-
-// ── Permission analysis ───────────────────────────────────────────────────────
 
 // fnMatch implements simple wildcard matching compatible with Python's fnmatch:
 // * matches anything, ? matches one char. Case-insensitive.
@@ -131,7 +45,6 @@ func matchWild(pattern, name string) bool {
 	for len(pattern) > 0 {
 		switch pattern[0] {
 		case '*':
-			// Skip consecutive stars
 			for len(pattern) > 0 && pattern[0] == '*' {
 				pattern = pattern[1:]
 			}
@@ -167,7 +80,6 @@ func AnalyzePermissions(permissions []string) (critical, high, medium, low []str
 	criticalSet := make(map[string]bool)
 	highSet := make(map[string]bool)
 
-	// Check very sensitive combinations (→ critical)
 	for _, combo := range VerySensitiveCombinations {
 		if comboMatched(combo, permissions) {
 			for _, pattern := range combo {
@@ -180,7 +92,6 @@ func AnalyzePermissions(permissions []string) (critical, high, medium, low []str
 		}
 	}
 
-	// Check sensitive combinations (→ high)
 	for _, combo := range SensitiveCombinations {
 		if comboMatched(combo, permissions) {
 			for _, pattern := range combo {
@@ -195,7 +106,6 @@ func AnalyzePermissions(permissions []string) (critical, high, medium, low []str
 		}
 	}
 
-	// Everything else → classify by simple heuristics
 	for _, perm := range permissions {
 		if criticalSet[perm] || highSet[perm] {
 			continue
@@ -219,8 +129,6 @@ func AnalyzePermissions(permissions []string) (critical, high, medium, low []str
 	return
 }
 
-// comboMatched returns true if every pattern in the combo is satisfied by at
-// least one permission.
 func comboMatched(combo, permissions []string) bool {
 	for _, pattern := range combo {
 		found := false
@@ -257,8 +165,7 @@ func IsAdminAccess(permissions []string) bool {
 }
 
 // overallRisk picks the highest risk level from the classified permissions.
-// resourceType scopes which resources can be classified as "critical" —
-// only Key Vault and Storage resources can reach critical; all others cap at high.
+// Only Key Vault and Storage resources can reach critical; all others cap at high.
 func overallRisk(critical, high, medium []string, resourceType string) string {
 	allowCritical := false
 	rt := strings.ToLower(resourceType)
@@ -278,61 +185,44 @@ func overallRisk(critical, high, medium []string, resourceType string) string {
 	return "low"
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// Run orchestrates Azure resource enumeration end-to-end.
+func Run(cfg Config, logCh chan<- string) {
 
-func setFromSlice(sl []string) map[string]bool {
-	m := make(map[string]bool, len(sl))
-	for _, s := range sl {
-		m[s] = true
-	}
-	return m
-}
+	sse.Banner(logCh, "PHASE 1 — TOKEN ACQUISITION")
 
-// ── Orchestrator ──────────────────────────────────────────────────────────────
-
-// RunEnumRecon enumerates Azure subscriptions, resources, and permissions,
-// then classifies each resource's permissions by risk level.
-// Output is streamed as log lines to logCh (same pattern as KV/Storage recon).
-func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
-
-	// ── Phase 1 — Token Acquisition ──────────────────────────────
-	logBanner(logCh, "PHASE 1 — TOKEN ACQUISITION")
-
-	logInfo(logCh, "Requesting ARM access token (management.azure.com)...")
-	armToken, _, _, err := exchangeToken(
+	sse.Info(logCh, "Requesting ARM access token (management.azure.com)...")
+	armToken, _, _, err := auth.Exchange(
 		cfg.TenantID, cfg.ClientID, cfg.RefreshToken,
 		"https://management.azure.com/.default",
 	)
 	if err != nil {
-		logFail(logCh, "ARM token failed: %v", err)
+		sse.Fail(logCh, "ARM token failed: %v", err)
 		return
 	}
-	logOK(logCh, "ARM token acquired. Preview: %s", tokenPreview(armToken))
+	sse.OK(logCh, "ARM token acquired. Preview: %s", auth.Preview(armToken))
 
-	// ── Phase 2 — Subscription Discovery ─────────────────────────
-	logBanner(logCh, "PHASE 2 — SUBSCRIPTION DISCOVERY")
+	sse.Banner(logCh, "PHASE 2 — SUBSCRIPTION DISCOVERY")
 
-	logInfo(logCh, "Enumerating all subscriptions...")
-	subs, err := ListAllSubscriptions(armToken)
+	sse.Info(logCh, "Enumerating all subscriptions...")
+	subs, err := arm.ListAllSubscriptions(armToken)
 	if err != nil {
-		logFail(logCh, "Subscription discovery failed: %v", err)
+		sse.Fail(logCh, "Subscription discovery failed: %v", err)
 		return
 	}
 	if len(subs) == 0 {
-		logWarn(logCh, "No subscriptions found.")
+		sse.Warn(logCh, "No subscriptions found.")
 		return
 	}
-	logOK(logCh, "Found %d subscription(s):", len(subs))
+	sse.OK(logCh, "Found %d subscription(s):", len(subs))
 	for _, s := range subs {
 		logCh <- fmt.Sprintf("    %s (%s) [%s]", s.DisplayName, s.SubscriptionID, s.State)
 	}
 
-	// Collect all enumerated resources across subscriptions
-	var allResults []EnumResource
+	var allResults []Resource
 
 	for _, sub := range subs {
 		if !strings.EqualFold(sub.State, "Enabled") {
-			logWarn(logCh, "Skipping disabled subscription: %s", sub.DisplayName)
+			sse.Warn(logCh, "Skipping disabled subscription: %s", sub.DisplayName)
 			continue
 		}
 
@@ -341,19 +231,18 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 		logCh <- fmt.Sprintf("  SUBSCRIPTION: %s (%s)", sub.DisplayName, sub.SubscriptionID)
 		logCh <- strings.Repeat("=", 63)
 
-		// ── Phase 3 — Subscription-Level Permissions ──────────────
-		logBanner(logCh, "PHASE 3 — SUBSCRIPTION PERMISSIONS: "+sub.DisplayName)
+		sse.Banner(logCh, "PHASE 3 — SUBSCRIPTION PERMISSIONS: "+sub.DisplayName)
 
 		subResourceID := fmt.Sprintf("/subscriptions/%s", sub.SubscriptionID)
-		subPerms, err := GetPermissionsForResource(armToken, subResourceID)
+		subPerms, err := getPermissions(armToken, subResourceID)
 		if err != nil {
-			logFail(logCh, "Subscription permission check failed: %v", err)
+			sse.Fail(logCh, "Subscription permission check failed: %v", err)
 		} else if len(subPerms) > 0 {
 			isAdmin := IsAdminAccess(subPerms)
 			critical, high, medium, low := AnalyzePermissions(subPerms)
 			risk := overallRisk(critical, high, medium, "subscription")
 
-			res := EnumResource{
+			res := Resource{
 				ID:            subResourceID,
 				Name:          sub.DisplayName,
 				Type:          "subscription",
@@ -373,37 +262,35 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 				logCh <- fmt.Sprintf("  Principal has Owner/Admin access on subscription %s", sub.SubscriptionID)
 				logCh <- "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
 				logCh <- ""
-				logInfo(logCh, "Skipping resource enumeration — full admin on this subscription.")
+				sse.Info(logCh, "Skipping resource enumeration — full admin on this subscription.")
 				continue
 			}
 
 			logPermSummary(logCh, "Subscription", sub.DisplayName, risk, critical, high, medium, low)
 		} else {
-			logInfo(logCh, "No permissions on subscription (may lack IAM read access).")
+			sse.Info(logCh, "No permissions on subscription (may lack IAM read access).")
 		}
 
-		// ── Phase 4 — Resource Enumeration ────────────────────────
-		logBanner(logCh, "PHASE 4 — RESOURCE ENUMERATION: "+sub.DisplayName)
+		sse.Banner(logCh, "PHASE 4 — RESOURCE ENUMERATION: "+sub.DisplayName)
 
-		logInfo(logCh, "Listing resources...")
-		resources, err := ListResourcesInSubscription(armToken, sub.SubscriptionID)
+		sse.Info(logCh, "Listing resources...")
+		resources, err := arm.ListResources(armToken, sub.SubscriptionID)
 		if err != nil {
-			logFail(logCh, "Resource listing failed: %v", err)
+			sse.Fail(logCh, "Resource listing failed: %v", err)
 			continue
 		}
 		if len(resources) == 0 {
-			logWarn(logCh, "No resources found in subscription.")
+			sse.Warn(logCh, "No resources found in subscription.")
 			continue
 		}
-		logOK(logCh, "Found %d resource(s). Checking permissions...", len(resources))
+		sse.OK(logCh, "Found %d resource(s). Checking permissions...", len(resources))
 
-		// ── Phase 5 — Per-Resource Permission Analysis ────────────
-		logBanner(logCh, "PHASE 5 — PERMISSION ANALYSIS: "+sub.DisplayName)
+		sse.Banner(logCh, "PHASE 5 — PERMISSION ANALYSIS: "+sub.DisplayName)
 
 		for i, res := range resources {
-			perms, err := GetPermissionsForResource(armToken, res.ID)
+			perms, err := getPermissions(armToken, res.ID)
 			if err != nil {
-				logFail(logCh, "[%d/%d] %s — permission check failed: %v", i+1, len(resources), res.Name, err)
+				sse.Fail(logCh, "[%d/%d] %s — permission check failed: %v", i+1, len(resources), res.Name, err)
 				continue
 			}
 			if len(perms) == 0 {
@@ -414,7 +301,7 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 			critical, high, medium, low := AnalyzePermissions(perms)
 			risk := overallRisk(critical, high, medium, res.Type)
 
-			er := EnumResource{
+			er := Resource{
 				ID:            res.ID,
 				Name:          res.Name,
 				Type:          res.Type,
@@ -431,8 +318,7 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 		}
 	}
 
-	// ── Phase 6 — Summary ─────────────────────────────────────────
-	logBanner(logCh, "PHASE 6 — SUMMARY")
+	sse.Banner(logCh, "PHASE 6 — SUMMARY")
 
 	var nCritical, nHigh, nMedium, nLow, nAdmin int
 	for _, r := range allResults {
@@ -451,7 +337,7 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 		}
 	}
 
-	logOK(logCh, "Enumeration complete. %d resources analyzed.", len(allResults))
+	sse.OK(logCh, "Enumeration complete. %d resources analyzed.", len(allResults))
 	logCh <- fmt.Sprintf("    Critical : %d", nCritical)
 	logCh <- fmt.Sprintf("    High     : %d", nHigh)
 	logCh <- fmt.Sprintf("    Medium   : %d", nMedium)
@@ -460,7 +346,6 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 		logCh <- fmt.Sprintf("    Admin    : %d resource(s) with Owner/Admin access", nAdmin)
 	}
 
-	// Emit JSON results as a special event the UI can parse
 	logCh <- "___ENUM_RESULTS_START___"
 	for _, r := range allResults {
 		logCh <- fmt.Sprintf("ENUMRES|%s|%s|%s|%s|%v|%d|%d|%d|%s|%s|%s",
@@ -473,7 +358,40 @@ func RunEnumRecon(cfg EnumConfig, logCh chan<- string) {
 	logCh <- "___ENUM_RESULTS_END___"
 }
 
-// logPermSummary logs a formatted permission summary for a single resource.
+// getPermissions wraps arm.GetPermissions to flatten unique perms into a slice.
+func getPermissions(armToken, resourceID string) ([]string, error) {
+	blocks, err := arm.GetPermissions(armToken, resourceID)
+	if err != nil {
+		return nil, err
+	}
+	perms := make(map[string]bool)
+	for _, block := range blocks {
+		notActions := make(map[string]bool, len(block.NotActions))
+		for _, a := range block.NotActions {
+			notActions[a] = true
+		}
+		notDataActions := make(map[string]bool, len(block.NotDataActions))
+		for _, a := range block.NotDataActions {
+			notDataActions[a] = true
+		}
+		for _, a := range block.Actions {
+			if !notActions[a] {
+				perms[a] = true
+			}
+		}
+		for _, a := range block.DataActions {
+			if !notDataActions[a] {
+				perms[a] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(perms))
+	for p := range perms {
+		out = append(out, p)
+	}
+	return out, nil
+}
+
 func logPermSummary(logCh chan<- string, resType, name, risk string, critical, high, medium, low []string) {
 	total := len(critical) + len(high) + len(medium) + len(low)
 	prefix := "[+]"

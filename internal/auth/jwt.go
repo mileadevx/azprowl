@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"encoding/base64"
@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// jwtClaims holds the fields we care about for auto-labelling tokens.
 type jwtClaims struct {
 	UPN   string `json:"upn"`
 	AppID string `json:"appid"`
@@ -14,18 +13,16 @@ type jwtClaims struct {
 	Name  string `json:"name"`
 }
 
-// parseJWTLabel decodes the payload of a JWT (no signature validation) and
-// returns a human-readable label derived from its claims.
+// Label decodes the payload of a JWT (no signature validation) and returns a
+// human-readable label derived from its claims.
 // Priority: upn → name → appid → first 8 chars of oid → "unknown".
-func parseJWTLabel(token string) string {
+func Label(token string) string {
 	parts := strings.Split(token, ".")
 	if len(parts) < 2 {
 		return "unknown"
 	}
 
-	// JWT payload uses base64url without padding.
 	payload := parts[1]
-	// Add padding if needed.
 	switch len(payload) % 4 {
 	case 2:
 		payload += "=="

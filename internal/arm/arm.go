@@ -1,4 +1,7 @@
-package main
+// Package arm wraps the Azure Resource Manager management-plane API.
+// All ARM HTTP calls share Get() so callers can build their own URLs against
+// arm.Base and the per-RP api-version constants.
+package arm
 
 import (
 	"encoding/json"
@@ -8,14 +11,15 @@ import (
 	"strings"
 )
 
+// Endpoint base + commonly used api-versions. Domain-specific api-versions
+// (Storage, LogicApps, etc.) live in those packages.
 const (
-	armBase     = "https://management.azure.com"
-	armSubAPI   = "2022-12-01"
-	armVaultAPI = "2023-07-01"
-	armPermAPI  = "2022-04-01"
+	Base       = "https://management.azure.com"
+	SubAPI     = "2022-12-01"
+	VaultAPI   = "2023-07-01"
+	PermAPI    = "2022-04-01"
+	ResourceAPI = "2021-04-01"
 )
-
-// ── Subscription ──────────────────────────────────────────────────────────────
 
 // Subscription represents an Azure subscription.
 type Subscription struct {
@@ -32,9 +36,9 @@ type subscriptionList struct {
 
 // GetSubscription returns the first enabled subscription visible to the token.
 func GetSubscription(armToken string) (Subscription, error) {
-	uri := fmt.Sprintf("%s/subscriptions?api-version=%s", armBase, armSubAPI)
+	uri := fmt.Sprintf("%s/subscriptions?api-version=%s", Base, SubAPI)
 	var list subscriptionList
-	if err := armGet(armToken, uri, &list); err != nil {
+	if err := Get(armToken, uri, &list); err != nil {
 		return Subscription{}, err
 	}
 	for _, s := range list.Value {
@@ -48,7 +52,20 @@ func GetSubscription(armToken string) (Subscription, error) {
 	return Subscription{}, fmt.Errorf("no subscriptions found")
 }
 
-// ── Key Vaults ────────────────────────────────────────────────────────────────
+// ListAllSubscriptions returns every subscription visible to the token.
+func ListAllSubscriptions(armToken string) ([]Subscription, error) {
+	uri := fmt.Sprintf("%s/subscriptions?api-version=%s", Base, SubAPI)
+	var all []Subscription
+	for uri != "" {
+		var page subscriptionList
+		if err := Get(armToken, uri, &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page.Value...)
+		uri = page.NextLink
+	}
+	return all, nil
+}
 
 // VaultProperties holds Key Vault resource properties.
 type VaultProperties struct {
@@ -90,11 +107,11 @@ func ListVaults(armToken, subID, vaultNameFilter string) ([]Vault, error) {
 func listAllVaults(armToken, subID string) ([]Vault, error) {
 	uri := fmt.Sprintf(
 		"%s/subscriptions/%s/providers/Microsoft.KeyVault/vaults?api-version=%s",
-		armBase, subID, armVaultAPI)
+		Base, subID, VaultAPI)
 	var all []Vault
 	for uri != "" {
 		var page vaultList
-		if err := armGet(armToken, uri, &page); err != nil {
+		if err := Get(armToken, uri, &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Value...)
@@ -125,8 +142,6 @@ func BoolStr(b *bool) string {
 	return "false"
 }
 
-// ── RBAC Permissions ──────────────────────────────────────────────────────────
-
 // Permission represents a set of RBAC permission actions on a resource.
 type Permission struct {
 	Actions        []string `json:"actions"`
@@ -144,18 +159,82 @@ func GetRBACPermissions(armToken, subID, resourceGroup, vaultName string) ([]Per
 	uri := fmt.Sprintf(
 		"%s/subscriptions/%s/resourceGroups/%s/providers/Microsoft.KeyVault/vaults/%s"+
 			"/providers/Microsoft.Authorization/permissions?api-version=%s",
-		armBase, subID, resourceGroup, vaultName, armPermAPI)
+		Base, subID, resourceGroup, vaultName, PermAPI)
 
 	var list permissionList
-	if err := armGet(armToken, uri, &list); err != nil {
+	if err := Get(armToken, uri, &list); err != nil {
 		return nil, err
 	}
 	return list.Value, nil
 }
 
-// ── HTTP helper ───────────────────────────────────────────────────────────────
+// GetStorageRBACPermissions returns effective permissions on a storage account.
+func GetStorageRBACPermissions(armToken, subID, resourceGroup, accountName string) ([]Permission, error) {
+	uri := fmt.Sprintf(
+		"%s/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Storage/storageAccounts/%s"+
+			"/providers/Microsoft.Authorization/permissions?api-version=%s",
+		Base, subID, resourceGroup, accountName, PermAPI)
+	var list permissionList
+	if err := Get(armToken, uri, &list); err != nil {
+		return nil, err
+	}
+	return list.Value, nil
+}
 
-func armGet(token, uri string, out interface{}) error {
+// GetPermissions fetches the effective permissions on any ARM resource by ID.
+// Returns (nil, nil) on HTTP 403 — caller treats missing IAM read access as
+// "no observable permissions" rather than an error.
+func GetPermissions(armToken, resourceID string) ([]Permission, error) {
+	uri := fmt.Sprintf("%s%s/providers/Microsoft.Authorization/permissions?api-version=%s",
+		Base, resourceID, PermAPI)
+
+	var list permissionList
+	if err := Get(armToken, uri, &list); err != nil {
+		if strings.Contains(err.Error(), "HTTP 403") {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return list.Value, nil
+}
+
+type armResource struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Location string `json:"location"`
+}
+
+// Resource represents an ARM resource discovered via list.
+type Resource = armResource
+
+type armResourceList struct {
+	Value    []armResource `json:"value"`
+	NextLink string        `json:"nextLink"`
+}
+
+// ListResources returns all ARM resources in a subscription, capped at 30 pages
+// to avoid unbounded enumeration on huge tenants.
+func ListResources(armToken, subID string) ([]Resource, error) {
+	uri := fmt.Sprintf("%s/subscriptions/%s/resources?api-version=%s",
+		Base, subID, ResourceAPI)
+	var all []armResource
+	pages := 0
+	for uri != "" && pages <= 30 {
+		var page armResourceList
+		if err := Get(armToken, uri, &page); err != nil {
+			return all, err
+		}
+		all = append(all, page.Value...)
+		uri = page.NextLink
+		pages++
+	}
+	return all, nil
+}
+
+// Get performs an authenticated GET against an ARM URL and decodes the JSON
+// response into out.
+func Get(token, uri string, out interface{}) error {
 	req, err := http.NewRequest(http.MethodGet, uri, nil)
 	if err != nil {
 		return err

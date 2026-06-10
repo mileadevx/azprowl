@@ -1,27 +1,28 @@
+// Command azprowl is the entry point for the azprowl CLI / web UI.
 package main
 
 import (
 	"flag"
 	"fmt"
 	"os"
+
+	"azprowl/internal/kv"
+	"azprowl/internal/server"
 )
 
 func main() {
-	// Web UI flags
-	addr   := flag.String("addr", "127.0.0.1", "Address for the web UI to listen on")
-	port   := flag.String("port", "8080", "Port for the web UI to listen on")
+	addr := flag.String("addr", "127.0.0.1", "Address for the web UI to listen on")
+	port := flag.String("port", "8080", "Port for the web UI to listen on")
 	noOpen := flag.Bool("no-open", false, "Do not auto-open the browser on startup")
 
-	// Headless CLI flags
 	refreshToken := flag.String("refresh-token", "", "OAuth refresh token (headless mode)")
-	clientID     := flag.String("client-id", "", "Azure AD Application (Client) ID (headless mode)")
-	tenantID     := flag.String("tenant-id", "", "Azure AD Tenant ID (headless mode)")
-	vaultName    := flag.String("vault-name", "", "Target a specific vault (optional — blank enumerates all)")
-	outputPath   := flag.String("output", "./KVReconOutput", "Directory for saved output")
+	clientID := flag.String("client-id", "", "Azure AD Application (Client) ID (headless mode)")
+	tenantID := flag.String("tenant-id", "", "Azure AD Tenant ID (headless mode)")
+	vaultName := flag.String("vault-name", "", "Target a specific vault (optional — blank enumerates all)")
+	outputPath := flag.String("output", "./KVReconOutput", "Directory for saved output")
 
 	flag.Parse()
 
-	// If any credential flag is provided, run headless CLI mode.
 	if *refreshToken != "" || *clientID != "" || *tenantID != "" {
 		missing := false
 		if *refreshToken == "" {
@@ -42,7 +43,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		cfg := ReconConfig{
+		cfg := kv.Config{
 			RefreshToken: *refreshToken,
 			ClientID:     *clientID,
 			TenantID:     *tenantID,
@@ -53,7 +54,7 @@ func main() {
 
 		logCh := make(chan string, 512)
 		go func() {
-			RunRecon(cfg, logCh)
+			kv.Run(cfg, logCh)
 			close(logCh)
 		}()
 
@@ -63,16 +64,5 @@ func main() {
 		return
 	}
 
-	// No credential flags → start web UI.
-	StartServer(*addr, *port, !*noOpen)
-}
-
-// ReconConfig holds all parameters for the recon run.
-type ReconConfig struct {
-	RefreshToken string
-	ClientID     string
-	TenantID     string
-	VaultName    string
-	OutputPath   string
-	KVAPIVersion string
+	server.Start(*addr, *port, !*noOpen)
 }

@@ -1,4 +1,5 @@
-package main
+// Package kv wraps the Azure Key Vault data-plane REST API.
+package kv
 
 import (
 	"crypto/x509"
@@ -13,8 +14,6 @@ import (
 
 	"golang.org/x/crypto/pkcs12"
 )
-
-// ── Secrets ───────────────────────────────────────────────────────────────────
 
 // SecretItem is a single entry from the secrets list endpoint.
 type SecretItem struct {
@@ -73,8 +72,6 @@ func FormatExpiry(exp int64) string {
 	return time.Unix(exp, 0).UTC().Format("2006-01-02")
 }
 
-// ── Certificates ─────────────────────────────────────────────────────────────
-
 // CertItem is a single entry from the certificates list endpoint.
 type CertItem struct {
 	ID string `json:"id"`
@@ -106,7 +103,7 @@ type CertPolicy struct {
 type CertResponse struct {
 	ID         string         `json:"id"`
 	X5T        string         `json:"x5t"`
-	Cer        string         `json:"cer"` // base64 DER of public cert
+	Cer        string         `json:"cer"`
 	Attributes CertAttributes `json:"attributes"`
 	Policy     CertPolicy     `json:"policy"`
 }
@@ -139,8 +136,6 @@ func GetCert(kvToken, vaultURI, name, apiVersion string) (CertResponse, error) {
 
 // GetCertBundle retrieves the certificate + private key bundle via the secrets
 // endpoint. Returns (base64bundle, contentType, error).
-// Key Vault stores cert+key as a secret at the same name as the certificate.
-// Requires Key Vault Secrets User permission or higher.
 func GetCertBundle(kvToken, vaultURI, name, apiVersion string) (string, string, error) {
 	uri := fmt.Sprintf("%s/secrets/%s?api-version=%s", vaultURI, name, apiVersion)
 	var sr SecretResponse
@@ -160,7 +155,6 @@ func DecodePFXToLeafCert(b64pfx string) (pfxBytes []byte, cert *x509.Certificate
 
 	_, cert, err = pkcs12.Decode(pfxBytes, "")
 	if err != nil {
-		// Return the raw bytes even on parse failure so caller can still save the PFX.
 		return pfxBytes, nil, fmt.Errorf("pkcs12 decode: %w", err)
 	}
 	return pfxBytes, cert, nil
@@ -182,8 +176,6 @@ func ParseDERFromBase64(b64 string) (*x509.Certificate, error) {
 	}
 	return x509.ParseCertificate(der)
 }
-
-// ── HTTP helper ───────────────────────────────────────────────────────────────
 
 func kvGet(token, uri string, out interface{}) error {
 	req, err := http.NewRequest(http.MethodGet, uri, nil)

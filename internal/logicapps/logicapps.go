@@ -1,4 +1,6 @@
-package main
+// Package logicapps wraps the Azure Logic Apps (workflows) management API plus
+// a small sensitive-data scanner over action inputs/outputs.
+package logicapps
 
 import (
 	"encoding/json"
@@ -7,18 +9,18 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"azprowl/internal/arm"
 )
 
-const armLogicAppsAPI = "2019-05-01"
-
-// ── Logic App Types ───────────────────────────────────────────────────────────
+const apiVersion = "2019-05-01"
 
 // LogicAppProperties holds the nested properties of a Logic App.
 type LogicAppProperties struct {
-	State            string `json:"state"`
-	CreatedTime      string `json:"createdTime"`
-	ChangedTime      string `json:"changedTime"`
-	AccessEndpoint   string `json:"accessEndpoint"`
+	State             string `json:"state"`
+	CreatedTime       string `json:"createdTime"`
+	ChangedTime       string `json:"changedTime"`
+	AccessEndpoint    string `json:"accessEndpoint"`
 	ProvisioningState string `json:"provisioningState"`
 }
 
@@ -35,8 +37,6 @@ type logicAppList struct {
 	Value    []LogicApp `json:"value"`
 	NextLink string     `json:"nextLink"`
 }
-
-// ── Run Types ─────────────────────────────────────────────────────────────────
 
 // RunTrigger holds trigger information from a workflow run.
 type RunTrigger struct {
@@ -55,8 +55,8 @@ type RunProperties struct {
 	Trigger   RunTrigger `json:"trigger"`
 }
 
-// LogicAppRun represents a single run of a Logic App.
-type LogicAppRun struct {
+// Run represents a single run of a Logic App.
+type Run struct {
 	ID         string        `json:"id"`
 	Name       string        `json:"name"`
 	Type       string        `json:"type"`
@@ -64,11 +64,9 @@ type LogicAppRun struct {
 }
 
 type logicAppRunList struct {
-	Value    []LogicAppRun `json:"value"`
-	NextLink string        `json:"nextLink"`
+	Value    []Run  `json:"value"`
+	NextLink string `json:"nextLink"`
 }
-
-// ── Action Types ──────────────────────────────────────────────────────────────
 
 // ContentLink holds a SAS-signed URI for action inputs/outputs.
 type ContentLink struct {
@@ -86,31 +84,29 @@ type ActionProperties struct {
 	OutputsLink ContentLink `json:"outputsLink"`
 }
 
-// LogicAppAction represents a single action (step) in a run.
-type LogicAppAction struct {
+// Action represents a single action (step) in a run.
+type Action struct {
 	ID         string           `json:"id"`
 	Name       string           `json:"name"`
 	Type       string           `json:"type"`
 	Properties ActionProperties `json:"properties"`
 }
 
-type logicAppActionList struct {
-	Value    []LogicAppAction `json:"value"`
-	NextLink string           `json:"nextLink"`
+type actionList struct {
+	Value    []Action `json:"value"`
+	NextLink string   `json:"nextLink"`
 }
 
-// ── API Functions ─────────────────────────────────────────────────────────────
-
-// ListLogicApps returns all Logic Apps in the given subscription.
-func ListLogicApps(armToken, subID string) ([]LogicApp, error) {
+// List returns all Logic Apps in the given subscription.
+func List(armToken, subID string) ([]LogicApp, error) {
 	uri := fmt.Sprintf(
 		"%s/subscriptions/%s/providers/Microsoft.Logic/workflows?api-version=%s",
-		armBase, subID, armLogicAppsAPI)
+		arm.Base, subID, apiVersion)
 
 	var all []LogicApp
 	for uri != "" {
 		var page logicAppList
-		if err := armGet(armToken, uri, &page); err != nil {
+		if err := arm.Get(armToken, uri, &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Value...)
@@ -119,24 +115,22 @@ func ListLogicApps(armToken, subID string) ([]LogicApp, error) {
 	return all, nil
 }
 
-// ListLogicAppRuns returns the most recent runs for a Logic App.
-// resourceID is the full ARM resource ID of the workflow.
-func ListLogicAppRuns(armToken, resourceID string, top int) ([]LogicAppRun, error) {
+// ListRuns returns the most recent runs for a Logic App.
+func ListRuns(armToken, resourceID string, top int) ([]Run, error) {
 	if top <= 0 {
 		top = 25
 	}
 	uri := fmt.Sprintf("%s%s/runs?api-version=%s&$top=%d",
-		armBase, resourceID, armLogicAppsAPI, top)
+		arm.Base, resourceID, apiVersion, top)
 
-	var all []LogicAppRun
+	var all []Run
 	for uri != "" {
 		var page logicAppRunList
-		if err := armGet(armToken, uri, &page); err != nil {
+		if err := arm.Get(armToken, uri, &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Value...)
 		uri = page.NextLink
-		// Respect $top limit — stop after first page.
 		if len(all) >= top {
 			break
 		}
@@ -145,15 +139,14 @@ func ListLogicAppRuns(armToken, resourceID string, top int) ([]LogicAppRun, erro
 }
 
 // ListRunActions returns all actions (steps) for a given workflow run.
-// runResourceID is the full ARM resource ID of the run.
-func ListRunActions(armToken, runResourceID string) ([]LogicAppAction, error) {
+func ListRunActions(armToken, runResourceID string) ([]Action, error) {
 	uri := fmt.Sprintf("%s%s/actions?api-version=%s",
-		armBase, runResourceID, armLogicAppsAPI)
+		arm.Base, runResourceID, apiVersion)
 
-	var all []LogicAppAction
+	var all []Action
 	for uri != "" {
-		var page logicAppActionList
-		if err := armGet(armToken, uri, &page); err != nil {
+		var page actionList
+		if err := arm.Get(armToken, uri, &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Value...)
@@ -164,7 +157,7 @@ func ListRunActions(armToken, runResourceID string) ([]LogicAppAction, error) {
 
 // FetchContentLink downloads the raw content from a SAS-signed inputsLink or
 // outputsLink URI. These URIs are pre-signed and do not need a Bearer token.
-// Returns the content as a string. Skips if the content is larger than 1 MB.
+// Skips payloads larger than 1 MB.
 func FetchContentLink(linkURL string) (string, error) {
 	if linkURL == "" {
 		return "", nil
@@ -180,8 +173,7 @@ func FetchContentLink(linkURL string) (string, error) {
 		return "", fmt.Errorf("content link HTTP %d", resp.StatusCode)
 	}
 
-	// Skip very large payloads to avoid UI freezes.
-	const maxSize = 1 << 20 // 1 MB
+	const maxSize = 1 << 20
 	limited := io.LimitReader(resp.Body, maxSize+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
@@ -191,7 +183,6 @@ func FetchContentLink(linkURL string) (string, error) {
 		return "(content too large — exceeds 1 MB limit)", nil
 	}
 
-	// Try to pretty-print if it's JSON.
 	var js json.RawMessage
 	if json.Unmarshal(data, &js) == nil {
 		pretty, err := json.MarshalIndent(js, "", "  ")
@@ -202,10 +193,8 @@ func FetchContentLink(linkURL string) (string, error) {
 	return string(data), nil
 }
 
-// ── Sensitive Data Scanner ────────────────────────────────────────────────────
-
-// SensitiveFinding represents a sensitive value found in action I/O.
-type SensitiveFinding struct {
+// Finding represents a sensitive value found in action I/O.
+type Finding struct {
 	Type    string `json:"type"`
 	Key     string `json:"key"`
 	Value   string `json:"value"`
@@ -256,11 +245,11 @@ var sensitivePatterns = []struct {
 }
 
 // ScanForSensitiveData scans a content string for sensitive values.
-func ScanForSensitiveData(content string) []SensitiveFinding {
+func ScanForSensitiveData(content string) []Finding {
 	if content == "" {
 		return nil
 	}
-	var findings []SensitiveFinding
+	var findings []Finding
 	seen := make(map[string]bool)
 
 	for _, sp := range sensitivePatterns {
@@ -277,7 +266,6 @@ func ScanForSensitiveData(content string) []SensitiveFinding {
 			}
 			seen[dedup] = true
 
-			// Get surrounding context (up to 60 chars around the match).
 			idx := strings.Index(content, m[0])
 			ctxStart := idx - 30
 			if ctxStart < 0 {
@@ -289,7 +277,7 @@ func ScanForSensitiveData(content string) []SensitiveFinding {
 			}
 			context := content[ctxStart:ctxEnd]
 
-			findings = append(findings, SensitiveFinding{
+			findings = append(findings, Finding{
 				Type:    sp.typeName,
 				Key:     key,
 				Value:   val,
@@ -300,14 +288,12 @@ func ScanForSensitiveData(content string) []SensitiveFinding {
 	return findings
 }
 
-// ── Portal URLs ───────────────────────────────────────────────────────────────
-
-// LogicAppDesignerURL returns the Azure Portal URL to edit a Logic App.
-func LogicAppDesignerURL(resourceID string) string {
+// DesignerURL returns the Azure Portal URL to edit a Logic App.
+func DesignerURL(resourceID string) string {
 	return "https://portal.azure.com/#@/resource" + resourceID + "/designer"
 }
 
-// LogicAppRunHistoryURL returns the Azure Portal URL for run history.
-func LogicAppRunHistoryURL(resourceID string) string {
+// RunHistoryURL returns the Azure Portal URL for run history.
+func RunHistoryURL(resourceID string) string {
 	return "https://portal.azure.com/#@/resource" + resourceID + "/runs"
 }

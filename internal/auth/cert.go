@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"crypto"
@@ -26,7 +26,6 @@ import (
 // Returns the access token, an optional refresh token (typically empty for
 // client_credentials), expiry in seconds, and any error.
 func ExchangePFXForToken(pfxData []byte, password, tenantID, clientID, scope string) (string, string, int, error) {
-	// 1. Parse PFX — extract the private key and leaf certificate.
 	privKey, cert, err := pkcs12.Decode(pfxData, password)
 	if err != nil {
 		return "", "", 0, fmt.Errorf("PFX decode failed: %w", err)
@@ -36,13 +35,11 @@ func ExchangePFXForToken(pfxData []byte, password, tenantID, clientID, scope str
 		return "", "", 0, fmt.Errorf("PFX private key is not RSA (got %T); only RSA keys are supported", privKey)
 	}
 
-	// 2. Build the signed JWT client assertion.
 	assertion, err := buildClientAssertion(rsaKey, cert, tenantID, clientID)
 	if err != nil {
 		return "", "", 0, fmt.Errorf("building client assertion: %w", err)
 	}
 
-	// 3. POST to the Microsoft identity platform token endpoint.
 	endpoint := fmt.Sprintf("https://login.microsoftonline.com/%s/oauth2/v2.0/token", tenantID)
 	form := url.Values{
 		"client_id":             {clientID},
@@ -83,7 +80,6 @@ func ExchangePFXForToken(pfxData []byte, password, tenantID, clientID, scope str
 // thumbprint of the certificate so Azure AD can locate the matching public key
 // registered on the app registration.
 func buildClientAssertion(privKey *rsa.PrivateKey, cert *x509.Certificate, tenantID, clientID string) (string, error) {
-	// x5t = base64url( SHA-1( DER-encoded certificate ) )
 	thumbSum := sha1.Sum(cert.Raw)
 	x5t := base64.RawURLEncoding.EncodeToString(thumbSum[:])
 
@@ -114,7 +110,6 @@ func buildClientAssertion(privKey *rsa.PrivateKey, cert *x509.Certificate, tenan
 	payloadB64 := base64.RawURLEncoding.EncodeToString(payloadJSON)
 	signingInput := headerB64 + "." + payloadB64
 
-	// RS256: PKCS#1 v1.5 sign the SHA-256 hash of the signing input.
 	digest := sha256.Sum256([]byte(signingInput))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, privKey, crypto.SHA256, digest[:])
 	if err != nil {

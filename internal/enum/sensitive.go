@@ -1,4 +1,4 @@
-package main
+package enum
 
 // VerySensitiveCombinations lists permission combinations that are critical risk.
 // Each inner slice represents a combination — ALL patterns must be satisfied.

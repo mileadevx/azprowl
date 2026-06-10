@@ -1,4 +1,5 @@
-package main
+// Package storage wraps Azure Blob Storage ARM + data-plane REST APIs.
+package storage
 
 import (
 	"encoding/xml"
@@ -7,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"azprowl/internal/arm"
 )
 
 const (
@@ -14,44 +17,45 @@ const (
 	blobAPIVersion = "2020-04-08"
 )
 
-// ── Storage Accounts (ARM) ────────────────────────────────────────────────────
-
-type StorageEndpoints struct {
+// Endpoints holds the per-service primary endpoint URLs on a storage account.
+type Endpoints struct {
 	Blob  string `json:"blob"`
 	Table string `json:"table"`
 	Queue string `json:"queue"`
 	File  string `json:"file"`
 }
 
-type StorageAccountProps struct {
-	PrimaryEndpoints      StorageEndpoints `json:"primaryEndpoints"`
-	AllowBlobPublicAccess *bool            `json:"allowBlobPublicAccess"`
-	HTTPSOnly             *bool            `json:"supportsHttpsTrafficOnly"`
+// AccountProps holds ARM-level storage account properties.
+type AccountProps struct {
+	PrimaryEndpoints      Endpoints `json:"primaryEndpoints"`
+	AllowBlobPublicAccess *bool     `json:"allowBlobPublicAccess"`
+	HTTPSOnly             *bool     `json:"supportsHttpsTrafficOnly"`
 }
 
-type StorageAccount struct {
-	ID         string              `json:"id"`
-	Name       string              `json:"name"`
-	Location   string              `json:"location"`
-	Kind       string              `json:"kind"`
-	Properties StorageAccountProps `json:"properties"`
+// Account represents an Azure Storage Account.
+type Account struct {
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Location   string       `json:"location"`
+	Kind       string       `json:"kind"`
+	Properties AccountProps `json:"properties"`
 }
 
-type storageAccountList struct {
-	Value    []StorageAccount `json:"value"`
-	NextLink string           `json:"nextLink"`
+type accountList struct {
+	Value    []Account `json:"value"`
+	NextLink string    `json:"nextLink"`
 }
 
-// ListStorageAccounts returns all storage accounts in the subscription.
+// ListAccounts returns all storage accounts in the subscription.
 // If nameFilter is non-empty, only the matching account is returned.
-func ListStorageAccounts(armToken, subID, nameFilter string) ([]StorageAccount, error) {
+func ListAccounts(armToken, subID, nameFilter string) ([]Account, error) {
 	uri := fmt.Sprintf(
 		"%s/subscriptions/%s/providers/Microsoft.Storage/storageAccounts?api-version=%s",
-		armBase, subID, armStorageAPI)
-	var all []StorageAccount
+		arm.Base, subID, armStorageAPI)
+	var all []Account
 	for uri != "" {
-		var page storageAccountList
-		if err := armGet(armToken, uri, &page); err != nil {
+		var page accountList
+		if err := arm.Get(armToken, uri, &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Value...)
@@ -62,32 +66,16 @@ func ListStorageAccounts(armToken, subID, nameFilter string) ([]StorageAccount, 
 	}
 	for _, a := range all {
 		if strings.EqualFold(a.Name, nameFilter) {
-			return []StorageAccount{a}, nil
+			return []Account{a}, nil
 		}
 	}
 	return nil, fmt.Errorf("storage account %q not found in subscription", nameFilter)
 }
 
-// GetStorageRBACPermissions returns effective permissions on a storage account.
-func GetStorageRBACPermissions(armToken, subID, resourceGroup, accountName string) ([]Permission, error) {
-
-	uri := fmt.Sprintf(
-		"%s/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Storage/storageAccounts/%s"+
-			"/providers/Microsoft.Authorization/permissions?api-version=%s",
-		armBase, subID, resourceGroup, accountName, armPermAPI)
-	var list permissionList
-	if err := armGet(armToken, uri, &list); err != nil {
-		return nil, err
-	}
-	return list.Value, nil
-}
-
-// ── Blob Containers via ARM (management plane) ────────────────────────────────
-
-// BlobContainerARM is a blob container returned by the ARM management API.
+// ContainerARM is a blob container returned by the ARM management API.
 // Using ARM avoids the need for data-plane RBAC (Storage Blob Data Reader);
 // only management-plane Reader access is required.
-type BlobContainerARM struct {
+type ContainerARM struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Properties struct {
@@ -96,22 +84,21 @@ type BlobContainerARM struct {
 	} `json:"properties"`
 }
 
-type blobContainerARMList struct {
-	Value    []BlobContainerARM `json:"value"`
-	NextLink string             `json:"nextLink"`
+type containerARMList struct {
+	Value    []ContainerARM `json:"value"`
+	NextLink string         `json:"nextLink"`
 }
 
 // ListContainersViaARM lists blob containers using the ARM management API (paginated).
-// This only requires management-plane access and works without data-plane RBAC roles.
-func ListContainersViaARM(armToken, subID, resourceGroup, accountName string) ([]BlobContainerARM, error) {
+func ListContainersViaARM(armToken, subID, resourceGroup, accountName string) ([]ContainerARM, error) {
 	uri := fmt.Sprintf(
 		"%s/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Storage/storageAccounts/%s"+
 			"/blobServices/default/containers?api-version=%s",
-		armBase, subID, resourceGroup, accountName, armStorageAPI)
-	var all []BlobContainerARM
+		arm.Base, subID, resourceGroup, accountName, armStorageAPI)
+	var all []ContainerARM
 	for uri != "" {
-		var page blobContainerARMList
-		if err := armGet(armToken, uri, &page); err != nil {
+		var page containerARMList
+		if err := arm.Get(armToken, uri, &page); err != nil {
 			return nil, err
 		}
 		all = append(all, page.Value...)
@@ -120,25 +107,23 @@ func ListContainersViaARM(armToken, subID, resourceGroup, accountName string) ([
 	return all, nil
 }
 
-// ── Blob Storage REST API (XML) ───────────────────────────────────────────────
-
-// BlobContainer is a single container returned by the list-containers call.
-type BlobContainer struct {
+// Container is a single container returned by the data-plane list-containers call.
+type Container struct {
 	Name         string `xml:"Name"`
 	PublicAccess string `xml:"Properties>PublicAccess"`
 	LastModified string `xml:"Properties>Last-Modified"`
 }
 
 type containerListResponse struct {
-	XMLName    xml.Name        `xml:"EnumerationResults"`
-	Containers []BlobContainer `xml:"Containers>Container"`
-	NextMarker string          `xml:"NextMarker"`
+	XMLName    xml.Name    `xml:"EnumerationResults"`
+	Containers []Container `xml:"Containers>Container"`
+	NextMarker string      `xml:"NextMarker"`
 }
 
 // ListContainers returns all containers in a Blob Storage account (paginated).
-func ListContainers(storageToken, accountName string) ([]BlobContainer, error) {
+func ListContainers(storageToken, accountName string) ([]Container, error) {
 	base := fmt.Sprintf("https://%s.blob.core.windows.net/?comp=list", accountName)
-	var all []BlobContainer
+	var all []Container
 	marker := ""
 	for {
 		uri := base
@@ -162,8 +147,8 @@ func ListContainers(storageToken, accountName string) ([]BlobContainer, error) {
 	return all, nil
 }
 
-// BlobItem is a single blob returned by the list-blobs call.
-type BlobItem struct {
+// Blob is a single blob returned by the list-blobs call.
+type Blob struct {
 	Name          string `xml:"Name"`
 	LastModified  string `xml:"Properties>Last-Modified"`
 	ContentType   string `xml:"Properties>Content-Type"`
@@ -171,17 +156,17 @@ type BlobItem struct {
 }
 
 type blobListResponse struct {
-	XMLName    xml.Name   `xml:"EnumerationResults"`
-	Blobs      []BlobItem `xml:"Blobs>Blob"`
-	NextMarker string     `xml:"NextMarker"`
+	XMLName    xml.Name `xml:"EnumerationResults"`
+	Blobs      []Blob   `xml:"Blobs>Blob"`
+	NextMarker string   `xml:"NextMarker"`
 }
 
 // ListBlobs returns all blobs in a container (paginated).
-func ListBlobs(storageToken, accountName, containerName string) ([]BlobItem, error) {
+func ListBlobs(storageToken, accountName, containerName string) ([]Blob, error) {
 	base := fmt.Sprintf(
 		"https://%s.blob.core.windows.net/%s?restype=container&comp=list",
 		accountName, containerName)
-	var all []BlobItem
+	var all []Blob
 	marker := ""
 	for {
 		uri := base
@@ -205,55 +190,28 @@ func ListBlobs(storageToken, accountName, containerName string) ([]BlobItem, err
 	return all, nil
 }
 
-// blobGet performs an authenticated GET to the Azure Blob Storage REST API.
-func blobGet(storageToken, uri string) ([]byte, error) {
-	req, err := http.NewRequest(http.MethodGet, uri, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+storageToken)
-	req.Header.Set("x-ms-version", blobAPIVersion)
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("storage request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("reading response: %w", err)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
-	}
-	return body, nil
-}
-
-// ── Hierarchical Blob Listing ─────────────────────────────────────────────────
-
-// BlobPrefix represents a virtual directory in hierarchical blob listing.
-type BlobPrefix struct {
+// Prefix represents a virtual directory in hierarchical blob listing.
+type Prefix struct {
 	Name string `xml:"Name"`
 }
 
 type blobListHierarchicalResponse struct {
-	XMLName      xml.Name     `xml:"EnumerationResults"`
-	Blobs        []BlobItem   `xml:"Blobs>Blob"`
-	BlobPrefixes []BlobPrefix `xml:"Blobs>BlobPrefix"`
-	NextMarker   string       `xml:"NextMarker"`
+	XMLName      xml.Name `xml:"EnumerationResults"`
+	Blobs        []Blob   `xml:"Blobs>Blob"`
+	BlobPrefixes []Prefix `xml:"Blobs>BlobPrefix"`
+	NextMarker   string   `xml:"NextMarker"`
 }
 
 // ListBlobsHierarchical lists blobs and virtual directories at a given prefix level.
-func ListBlobsHierarchical(storageToken, accountName, containerName, prefix string) ([]BlobItem, []BlobPrefix, error) {
+func ListBlobsHierarchical(storageToken, accountName, containerName, prefix string) ([]Blob, []Prefix, error) {
 	base := fmt.Sprintf(
 		"https://%s.blob.core.windows.net/%s?restype=container&comp=list&delimiter=/",
 		accountName, containerName)
 	if prefix != "" {
 		base += "&prefix=" + url.QueryEscape(prefix)
 	}
-	var allBlobs []BlobItem
-	var allPrefixes []BlobPrefix
+	var allBlobs []Blob
+	var allPrefixes []Prefix
 	marker := ""
 	for {
 		uri := base
@@ -306,4 +264,28 @@ func DownloadBlob(storageToken, accountName, containerName, blobName string) ([]
 		return nil, contentType, 0, fmt.Errorf("reading blob body: %w", err)
 	}
 	return body, contentType, int64(len(body)), nil
+}
+
+func blobGet(storageToken, uri string) ([]byte, error) {
+	req, err := http.NewRequest(http.MethodGet, uri, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+storageToken)
+	req.Header.Set("x-ms-version", blobAPIVersion)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("storage request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("reading response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(body))
+	}
+	return body, nil
 }

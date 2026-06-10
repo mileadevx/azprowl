@@ -1,4 +1,5 @@
-package main
+// Package store provides a small bbolt-backed token database.
+package store
 
 import (
 	"crypto/rand"
@@ -31,8 +32,8 @@ type TokenEntry struct {
 
 var db *bolt.DB
 
-// openDB opens (or creates) ~/.azprowl.db and ensures the tokens bucket exists.
-func openDB() error {
+// Open opens (or creates) ~/.azprowl.db and ensures the tokens bucket exists.
+func Open() error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("home dir: %w", err)
@@ -50,9 +51,9 @@ func openDB() error {
 	})
 }
 
-// SaveToken writes (or overwrites) a TokenEntry keyed by its ID.
+// Save writes (or overwrites) a TokenEntry keyed by its ID.
 // If t.ID is empty a random 8-byte hex ID is generated automatically.
-func SaveToken(t TokenEntry) error {
+func Save(t TokenEntry) error {
 	if t.ID == "" {
 		b := make([]byte, 8)
 		if _, err := rand.Read(b); err != nil {
@@ -69,8 +70,8 @@ func SaveToken(t TokenEntry) error {
 	})
 }
 
-// GetToken retrieves a single TokenEntry by ID.
-func GetToken(id string) (TokenEntry, error) {
+// Get retrieves a single TokenEntry by ID.
+func Get(id string) (TokenEntry, error) {
 	var t TokenEntry
 	err := db.View(func(tx *bolt.Tx) error {
 		v := tx.Bucket([]byte(tokenBucket)).Get([]byte(id))
@@ -82,8 +83,8 @@ func GetToken(id string) (TokenEntry, error) {
 	return t, err
 }
 
-// ListTokens returns all stored TokenEntry records.
-func ListTokens() ([]TokenEntry, error) {
+// List returns all stored TokenEntry records.
+func List() ([]TokenEntry, error) {
 	var tokens []TokenEntry
 	err := db.View(func(tx *bolt.Tx) error {
 		return tx.Bucket([]byte(tokenBucket)).ForEach(func(_, v []byte) error {
@@ -98,8 +99,8 @@ func ListTokens() ([]TokenEntry, error) {
 	return tokens, err
 }
 
-// DeleteToken removes a token by ID.
-func DeleteToken(id string) error {
+// Delete removes a token by ID.
+func Delete(id string) error {
 	return db.Update(func(tx *bolt.Tx) error {
 		return tx.Bucket([]byte(tokenBucket)).Delete([]byte(id))
 	})

@@ -105,7 +105,7 @@ cd KeyVault\azprowl
 go mod tidy
 
 # Build for Windows
-go build -o azprowl.exe .
+go build -o azprowl.exe ./cmd/azprowl
 ```
 
 ### Cross-compile
@@ -114,10 +114,10 @@ Because the tool is pure Go (no CGo), cross-compilation requires no extra steps:
 
 ```powershell
 # Linux
-$env:GOOS = "linux"; go build -o azprowl .
+$env:GOOS = "linux"; go build -o azprowl ./cmd/azprowl
 
 # macOS
-$env:GOOS = "darwin"; go build -o azprowl .
+$env:GOOS = "darwin"; go build -o azprowl ./cmd/azprowl
 ```
 
 ---
@@ -196,7 +196,7 @@ go version
 ```powershell
 cd KeyVault\azprowl
 go mod tidy
-go build -o azprowl.exe .
+go build -o azprowl.exe ./cmd/azprowl
 ```
 
 ### Step 3 — Obtain a refresh token
@@ -381,26 +381,24 @@ Lists all blobs within each container. Logs blob name, size, and content type.
 
 ```
 azprowl/
-  main.go            — Entry point: detects web UI vs headless CLI mode
-  server.go          — HTTP server, routes, SSE log streaming, browser auto-open
-  ui/index.html      — Embedded single-page web UI (dark crimson theme)
-  ui/logo.png        — Embedded panther logo served at /logo.png
-  recon.go           — KV recon orchestrator (all phases)
-  storagerecon.go    — Storage recon orchestrator (all phases)
-  azureenum.go       — Azure resource enumeration and permission risk classification
-  logicapps.go       — Logic Apps enumeration, run history, action inspection
-  sensitive_perms.go — Permission classification lists (critical/high/medium/low)
-  certauth.go        — Certificate-based authentication (PFX + JWT assertion)
-  tokens.go          — OAuth refresh token exchange
-  arm.go             — Subscription discovery, vault/storage enumeration, RBAC
-  keyvault.go        — Secret and certificate retrieval, PFX/PEM export
-  storage.go         — Azure Blob Storage REST API (containers, blobs, download)
-  graph.go           — Microsoft Graph API enumeration
-  store.go           — Persistent token store (bbolt)
-  jwt.go             — JWT decode helpers
-  output.go          — File I/O helpers, log channel helpers
-  util.go            — Shared utilities
-  go.mod             — Module definition and dependencies
+  cmd/azprowl/main.go      — Entry point: detects web UI vs headless CLI mode
+  internal/server/         — HTTP server, routes, SSE streaming, embedded UI
+    server.go              — handlers
+    ui/index.html          — single-page web UI shell (dark crimson theme)
+    ui/styles.css          — extracted CSS
+    ui/app.js              — extracted JS
+    ui/logo.png            — embedded logo served at /logo.png
+  internal/auth/           — OAuth + JWT + PFX cert auth
+  internal/store/          — Persistent token store (bbolt)
+  internal/arm/            — Subscription / vault / storage / permission ARM ops
+  internal/kv/             — Key Vault data-plane + recon orchestrator
+  internal/storage/        — Storage ARM + blob data-plane + recon orchestrator
+  internal/graph/          — Microsoft Graph API enumeration
+  internal/logicapps/      — Logic Apps + sensitive-data scanner
+  internal/enum/           — Azure resource enumeration + risk classification
+  internal/output/         — File I/O helpers
+  internal/sse/            — Channel-based log helpers (Info/OK/Warn/Fail/Banner)
+  go.mod                   — Module definition
 ```
 
 ---
