@@ -129,17 +129,26 @@
                   <div class="field full">
                     <label>Scope</label>
                     <select id="dcScopePreset">
-                      <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph (.default)</option>
-                      <option value="https://management.azure.com/.default offline_access">Azure Management (.default)</option>
-                      <option value="https://vault.azure.net/.default offline_access">Key Vault (.default)</option>
-                      <option value="https://storage.azure.com/.default offline_access">Azure Storage (.default)</option>
-                      <option value="https://outlook.office365.com/.default offline_access">Outlook / Exchange (.default)</option>
-                      <option value="https://graph.windows.net/.default offline_access">Azure AD Graph (legacy)</option>
-                      <option value="https://api.spaces.skype.com/.default offline_access">Teams Skype API</option>
-                      <option value="https://substrate.office.com/.default offline_access">Substrate (M365 search)</option>
-                      <option value="00000003-0000-0000-c000-000000000000/.default offline_access">Microsoft Graph (by app id)</option>
-                      <option value="custom">Custom…</option>
+                      <optgroup label="Entra ID enumeration (delegated, prompts for consent)">
+                        <option value="https://graph.microsoft.com/Directory.Read.All offline_access" selected>Graph &mdash; Directory.Read.All (users / SPs / groups / apps / devices / roles)</option>
+                        <option value="https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Policy.Read.All offline_access">Graph &mdash; Directory + AuditLog + Policy (adds Last-Sign-In + CAPs)</option>
+                        <option value="https://graph.microsoft.com/User.Read.All https://graph.microsoft.com/Group.Read.All offline_access">Graph &mdash; User.Read.All + Group.Read.All only</option>
+                      </optgroup>
+                      <optgroup label="Default (only works if the client app is pre-consented)">
+                        <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph (.default)</option>
+                        <option value="https://management.azure.com/.default offline_access">Azure Management (.default)</option>
+                        <option value="https://vault.azure.net/.default offline_access">Key Vault (.default)</option>
+                        <option value="https://storage.azure.com/.default offline_access">Azure Storage (.default)</option>
+                        <option value="https://outlook.office365.com/.default offline_access">Outlook / Exchange (.default)</option>
+                        <option value="https://graph.windows.net/.default offline_access">Azure AD Graph (legacy)</option>
+                        <option value="https://api.spaces.skype.com/.default offline_access">Teams Skype API</option>
+                        <option value="https://substrate.office.com/.default offline_access">Substrate (M365 search)</option>
+                      </optgroup>
+                      <option value="custom">Custom&hellip;</option>
                     </select>
+                    <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
+                      <code>.default</code> returns only what the client app has been pre-consented to. Most first-party clients (Office, Teams, Edge) don't have Directory.Read.All — request it explicitly or pair Microsoft Graph PowerShell with .default.
+                    </div>
                   </div>
                   <div class="field full" id="dcCustomScopeField" style="display:none">
                     <label>Custom Scope <em>*</em></label>
