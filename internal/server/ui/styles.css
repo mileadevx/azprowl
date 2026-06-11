@@ -420,13 +420,6 @@ body {
   opacity: 0.75;
 }
 
-/* Items nested under .nav-subgroup-head get extra left padding so they
-   visually read as children of the sub-group. Active/hover left-rail
-   stays in the same gutter — we shift only the text + icon. */
-.nav-link-nested {
-  padding-left: var(--sp-7);
-}
-
 .nav-link {
   display: flex;
   align-items: center;
@@ -465,6 +458,19 @@ body {
   color: #fca5a5;
   border-left: 3px solid #dc2626;
   font-weight: 600;
+}
+
+/* Items nested under .nav-subgroup-head get extra left padding so they
+   visually read as children of the sub-group. Active/hover left-rail
+   stays in the same gutter — we shift only the text + icon.
+
+   Placed AFTER the base .nav-link rule and uses a two-class selector
+   (.nav-link.nav-link-nested → specificity 0,2,0) so it actually
+   overrides the base `padding:` shorthand. The prior version declared
+   .nav-link-nested before .nav-link with single-class specificity, so
+   the cascade ate the indentation. */
+.nav-link.nav-link-nested {
+  padding-left: var(--sp-9);
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */
