@@ -89,6 +89,7 @@ func Start(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/api/entra/oauth-grants", handleEntraOAuthGrants)
 	mux.HandleFunc("/api/entra/tenant-policy", handleEntraTenantPolicy)
 	mux.HandleFunc("/api/entra/group-owners", handleEntraGroupOwners)
+	mux.HandleFunc("/api/entra/graph-app-role-grants", handleEntraGraphAppRoleGrants)
 
 	mux.HandleFunc("/api/graph/devices", handleGraphDevices)
 	mux.HandleFunc("/api/graph/applications", handleGraphApplications)
@@ -851,6 +852,29 @@ func handleEntraGroupOwners(w http.ResponseWriter, r *http.Request) {
 	}
 
 	results, err := entra.ListGroupOwners(at, subset)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraGraphAppRoleGrants(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListGraphAppRoleGrants(at)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusBadGateway)
 		return

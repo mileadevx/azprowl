@@ -2330,6 +2330,45 @@ function renderInteresting() {
     });
   }
 
+  // ── Service Principals with dangerous permissions ───────
+  // SOURCE: gFindings['SP Dangerous Perms'] — populated by
+  // runGraphAppRoleGrantsEnum after grouping the Microsoft Graph
+  // /appRoleAssignedTo feed by principal id. These are SPs that have
+  // *actually* been granted (consented in this tenant) dangerous Graph
+  // app permissions. Distinct from "Apps with dangerous permissions"
+  // which sources from app registrations' requiredResourceAccess (what
+  // the app DECLARES it wants, not what's been consented).
+  var dangerSPs = gFindings['SP Dangerous Perms'] || [];
+  if (dangerSPs.length) {
+    dangerSPs.sort(function(a, b) {
+      return (b.dangerousPerms || []).length - (a.dangerousPerms || []).length;
+    });
+    sections.push({
+      id: 'sp-dangerous-perms',
+      title: 'Service Principals with dangerous permissions',
+      subtitle: 'SPs that have been granted dangerous Graph application roles — owners + added credentials are shadow admins',
+      headers: ['Display name', 'Type', 'Granted dangerous perms', 'Publisher'],
+      rows: dangerSPs.map(function(f) {
+        var perms = (f.dangerousPerms || []).map(function(p) {
+          return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
+        }).join(' ');
+        var typeBadge = '<span class="entra-badge entra-badge-warn">' + esc(f.principalType || 'ServicePrincipal') + '</span>';
+        return {
+          rowCls: 'risk-critical',
+          cells: [
+            '<b>' + esc(f.displayName || f.name) + '</b>',
+            typeBadge,
+            '<span class="entra-badge-row">' + perms + '</span>',
+            f.publisher
+              ? '<span class="dim small">' + esc(f.publisher) + '</span>'
+              : '<span class="dim small">—</span>',
+          ],
+          searchText: (f.displayName || '') + ' ' + ((f.dangerousPerms || []).join(' ')) + ' ' + (f.publisher || '') + ' ' + (f.principalType || ''),
+        };
+      }),
+    });
+  }
+
   // ── Tenant-wide OAuth grants ────────────────────────────
   // ARK-style columns: Client / Resource / Scope / Consent
   // Source: critical OAuth2 grants pushed by runOAuthGrantsEnum (the
@@ -2377,14 +2416,27 @@ function renderInteresting() {
   //   - oauth_grant: AllPrincipals + dangerous scope (tenant-wide)
   var shadow = [];
 
-  // Apps with dangerous permissions — each one is an owner/credential
-  // shadow-admin path. Mirrors ARK exactly.
-  dangerApps.forEach(function(f) {
+  // Service Principals with dangerous *granted* permissions — the
+  // consented-in-this-tenant shadow admins. Mirrors ARK exactly.
+  (gFindings['SP Dangerous Perms'] || []).forEach(function(f) {
     shadow.push({
       kind: 'application',
       principal: f.displayName || f.name,
       capability: JSON.stringify(f.dangerousPerms || []),
       why: 'any owner or added credential is a shadow admin',
+      severity: 'critical',
+    });
+  });
+
+  // App registrations declaring dangerous perms — same exposure once
+  // consented. Distinct from the SP set because not every dangerous
+  // declaration has been granted yet.
+  dangerApps.forEach(function(f) {
+    shadow.push({
+      kind: 'application_registration',
+      principal: f.displayName || f.name,
+      capability: JSON.stringify(f.dangerousPerms || []),
+      why: 'requests dangerous perms — once consented, any owner or added credential becomes shadow admin',
       severity: 'critical',
     });
   });
@@ -2542,7 +2594,7 @@ async function doEnumerateAll() {
   showStatus('entra', 'running', 'Enumerating directory via Microsoft Graph (7 categories in parallel)…');
 
   var labels = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Devices', 'Applications', 'Conditional Access',
-                'Admin Units', 'OAuth2 Grants', 'Tenant Policy', 'Group Owners'];
+                'Admin Units', 'OAuth2 Grants', 'Tenant Policy', 'Group Owners', 'SP Dangerous Perms'];
   var results = await Promise.allSettled([
     runUsersEnum(),
     runSpsEnum(),
@@ -2555,6 +2607,7 @@ async function doEnumerateAll() {
     runOAuthGrantsEnum(),
     runTenantPolicyEnum(),
     runGroupOwnersEnum(),
+    runGraphAppRoleGrantsEnum(),
   ]);
   if (gUsersData && gUsersData.length) rerenderUsers();
 
@@ -3300,6 +3353,64 @@ async function runTenantPolicyEnum() {
         row('Guest user role id', policy.guestUserRoleId) +
         '</tbody></table></div>';
       body.innerHTML = html;
+    }
+  });
+}
+
+/* ── Graph App-Role Grants → SPs with dangerous perms ─────
+   Queries /servicePrincipals/{microsoft-graph-sp}/appRoleAssignedTo
+   ONCE and gets every SP in the tenant that has been granted an
+   app-permission role on Graph. We group by principalId, filter against
+   DANGEROUS_APP_PERMS, and surface the resulting "Service Principals
+   with dangerous permissions" section in Most Interesting + Shadow
+   Admins. These are the SPs that are *actually* shadow admins (consented
+   in this tenant) — distinct from the application-registration view
+   which lists what apps have *declared* they want. */
+var gGraphGrantsData = [];
+async function runGraphAppRoleGrantsEnum() {
+  return runGraphSection({
+    endpoint:     '/api/entra/graph-app-role-grants',
+    statusPrefix: 'graphgrants',
+    bodyId:       null, // no tab UI for the raw grants — they feed Most Interesting + Shadow Admins
+    renderFn: function(rows) {
+      gGraphGrantsData = rows || [];
+      clearFindings('SP Dangerous Perms');
+      // Group dangerous grants by principal SP.
+      var bySP = {};
+      gGraphGrantsData.forEach(function(g) {
+        var name = DANGEROUS_APP_PERMS[g.appRoleId];
+        if (!name) return;
+        var key = g.principalId;
+        if (!bySP[key]) {
+          bySP[key] = {
+            principalId:   g.principalId,
+            displayName:   g.principalDisplayName || '',
+            principalType: g.principalType || '',
+            perms:         [],
+          };
+        }
+        bySP[key].perms.push(name);
+      });
+      Object.keys(bySP).forEach(function(k) {
+        var sp = bySP[k];
+        // Try to enrich publisher from gSpsData (publisherDomain isn't on
+        // the appRoleAssignment payload).
+        var match = (gSpsData || []).find(function(s) { return s.id === sp.principalId; });
+        var publisher = match ? (match.publisherDomain || match.appOwnerOrganizationId || '') : '';
+        pushFinding('SP Dangerous Perms', 'critical', sp.displayName || sp.principalId,
+          'Granted ' + sp.perms.length + ' dangerous Graph permission(s): ' +
+          sp.perms.slice(0, 3).join(', ') +
+          (sp.perms.length > 3 ? ' (+' + (sp.perms.length - 3) + ' more)' : ''),
+          {
+            displayName: sp.displayName,
+            principalId: sp.principalId,
+            principalType: sp.principalType,
+            dangerousPerms: sp.perms,
+            publisher: publisher,
+          });
+      });
+      renderInteresting();
+      renderShadowAdmins();
     }
   });
 }

@@ -1461,20 +1461,33 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   font-weight: 600;
 }
 #sec-entra .entra-badge:first-child { margin-left: 0; }
+/* ARK badge underglow — gives each colored bubble a soft halo in its
+   semantic colour so the severity reads at distance without painting
+   the row. Matches ARK's .entra-badge-danger / -warn / -accent
+   box-shadow treatment. */
 #sec-entra .entra-badge-accent {
   background: var(--color-accent-bg);
   color: var(--color-accent);
   border-color: var(--color-accent);
+  box-shadow: 0 0 8px -2px var(--color-accent);
 }
 #sec-entra .entra-badge-warn {
   background: var(--color-warn-bg);
   color: var(--color-warn);
   border-color: var(--color-warn);
+  box-shadow: 0 0 8px -2px var(--color-warn);
 }
 #sec-entra .entra-badge-danger {
   background: var(--color-danger-bg);
   color: var(--color-danger);
   border-color: var(--color-danger);
+  box-shadow: 0 0 10px -2px var(--color-danger);
+}
+#sec-entra .entra-badge-ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+  border-color: var(--color-ok);
+  box-shadow: 0 0 8px -2px var(--color-ok);
 }
 #sec-entra .entra-badge-row {
   display: inline-flex;
