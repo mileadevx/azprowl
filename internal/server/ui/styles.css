@@ -448,16 +448,31 @@ body {
   border-left: 3px solid rgba(239, 68, 68, 0.35);
 }
 
-/* Active state sits flush in the list rather than as a rounded pill.
-   Was: border-radius 6 px + inset glow box-shadow → the item visually
-   "popped out" from the column. Now: same left rail + bg tint, no
-   rounded corners, no glow — reads as a highlighted row, not a
-   floating capsule. */
+/* Active state extends out to the sidebar's true left edge so the rail
+   "pops over" to the gutter, not sitting inside the .shell-nav padding.
+   Implementation: negative margin-left eats the .shell-nav's left
+   padding (sp-3), and padding-left is bumped by the same amount so the
+   icon + text stay in their original column. Net effect: the colored
+   left border + bg gradient touch the rail's outer edge; text doesn't
+   shift.
+
+   Previously the active state sat as a rounded pill INSIDE the rail's
+   padding — user feedback: "selected nav doesnt pop over to left".
+   Nested items below override padding-left further for indentation. */
 .nav-link.active {
   background: linear-gradient(90deg, rgba(239, 68, 68, 0.22), transparent);
   color: #fca5a5;
   border-left: 3px solid #dc2626;
   font-weight: 600;
+  margin-left: calc(-1 * var(--sp-3));
+  padding-left: calc(var(--sp-5) + var(--sp-3));
+}
+/* hover gets the same edge-touching treatment so the visual is
+   consistent (hover indicator + active indicator land at the same
+   gutter). */
+.nav-link:hover {
+  margin-left: calc(-1 * var(--sp-3));
+  padding-left: calc(var(--sp-5) + var(--sp-3));
 }
 
 /* Items nested under .nav-subgroup-head get extra left padding so they
@@ -471,6 +486,13 @@ body {
    the cascade ate the indentation. */
 .nav-link.nav-link-nested {
   padding-left: var(--sp-9);
+}
+/* Nested items in active/hover state: same edge-touching shift, but
+   the padding-left compensation has to account for the bigger base
+   indent (sp-9 instead of sp-5). */
+.nav-link.nav-link-nested:hover,
+.nav-link.nav-link-nested.active {
+  padding-left: calc(var(--sp-9) + var(--sp-3));
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */
