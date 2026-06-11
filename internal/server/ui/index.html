@@ -86,6 +86,14 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
       <span>Cert Auth (PFX)</span>
     </button>
+
+    <hr class="nav-divider">
+
+    <div class="nav-group-head">Meta</div>
+    <button class="nav-link" data-section="devlog">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span>Dev Log</span>
+    </button>
   </nav>
 
   <!-- Main Content -->
@@ -1045,6 +1053,29 @@
     </div>
 
     <!-- ═══════════════════════════════════ FOCI ═══════════════════════════════════════════ -->
+
+    <!-- ═══════════════════════════════════ DEV LOG ═════════════════════════════════════════ -->
+    <div class="section" id="sec-devlog">
+      <div class="page-title" style="display:flex;align-items:center;gap:12px">
+        <span>Dev Log</span>
+        <span style="font-size:11px;color:var(--color-fg-dim);font-weight:400">
+          Captures nav events, API calls + responses, JS errors. Newest on top, ring-buffered to 500 entries.
+        </span>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <select id="devLogFilter" style="background:var(--color-bg-2);border:1px solid var(--color-border);color:var(--color-fg);font-size:11px;padding:3px 8px;border-radius:var(--r-sm)">
+            <option value="all">All</option>
+            <option value="nav">Nav only</option>
+            <option value="api">API only</option>
+            <option value="err">Errors only</option>
+          </select>
+          <button class="btn-ghost btn-sm" id="devLogPauseBtn">Pause</button>
+          <button class="btn-danger btn-sm" id="devLogClearBtn">Clear</button>
+        </div>
+      </div>
+      <div id="devLogBody" class="dev-log-body">
+        <div class="dim" style="padding:24px">No entries yet. Use the app — nav clicks, fetch calls, and errors appear here.</div>
+      </div>
+    </div>
   </div><!-- .content -->
 </div><!-- .app -->
 

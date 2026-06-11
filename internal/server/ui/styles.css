@@ -1197,6 +1197,84 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-accent);
 }
 
+/* ───── Dev Log (Meta > Dev Log) ───── */
+.dev-log-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  margin-top: var(--sp-5);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.dlog-row {
+  display: grid;
+  grid-template-columns: 84px 60px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+.dlog-row:last-child { border-bottom: none; }
+
+.dlog-time {
+  color: var(--color-fg-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dlog-badge {
+  display: inline-block;
+  text-align: center;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-family: var(--font-sans);
+}
+.dlog-badge-nav { background: rgba(108, 182, 255, 0.16); color: var(--color-info);   border: 1px solid rgba(108, 182, 255, 0.4); }
+.dlog-badge-api { background: var(--color-accent-bg);    color: var(--color-accent); border: 1px solid var(--color-accent); }
+.dlog-badge-err { background: var(--color-danger-bg);    color: var(--color-danger); border: 1px solid var(--color-danger); }
+
+.dlog-msg {
+  color: var(--color-fg);
+  word-break: break-word;
+  font-family: var(--font-mono);
+}
+
+.dlog-row-err .dlog-msg { color: #fca5a5; }
+
+.dlog-detail {
+  grid-column: 3;
+  margin-top: 4px;
+  font-size: 11px;
+}
+.dlog-detail summary {
+  color: var(--color-fg-dim);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  user-select: none;
+}
+.dlog-detail summary:hover { color: var(--color-accent); }
+.dlog-detail pre {
+  margin-top: 4px;
+  padding: 8px 10px;
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: var(--color-fg-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
 .dc-st-pending  { background: var(--color-warn-bg);   color: var(--color-warn);   border: 1px solid var(--color-warn); }
 .dc-st-approved { background: var(--color-ok-bg);     color: var(--color-ok);     border: 1px solid var(--color-ok); }
 .dc-st-failed   { background: var(--color-danger-bg); color: var(--color-danger); border: 1px solid var(--color-danger); }

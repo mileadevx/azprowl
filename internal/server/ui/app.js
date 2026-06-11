@@ -1,6 +1,79 @@
 'use strict';
 
 /* ════════════════════════════════════════════════════════════════════
+   DEV LOG
+   In-page ring buffer that captures nav clicks, fetch round-trips, JS
+   errors, and runGraphSection failures so an operator can troubleshoot
+   without DevTools open. Render lives in the Meta > Dev Log nav section.
+   Mount this BEFORE everything else so the fetch monkey-patch covers
+   every call site, including ones registered in DOMContentLoaded.
+   ════════════════════════════════════════════════════════════════════ */
+(function initDevLog() {
+  var MAX = 500;
+  window.devLog = {
+    entries: [],
+    paused: false,
+    push: function(type, label, detail) {
+      if (this.paused) return;
+      this.entries.push({
+        ts:     new Date().toISOString(),
+        type:   type,
+        label:  label || '',
+        detail: detail || '',
+      });
+      if (this.entries.length > MAX) this.entries = this.entries.slice(-MAX);
+      if (typeof window.renderDevLog === 'function') window.renderDevLog();
+    },
+    clear: function() {
+      this.entries = [];
+      if (typeof window.renderDevLog === 'function') window.renderDevLog();
+    },
+  };
+
+  // ── fetch monkey-patch ───────────────────────────────────────
+  // Logs the outgoing request, then logs the response with status + a
+  // truncated body so the operator can see exactly what came back.
+  var __origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    var reqBody = '';
+    if (init && init.body) {
+      try { reqBody = typeof init.body === 'string' ? init.body : String(init.body); }
+      catch(_) { reqBody = '[unserialisable body]'; }
+    }
+    window.devLog.push('api', '→ ' + method + ' ' + url, reqBody.slice(0, 600));
+    try {
+      var resp = await __origFetch(input, init);
+      var bodyText = '';
+      try {
+        var clone = resp.clone();
+        bodyText = await clone.text();
+      } catch(_) {}
+      var type = resp.ok ? 'api' : 'err';
+      var arrow = resp.ok ? '← ' : '✗ ';
+      window.devLog.push(type, arrow + resp.status + ' ' + method + ' ' + url, bodyText.slice(0, 1200));
+      return resp;
+    } catch(err) {
+      window.devLog.push('err', '✗ NETERR ' + method + ' ' + url, err && err.message ? err.message : String(err));
+      throw err;
+    }
+  };
+
+  // ── Global error capture ─────────────────────────────────────
+  window.addEventListener('error', function(e) {
+    var stack = e.error && e.error.stack ? String(e.error.stack) : '';
+    window.devLog.push('err', 'JS error: ' + (e.message || 'unknown'), stack.slice(0, 800));
+  });
+  window.addEventListener('unhandledrejection', function(e) {
+    var reason = e.reason;
+    var msg   = (reason && reason.message) ? reason.message : String(reason);
+    var stack = (reason && reason.stack)   ? String(reason.stack) : '';
+    window.devLog.push('err', 'Unhandled rejection: ' + msg, stack.slice(0, 800));
+  });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
    TOAST NOTIFICATIONS
    ════════════════════════════════════════════════════════════════════ */
 (function initToastContainer() {
@@ -99,9 +172,63 @@ window.copyWithFeedback = function(text, label) {
       if (id !== 'tokens' && id !== 'kvrecon' && id !== 'storagerecon') {
         refreshTokenSelectors();
       }
+      if (window.devLog) window.devLog.push('nav', 'Navigated to: ' + id, '');
+      if (id === 'devlog' && typeof window.renderDevLog === 'function') window.renderDevLog();
     });
   });
 })();
+
+/* ════════════════════════════════════════════════════════════════════
+   DEV LOG RENDER
+   ════════════════════════════════════════════════════════════════════ */
+var __devLogFilter = 'all';
+window.renderDevLog = function() {
+  var body = document.getElementById('devLogBody');
+  if (!body) return;
+  var entries = window.devLog.entries;
+  if (__devLogFilter !== 'all') {
+    entries = entries.filter(function(e) { return e.type === __devLogFilter; });
+  }
+  if (!entries.length) {
+    body.innerHTML = '<div class="dim" style="padding:24px">No entries match this filter.</div>';
+    return;
+  }
+  var html = '';
+  for (var i = entries.length - 1; i >= 0; i--) {
+    var e = entries[i];
+    var time = '';
+    try { time = new Date(e.ts).toLocaleTimeString(); } catch(_) { time = e.ts; }
+    html += '<div class="dlog-row dlog-row-' + esc(e.type) + '">' +
+      '<span class="dlog-time">' + esc(time) + '</span>' +
+      '<span class="dlog-badge dlog-badge-' + esc(e.type) + '">' + esc(e.type) + '</span>' +
+      '<span class="dlog-msg">' + esc(e.label) + '</span>';
+    if (e.detail) {
+      html += '<details class="dlog-detail"><summary>detail</summary><pre>' + esc(e.detail) + '</pre></details>';
+    }
+    html += '</div>';
+  }
+  body.innerHTML = html;
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+  var clearBtn  = document.getElementById('devLogClearBtn');
+  var pauseBtn  = document.getElementById('devLogPauseBtn');
+  var filterSel = document.getElementById('devLogFilter');
+  if (clearBtn) clearBtn.addEventListener('click', function() {
+    window.devLog.clear();
+    window.devLog.push('nav', 'Dev Log cleared', '');
+  });
+  if (pauseBtn) pauseBtn.addEventListener('click', function() {
+    window.devLog.paused = !window.devLog.paused;
+    pauseBtn.textContent = window.devLog.paused ? 'Resume' : 'Pause';
+    pauseBtn.classList.toggle('btn-primary', window.devLog.paused);
+    pauseBtn.classList.toggle('btn-ghost', !window.devLog.paused);
+  });
+  if (filterSel) filterSel.addEventListener('change', function() {
+    __devLogFilter = filterSel.value;
+    window.renderDevLog();
+  });
+});
 
 /* ════════════════════════════════════════════════════════════════════
    UTILITIES
@@ -1417,6 +1544,13 @@ async function runGraphSection(cfg) {
     var bodyEl = document.getElementById(cfg.bodyId);
     if (bodyEl) bodyEl.innerHTML = emptyRow(10, 'Error: ' + e.message);
     setCount(cfg.statusPrefix, 0);
+    // Surface the failing category + stack to the Dev Log so the operator
+    // doesn't have to open DevTools to find which renderFn or DOM lookup
+    // blew up \u2014 the fetch monkey-patch only sees the network, not render.
+    if (window.devLog) {
+      window.devLog.push('err', 'runGraphSection[' + cfg.statusPrefix + '] failed: ' + e.message,
+                         (e.stack || '').slice(0, 800));
+    }
     if (btn) btn.disabled = false;
     throw e;
   }
