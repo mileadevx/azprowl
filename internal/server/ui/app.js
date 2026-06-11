@@ -2000,6 +2000,136 @@ function appDangerousPerms(a) {
   return hits;
 }
 
+/* ════════════════════════════════════════════════════════════════════
+   ENTRA PAGE-REFRESH PERSISTENCE
+   Page refresh used to nuke every enumeration result — user had to click
+   Enumerate All again. Snapshot each fetch-backed tbody's innerHTML +
+   the relevant data globals to localStorage, scoped by the active token
+   id so switching tokens shows the right cached set.
+
+   Cap and per-key try/catch so a tenant that busts the ~5 MB localStorage
+   quota silently degrades to "no cache" instead of throwing.
+   ════════════════════════════════════════════════════════════════════ */
+var ENTRA_CACHE_VERSION = 1;
+function entraCacheKey() {
+  var id = window.azpToken && window.azpToken.getActiveId ? window.azpToken.getActiveId() : '';
+  return id ? 'azp.entra.v' + ENTRA_CACHE_VERSION + '.' + id : '';
+}
+
+// Each tab listed here gets its tbody.innerHTML AND its data global (if
+// any) snapshotted. The data global is used by composite views
+// (Most Interesting, External Apps, Shadow Admins) — those recompose
+// from globals on hydrate rather than from cached HTML.
+var ENTRA_CACHE_TABS = [
+  { bodyId: 'usersBody',       global: 'gUsersData' },
+  { bodyId: 'spsBody',         global: 'gSpsData' },
+  { bodyId: 'groupsBody',      global: null },
+  { bodyId: 'rolesBody',       global: 'gRolesData' },
+  { bodyId: 'devicesBody',     global: null },
+  { bodyId: 'appsBody',        global: null },
+  { bodyId: 'capsBody',        global: null },
+  { bodyId: 'adminunitsBody',  global: 'gAdminUnitsData' },
+  { bodyId: 'oauthgrantsBody', global: 'gOAuthGrantsData' },
+  { bodyId: 'groupownersBody', global: 'gGroupOwnersData' },
+  { bodyId: 'tenantpolicyBody',global: 'gTenantPolicyData' },
+];
+
+function persistEntra() {
+  var key = entraCacheKey();
+  if (!key) return;
+  try {
+    var snapshot = {
+      ts: new Date().toISOString(),
+      summaryMeta: (document.getElementById('entraSummaryMeta') || {}).textContent || '',
+      summary: {},
+      bodies: {},
+      data: {},
+      findings: gFindings || {},
+    };
+    document.querySelectorAll('#entraSummary .count').forEach(function(el) {
+      snapshot.summary[el.getAttribute('data-cat')] = el.textContent;
+    });
+    ENTRA_CACHE_TABS.forEach(function(t) {
+      var el = document.getElementById(t.bodyId);
+      if (el) snapshot.bodies[t.bodyId] = el.innerHTML;
+      if (t.global && typeof window[t.global] !== 'undefined') {
+        snapshot.data[t.global] = window[t.global];
+      }
+    });
+    localStorage.setItem(key, JSON.stringify(snapshot));
+  } catch (e) {
+    // Quota busted or storage disabled — drop the cache silently. The
+    // user just won't get page-refresh survival on this run.
+    console.warn('persistEntra failed:', e && e.message ? e.message : e);
+    try { localStorage.removeItem(key); } catch (_) {}
+  }
+}
+
+function hydrateEntra() {
+  var key = entraCacheKey();
+  if (!key) return false;
+  var raw;
+  try { raw = localStorage.getItem(key); } catch (_) { return false; }
+  if (!raw) return false;
+  var snap;
+  try { snap = JSON.parse(raw); } catch (_) { return false; }
+  if (!snap) return false;
+
+  // Hydrate globals first so composite views can read them.
+  Object.keys(snap.data || {}).forEach(function(g) {
+    try { window[g] = snap.data[g]; } catch (_) {}
+  });
+  if (snap.findings) gFindings = snap.findings;
+
+  // Restore each tbody's HTML — instant visual restoration without
+  // re-rendering. Inline onclick handlers survive serialization.
+  ENTRA_CACHE_TABS.forEach(function(t) {
+    var el = document.getElementById(t.bodyId);
+    if (el && snap.bodies && snap.bodies[t.bodyId] != null) {
+      el.innerHTML = snap.bodies[t.bodyId];
+    }
+  });
+
+  // Summary strip + last-activity stamp.
+  Object.keys(snap.summary || {}).forEach(function(cat) {
+    var el = document.querySelector('#entraSummary .count[data-cat="' + cat + '"]');
+    if (el) {
+      el.textContent = snap.summary[cat];
+      el.classList.toggle('count-zero', snap.summary[cat] === '0');
+    }
+  });
+  var meta = document.getElementById('entraSummaryMeta');
+  if (meta && snap.summaryMeta) {
+    meta.textContent = snap.summaryMeta.indexOf('cached') < 0
+      ? snap.summaryMeta + ' (cached)'
+      : snap.summaryMeta;
+  }
+
+  // Recompose the views that derive from globals.
+  try { renderInteresting(); } catch (_) {}
+  try { renderShadowAdmins(); } catch (_) {}
+  try { renderExternalApps(); } catch (_) {}
+  return true;
+}
+
+// Auto-hydrate on page load + when the active token changes.
+document.addEventListener('DOMContentLoaded', function() {
+  try { hydrateEntra(); } catch (e) { console.warn('hydrate boot failed:', e); }
+});
+document.addEventListener('azp:token-change', function() {
+  // Switching tokens: blank everything visible, then try to hydrate the
+  // new token's snapshot if one exists.
+  ENTRA_CACHE_TABS.forEach(function(t) {
+    var el = document.getElementById(t.bodyId);
+    if (el) el.innerHTML = '';
+  });
+  document.querySelectorAll('#entraSummary .count').forEach(function(el) { el.textContent = '—'; });
+  var meta = document.getElementById('entraSummaryMeta');
+  if (meta) meta.textContent = 'Last activity: —';
+  gFindings = {};
+  try { hydrateEntra(); } catch (_) {}
+});
+
 // ARK-style summary strip. Each renderFn pumps its count in here; the
 // strip + last-activity stamp updates as categories complete during a
 // parallel Enumerate All.
@@ -2458,6 +2588,7 @@ async function doEnumerateAll() {
   }).join(' \u00b7 ');
 
   stampEntraActivity();
+  try { persistEntra(); } catch (_) {}
 
   if (btn) btn.disabled = false;
   if (fails.length === 0) {
@@ -2627,6 +2758,9 @@ async function runUsersEnum() {
       });
       document.getElementById('usersBody').innerHTML = html || emptyRow(7, 'No users returned.');
       renderInteresting();
+      // Principal lookups in OAuth grants depend on this cache — re-render
+      // so the Principal column resolves UPNs.
+      if (gOAuthGrantsData && gOAuthGrantsData.length) renderOAuthGrantsTable(gOAuthGrantsData);
     }
   });
 }
@@ -2699,6 +2833,10 @@ async function runSpsEnum() {
       document.getElementById('spsBody').innerHTML = html || emptyRow(7, 'No service principals returned.');
       renderInteresting();
       renderExternalApps();
+      // The OAuth Grants tab's labelOrGuid lookups depend on this cache.
+      // Re-render if it already has data so client / resource columns
+      // flip from raw GUIDs to readable names.
+      if (gOAuthGrantsData && gOAuthGrantsData.length) renderOAuthGrantsTable(gOAuthGrantsData);
     }
   });
 }
@@ -3039,56 +3177,58 @@ async function runAdminUnitsEnum() {
 
 /* ── OAuth2 Grants (Entra) ──────────────────────────────── */
 var gOAuthGrantsData = [];
+
+// Extracted so other renderFns can re-fire it after SP/User caches land —
+// the labelOrGuid() lookups depend on gSpsData / gUsersData, so if OAuth
+// Grants renders before those finish, every cell shows a raw GUID. The
+// SPs + Users renderFns now call this on completion to re-resolve names.
+function renderOAuthGrantsTable(rows) {
+  if (!rows) return;
+  gOAuthGrantsData = rows;
+  clearFindings('OAuth2 Grants');
+  rows = sortBySeverity(rows, oauthGrantSev, 'scope');
+  var html = '';
+  rows.forEach(function(g) {
+    var sev = oauthGrantSev(g);
+    var rowCls = entraRowCls(sev);
+    var consent = g.consentType === 'AllPrincipals'
+      ? '<span class="entra-badge entra-badge-danger">all principals</span>'
+      : '<span class="entra-badge">' + esc(g.consentType || '—') + '</span>';
+    var clientName = (typeof spNameById === 'function' && spNameById(g.clientId)) || g.clientId;
+    if (sev === 'critical') {
+      pushFinding('OAuth2 Grants', 'critical', clientName,
+        'AllPrincipals grant of ' + (g.scope || '').slice(0, 60) + ' — tenant-wide dangerous scope',
+        { rawGrant: g });
+    } else if (sev === 'high') {
+      pushFinding('OAuth2 Grants', 'high', clientName,
+        'Dangerous scope: ' + (g.scope || '').slice(0, 60),
+        { rawGrant: g });
+    }
+    var scopeShort = (g.scope || '').length > 90 ? (g.scope || '').slice(0, 90) + '…' : (g.scope || '—');
+    var clientLabel    = labelOrGuid(g.clientId);
+    var resourceLabel  = labelOrGuid(g.resourceId);
+    var principalLabel2 = g.consentType === 'AllPrincipals'
+      ? '<span class="dim">all principals</span>'
+      : labelOrGuid(g.principalId);
+    html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+      '<td>' + consent + '</td>' +
+      '<td>' + clientLabel + '</td>' +
+      '<td>' + resourceLabel + '</td>' +
+      '<td><span class="mono small" title="' + esc(g.scope || '') + '">' + esc(scopeShort) + '</span></td>' +
+      '<td>' + principalLabel2 + '</td></tr>';
+  });
+  var body = document.getElementById('oauthgrantsBody');
+  if (body) body.innerHTML = html || emptyRow(5, 'No OAuth2 grants returned.');
+  renderInteresting();
+  renderShadowAdmins();
+}
+
 async function runOAuthGrantsEnum() {
   return runGraphSection({
     endpoint:     '/api/entra/oauth-grants',
     statusPrefix: 'oauthgrants',
     bodyId:       'oauthgrantsBody',
-    renderFn: function(rows) {
-      gOAuthGrantsData = rows;
-      clearFindings('OAuth2 Grants');
-      rows = sortBySeverity(rows, oauthGrantSev, 'scope');
-      var html = '';
-      rows.forEach(function(g) {
-        var sev = oauthGrantSev(g);
-        var rowCls = entraRowCls(sev);
-        var consent = g.consentType === 'AllPrincipals'
-          ? '<span class="entra-badge entra-badge-danger">all principals</span>'
-          : '<span class="entra-badge">' + esc(g.consentType || '—') + '</span>';
-        // Resolve a readable name for the client so Most Interesting >
-        // Tenant-wide OAuth grants doesn't render a raw GUID as the
-        // "name" key — falls back to the GUID if no name is cached yet.
-        var clientName = (typeof spNameById === 'function' && spNameById(g.clientId)) || g.clientId;
-        if (sev === 'critical') {
-          pushFinding('OAuth2 Grants', 'critical', clientName,
-            'AllPrincipals grant of ' + (g.scope || '').slice(0, 60) + ' — tenant-wide dangerous scope',
-            { rawGrant: g });
-        } else if (sev === 'high') {
-          pushFinding('OAuth2 Grants', 'high', clientName,
-            'Dangerous scope: ' + (g.scope || '').slice(0, 60),
-            { rawGrant: g });
-        }
-        var scopeShort = (g.scope || '').length > 90 ? (g.scope || '').slice(0, 90) + '…' : (g.scope || '—');
-        // Pull readable names out of the SP / Users caches when available
-        // so the operator sees "mssp-support" instead of "a1b2c3d4…".
-        var clientLabel    = labelOrGuid(g.clientId);
-        var resourceLabel  = labelOrGuid(g.resourceId);
-        var principalLabel2 = g.consentType === 'AllPrincipals'
-          ? '<span class="dim">all principals</span>'
-          : labelOrGuid(g.principalId);
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td>' + consent + '</td>' +
-          '<td>' + clientLabel + '</td>' +
-          '<td>' + resourceLabel + '</td>' +
-          '<td><span class="mono small" title="' + esc(g.scope || '') + '">' + esc(scopeShort) + '</span></td>' +
-          '<td>' + principalLabel2 + '</td></tr>';
-      });
-      document.getElementById('oauthgrantsBody').innerHTML = html || emptyRow(5, 'No OAuth2 grants returned.');
-      var cnt = document.getElementById('oauthgrantsCount'); if (cnt) cnt.textContent = rows.length;
-      var res = document.getElementById('oauthgrantsResults'); if (res) res.textContent = rows.length + ' results';
-      renderInteresting();
-      renderShadowAdmins();
-    }
+    renderFn:     renderOAuthGrantsTable,
   });
 }
 
