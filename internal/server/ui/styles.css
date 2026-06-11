@@ -137,16 +137,17 @@ body {
   border-color: rgba(248, 113, 113, 0.6);
 }
 
-/* ───── Identity strip ───── */
+/* ───── Identity bar (mirrors ARK .identity-bar) ───── */
 .identity-strip {
   display: flex;
   align-items: center;
-  gap: var(--sp-5);
+  gap: 0.75rem;
+  padding: 0.6rem 1.2rem;
   background: var(--color-bg-1);
   border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--sp-7);
-  height: var(--layout-identity-bar);
+  min-height: 3.2rem;
   flex-shrink: 0;
+  position: relative;
 }
 
 .identity-label {
@@ -157,43 +158,74 @@ body {
   letter-spacing: 0.06em;
 }
 
+/* The active token tab — same shape as ARK's .identity-tab.identity-tab-on:
+   linear-gradient blue tint, 1.5px #3b82f6 border, glowing box-shadow. */
 .identity-card {
   display: flex;
   align-items: center;
-  gap: var(--sp-4);
-  padding: var(--sp-2) var(--sp-5);
-  background: var(--color-accent-bg);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--r-md);
-  font-size: var(--fs-sm);
-  color: var(--color-accent);
-  font-weight: var(--fw-medium);
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(59, 130, 246, 0.06));
+  border: 1.5px solid #3b82f6;
+  border-bottom-color: #2563eb;
+  border-radius: 6px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: background var(--trans-fast), border-color var(--trans-fast);
+  transition: all 0.15s ease;
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.25),
+              inset 0 0 12px rgba(59, 130, 246, 0.08);
 }
 
 .identity-card:hover {
-  background: var(--color-accent-bg);
-  border-color: var(--color-accent-hover);
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.35),
+              inset 0 0 12px rgba(59, 130, 246, 0.08);
 }
 
+/* No-active state: same shape, neutral colors, no glow. */
 .identity-card.empty {
   background: var(--color-bg-2);
-  border-color: var(--color-border);
+  border: 1.5px solid var(--color-border);
   color: var(--color-fg-dim);
-  font-weight: var(--fw-normal);
+  font-weight: 400;
+  box-shadow: none;
+  font-style: italic;
 }
 
+.identity-card.empty:hover {
+  background: var(--color-bg-3);
+  border-color: rgba(92, 200, 255, 0.3);
+  box-shadow: none;
+}
+
+/* Expiring: amber tint, gentle pulse. */
 .identity-card.expiring {
-  background: var(--color-warn-bg);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.06));
   border-color: var(--color-warn);
-  color: var(--color-warn);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25),
+              inset 0 0 10px rgba(245, 158, 11, 0.08);
 }
 
+/* Expired or <10 min remaining: red pulse (ARK pulse-urgent). */
 .identity-card.expired {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger);
-  color: var(--color-danger);
+  animation: pulse-urgent 2s ease-in-out infinite;
+  border-color: #ff5c5c;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 92, 92, 0.18), rgba(255, 92, 92, 0.06));
+}
+
+@keyframes pulse-urgent {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 92, 92, 0.0),
+                inset 0 0 12px rgba(255, 92, 92, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(255, 92, 92, 0.45),
+                inset 0 0 12px rgba(255, 92, 92, 0.12);
+  }
 }
 
 .identity-meta {
@@ -203,6 +235,7 @@ body {
   font-family: var(--font-mono);
 }
 
+/* Active-token star indicator on Tokens table rows. */
 .identity-active-star {
   display: inline-block;
   width: 18px;
@@ -213,11 +246,18 @@ body {
   cursor: pointer;
   font-size: var(--fs-md);
   user-select: none;
-  transition: color var(--trans-fast);
+  transition: color var(--trans-fast), text-shadow var(--trans-fast);
 }
 
-.identity-active-star:hover { color: var(--color-accent); }
-.identity-active-star.active { color: var(--color-accent); }
+.identity-active-star:hover {
+  color: #5cc8ff;
+  text-shadow: 0 0 6px rgba(92, 200, 255, 0.5);
+}
+
+.identity-active-star.active {
+  color: #5cc8ff;
+  text-shadow: 0 0 8px rgba(92, 200, 255, 0.6);
+}
 
 /* ───── App shell ───── */
 .app {
