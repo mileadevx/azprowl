@@ -797,7 +797,11 @@
 
     <!-- ═══════════════════════════════════ ENTRA ID (tabbed) ═══════════════════════ -->
     <div class="section" id="sec-entra">
-      <div class="page-title">&#128737; Entra ID</div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>&#128737; Entra ID</span>
+        <button class="btn-primary" id="entraEnumerateAllBtn" style="margin-left:auto">&#9654; Enumerate All</button>
+        <span class="status" id="entraStatus"><span class="spinner"></span><span id="entraStatusText"></span></span>
+      </div>
 
       <div class="sv-fn-tabs" id="entraTabs">
         <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">&#9733; Most Interesting <span class="sv-ftab-count" id="interestingCount">0</span></button>
@@ -829,21 +833,26 @@
         </div>
       </div>
 
-      <!-- USERS -->
+      <!-- USERS (ARK Entra Users layout) -->
       <div class="entra-tab-pane" data-entra-pane="users">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="usersRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="usersStatus"><span class="spinner"></span><span id="usersStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
           <span class="count-badge" id="usersCount">0 results</span>
         </div>
         <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>Display Name</th><th>UPN</th><th>Type</th><th>Job Title</th><th>Department</th><th>Mail</th><th>Enabled</th><th>Created</th></tr></thead>
+          <table class="entra-users-table">
+            <thead>
+              <tr>
+                <th style="width:32px" title="Green = enabled & active. Orange = enabled but no sign-in for ≥ 90 days. Red = disabled.">&nbsp;</th>
+                <th>UPN</th>
+                <th>Display name</th>
+                <th>Title</th>
+                <th style="width:80px">Type</th>
+                <th style="width:80px">Risk</th>
+                <th>Roles</th>
+                <th style="width:110px">Last sign-in</th>
+              </tr>
+            </thead>
             <tbody id="usersBody"></tbody>
           </table>
         </div>
@@ -851,12 +860,6 @@
 
       <!-- SERVICE PRINCIPALS -->
       <div class="entra-tab-pane" data-entra-pane="sps">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="spsRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="spsStatus"><span class="spinner"></span><span id="spsStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="spsSearch" placeholder="Filter..." oninput="filterTable('spsBody',this.value)">
           <span class="count-badge" id="spsCount">0 results</span>
@@ -871,12 +874,6 @@
 
       <!-- GROUPS -->
       <div class="entra-tab-pane" data-entra-pane="groups">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="groupsRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="groupsStatus"><span class="spinner"></span><span id="groupsStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="groupsSearch" placeholder="Filter..." oninput="filterTable('groupsBody',this.value)">
           <span class="count-badge" id="groupsCount">0 results</span>
@@ -891,12 +888,6 @@
 
       <!-- DIRECTORY ROLES -->
       <div class="entra-tab-pane" data-entra-pane="roles">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="rolesRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="rolesStatus"><span class="spinner"></span><span id="rolesStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="rolesSearch" placeholder="Filter..." oninput="filterTable('rolesBody',this.value)">
           <span class="count-badge" id="rolesCount">0 results</span>
@@ -911,12 +902,6 @@
 
       <!-- APPLICATIONS -->
       <div class="entra-tab-pane" data-entra-pane="applications">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="appsRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="appsStatus"><span class="spinner"></span><span id="appsStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
           <span class="count-badge" id="appsCount">0 results</span>
@@ -931,12 +916,6 @@
 
       <!-- DEVICES -->
       <div class="entra-tab-pane" data-entra-pane="devices">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="devicesRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="devicesStatus"><span class="spinner"></span><span id="devicesStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
           <span class="count-badge" id="devicesCount">0 results</span>
@@ -951,12 +930,6 @@
 
       <!-- CONDITIONAL ACCESS -->
       <div class="entra-tab-pane" data-entra-pane="caps">
-        <div class="run-bar">
-          <div class="actions">
-            <button class="btn-primary" id="capsRunBtn">&#9654; Enumerate (uses active token)</button>
-          </div>
-          <span class="status" id="capsStatus"><span class="spinner"></span><span id="capsStatusText"></span></span>
-        </div>
         <div class="toolbar">
           <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
           <span class="count-badge" id="capsCount">0 results</span>

@@ -53,19 +53,28 @@ func get(accessToken, url string, out interface{}) (nextLink string, err error) 
 
 // ── Users ─────────────────────────────────────────────────────────────────────
 
+// SignInActivity carries Entra's last-sign-in timestamps (interactive + non-
+// interactive). Requires the AuditLog.Read.All scope and a P1/P2 licensed
+// tenant — Graph returns null otherwise.
+type SignInActivity struct {
+	LastSignInDateTime               string `json:"lastSignInDateTime"`
+	LastNonInteractiveSignInDateTime string `json:"lastNonInteractiveSignInDateTime"`
+}
+
 // User is an Entra ID user account. UserType in particular ("Member"/"Guest")
 // is high-signal for a recon pass.
 type User struct {
-	ID                     string `json:"id"`
-	DisplayName            string `json:"displayName"`
-	UserPrincipalName      string `json:"userPrincipalName"`
-	UserType               string `json:"userType"`
-	JobTitle               string `json:"jobTitle"`
-	Department             string `json:"department"`
-	Mail                   string `json:"mail"`
-	AccountEnabled         *bool  `json:"accountEnabled"`
-	OnPremisesSyncEnabled  *bool  `json:"onPremisesSyncEnabled"`
-	CreatedDateTime        string `json:"createdDateTime"`
+	ID                     string          `json:"id"`
+	DisplayName            string          `json:"displayName"`
+	UserPrincipalName      string          `json:"userPrincipalName"`
+	UserType               string          `json:"userType"`
+	JobTitle               string          `json:"jobTitle"`
+	Department             string          `json:"department"`
+	Mail                   string          `json:"mail"`
+	AccountEnabled         *bool           `json:"accountEnabled"`
+	OnPremisesSyncEnabled  *bool           `json:"onPremisesSyncEnabled"`
+	CreatedDateTime        string          `json:"createdDateTime"`
+	SignInActivity         *SignInActivity `json:"signInActivity"`
 }
 
 type userPage struct {
@@ -75,7 +84,7 @@ type userPage struct {
 
 // ListUsers enumerates all users in the tenant.
 func ListUsers(accessToken string) ([]User, error) {
-	url := base + "/users?$select=id,displayName,userPrincipalName,userType,jobTitle,department,mail,accountEnabled,onPremisesSyncEnabled,createdDateTime&$top=999"
+	url := base + "/users?$select=id,displayName,userPrincipalName,userType,jobTitle,department,mail,accountEnabled,onPremisesSyncEnabled,createdDateTime,signInActivity&$top=999"
 	var all []User
 	for url != "" {
 		var page userPage

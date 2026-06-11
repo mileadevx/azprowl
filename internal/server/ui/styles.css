@@ -721,6 +721,24 @@ a.tbl-link:hover { text-decoration: underline; }
 .entra-tab-pane { display: none; }
 .entra-tab-pane.active { display: block; }
 
+/* ARK-style status dot for the Users table. Green = enabled & active,
+   orange = enabled but no sign-in for >=90 days, red = disabled. */
+.entra-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.entra-dot-ok          { background: #57ab5a; box-shadow: 0 0 6px rgba(87, 171, 90, 0.5); }
+.entra-dot-warn        { background: #c69026; box-shadow: 0 0 6px rgba(198, 144, 38, 0.5); }
+.entra-dot-off-strong  { background: #e5534b; box-shadow: 0 0 6px rgba(229, 83, 75, 0.5); }
+.entra-dot-unknown     { background: #444c56; }
+
+.entra-users-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.entra-users-table td.dim { color: var(--color-fg-dim); }
+.entra-users-table .small { font-size: 11px; }
+
 /* Risk tints on Entra table rows. Subtle background only — don't fight
    the column-level badges that carry the actual signal. */
 tr.risk-critical td { background: rgba(248, 113, 113, 0.08); }

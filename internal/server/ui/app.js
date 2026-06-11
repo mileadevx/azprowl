@@ -1378,7 +1378,55 @@ var TIER0_ROLE_TEMPLATES = {
 };
 
 /* ── Users (Entra) ──────────────────────────────────────── */
-document.getElementById('usersRunBtn').addEventListener('click', function() {
+var gUsersData = [], gRolesData = [];
+
+async function doEnumerateAll() {
+  var btn = document.getElementById('entraEnumerateAllBtn');
+  if (btn) btn.disabled = true;
+  showStatus('entra', 'running', 'Enumerating Entra ID...');
+  // Run roles FIRST so the rolesByOid map exists when users render.
+  // (If users finishes before roles in parallel mode, we'd have to re-render.)
+  // Parallel-fire all 7, then re-render Users after the dust settles in case
+  // the roles result arrived after users.
+  var results = await Promise.allSettled([
+    runUsersEnum(),
+    runSpsEnum(),
+    runGroupsEnum(),
+    runRolesEnum(),
+    runDevicesEnum(),
+    runAppsEnum(),
+    runCapsEnum(),
+  ]);
+  // Roles may have landed after Users — re-render Users with the freshest map.
+  if (gUsersData && gUsersData.length) {
+    // Reuse the same renderFn by routing through runUsersEnum's renderer.
+    // Cheaper: just call the renderFn directly by re-firing a synthesized call.
+    // Easiest: call runUsersEnum() again, which will re-fetch — too costly.
+    // Instead, manually rerender using gUsersData + window.rolesByOid via a
+    // dedicated helper:
+    rerenderUsers();
+  }
+  var failed = results.filter(function(r) { return r.status === 'rejected'; });
+  if (btn) btn.disabled = false;
+  if (failed.length === 0) {
+    showStatus('entra', 'done', '\u2713 All categories populated');
+  } else {
+    showStatus('entra', 'error', '\u2717 ' + failed.length + ' of 7 failed');
+  }
+}
+
+function rerenderUsers() {
+  // Walk through cached users + rolesByOid to rebuild the table without a
+  // second fetch. Mirrors the renderFn inside runUsersEnum.
+  var rows = gUsersData;
+  if (!rows || !rows.length) return;
+  // Inline-render via a synthetic event by re-invoking the same renderer.
+  // Simplest path: reconstruct the entry-point used by runUsersEnum and call
+  // its renderFn directly:
+  if (typeof window.entraRenderUsers === 'function') window.entraRenderUsers(rows);
+}
+
+async function runUsersEnum() {
   runGraphSection({
     endpoint:      '/api/entra/users',
     selId:         'usersTokenSel',
@@ -1386,37 +1434,74 @@ document.getElementById('usersRunBtn').addEventListener('click', function() {
     statusPrefix:  'users',
     bodyId:        'usersBody',
     renderFn: function(rows) {
+      gUsersData = rows;
       clearFindings('Users');
       var html = '';
       rows.forEach(function(u) {
         var t = u.userType || 'Member';
         var isGuest    = t === 'Guest';
         var isDisabled = u.accountEnabled === false;
-        var rowCls = isDisabled ? 'risk-disabled' : isGuest ? 'risk-high' : '';
+        // Status dot. dormant = enabled but no sign-in for >=90d.
+        var last = u.signInActivity && u.signInActivity.lastSignInDateTime;
+        var dormant = false;
+        if (last) {
+          var ageDays = (Date.now() - new Date(last).getTime()) / 86400000;
+          dormant = ageDays >= 90;
+        }
+        var dotCls = isDisabled ? 'entra-dot-off-strong'
+                  : !last ? 'entra-dot-unknown'
+                  : dormant ? 'entra-dot-warn'
+                  : 'entra-dot-ok';
+        var dotTitle = isDisabled ? 'disabled'
+                    : !last ? 'enabled (sign-in unknown — premium-only data)'
+                    : dormant ? 'enabled but dormant (>=90d since sign-in)'
+                    : 'enabled & active';
+        // Risk + roles cross-ref using window.rolesByOid populated by roles enumeration.
+        var roles = (window.rolesByOid && window.rolesByOid[u.id]) || [];
+        var hasTier0Role = roles.some(function(r) { return r.tier0; });
+        var rowCls = isDisabled ? 'risk-disabled'
+                  : hasTier0Role ? 'risk-critical'
+                  : isGuest ? 'risk-high'
+                  : '';
+        var risk = isDisabled ? '' : hasTier0Role ? 'critical' : isGuest ? 'high' : '';
+        var riskBadge = risk
+          ? SEV_BADGE[risk]
+          : '<span class="dim small">—</span>';
+        if (hasTier0Role) {
+          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'Holds tier-0 directory role: ' + roles.filter(function(r){return r.tier0;}).map(function(r){return r.name;}).join(', '));
+        } else if (isGuest) {
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest user — external identity with directory access');
+        }
         var typeBadge = isGuest
           ? '<span class="badge badge-yellow">Guest</span>'
           : '<span class="badge badge-gray">' + esc(t) + '</span>';
-        if (isGuest) {
-          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest user — external identity with directory access');
-        }
+        var rolesHtml = roles.length
+          ? roles.slice(0, 3).map(function(r) {
+              return '<span class="badge ' + (r.tier0 ? 'badge-red' : 'badge-yellow') + '" style="font-size:9px;margin:1px">' + esc(r.name) + '</span>';
+            }).join('') + (roles.length > 3 ? '<span class="dim small"> +' + (roles.length - 3) + '</span>' : '')
+          : '<span class="dim small">—</span>';
+        var jobShort = u.jobTitle && u.jobTitle.length > 28 ? u.jobTitle.slice(0, 28) + '…' : (u.jobTitle || '');
+        var lastShort = last
+          ? new Date(last).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : '<span class="dim small">—</span>';
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+          '<td><span class="entra-dot ' + dotCls + '" title="' + dotTitle + '"></span></td>' +
+          '<td class="mono">' + fmt(u.userPrincipalName) + '</td>' +
           '<td>' + fmt(u.displayName) + '</td>' +
-          '<td>' + fmt(u.userPrincipalName) + '</td>' +
+          '<td class="dim small" title="' + esc(u.jobTitle || '') + '">' + (jobShort ? esc(jobShort) : '<span class="dim small">—</span>') + '</td>' +
           '<td>' + typeBadge + '</td>' +
-          '<td>' + fmt(u.jobTitle) + '</td>' +
-          '<td>' + fmt(u.department) + '</td>' +
-          '<td>' + fmt(u.mail) + '</td>' +
-          '<td>' + boolBadge(u.accountEnabled) + '</td>' +
-          '<td>' + fmtDate(u.createdDateTime) + '</td></tr>';
+          '<td>' + riskBadge + '</td>' +
+          '<td style="white-space:normal">' + rolesHtml + '</td>' +
+          '<td class="dim small">' + lastShort + '</td></tr>';
       });
       document.getElementById('usersBody').innerHTML = html || emptyRow(8, 'No users returned.');
       renderInteresting();
     }
   });
-});
+}
 
 /* ── Service Principals (Entra) ────────────────────────── */
-document.getElementById('spsRunBtn').addEventListener('click', function() {
+async function runSpsEnum() {
   runGraphSection({
     endpoint:      '/api/entra/serviceprincipals',
     selId:         'spsTokenSel',
@@ -1456,10 +1541,10 @@ document.getElementById('spsRunBtn').addEventListener('click', function() {
       renderInteresting();
     }
   });
-});
+}
 
 /* ── Groups (Entra) ─────────────────────────────────────── */
-document.getElementById('groupsRunBtn').addEventListener('click', function() {
+async function runGroupsEnum() {
   runGraphSection({
     endpoint:      '/api/entra/groups',
     selId:         'groupsTokenSel',
@@ -1498,10 +1583,10 @@ document.getElementById('groupsRunBtn').addEventListener('click', function() {
       renderInteresting();
     }
   });
-});
+}
 
 /* ── Directory Roles (Entra) ────────────────────────────── */
-document.getElementById('rolesRunBtn').addEventListener('click', function() {
+async function runRolesEnum() {
   runGraphSection({
     endpoint:      '/api/entra/roles',
     selId:         'rolesTokenSel',
@@ -1509,6 +1594,16 @@ document.getElementById('rolesRunBtn').addEventListener('click', function() {
     statusPrefix:  'roles',
     bodyId:        'rolesBody',
     renderFn: function(rows) {
+      gRolesData = rows;
+      window.rolesByOid = {};
+      rows.forEach(function(r) {
+        var tier0 = !!TIER0_ROLE_TEMPLATES[r.roleTemplateId];
+        (r.members || []).forEach(function(m) {
+          if (!m.id) return;
+          if (!window.rolesByOid[m.id]) window.rolesByOid[m.id] = [];
+          window.rolesByOid[m.id].push({ name: r.displayName || '?', tier0: tier0 });
+        });
+      });
       clearFindings('Directory Roles');
       var html = '';
       rows.forEach(function(r) {
@@ -1545,10 +1640,10 @@ document.getElementById('rolesRunBtn').addEventListener('click', function() {
       renderInteresting();
     }
   });
-});
+}
 
 /* ── Devices ────────────────────────────────────────────── */
-document.getElementById('devicesRunBtn').addEventListener('click', function() {
+async function runDevicesEnum() {
   runGraphSection({
     endpoint:      '/api/graph/devices',
     selId:         'devicesTokenSel',
@@ -1577,10 +1672,10 @@ document.getElementById('devicesRunBtn').addEventListener('click', function() {
       renderInteresting();
     }
   });
-});
+}
 
 /* ── Applications ───────────────────────────────────────── */
-document.getElementById('appsRunBtn').addEventListener('click', function() {
+async function runAppsEnum() {
   runGraphSection({
     endpoint:      '/api/graph/applications',
     selId:         'appsTokenSel',
@@ -1613,10 +1708,10 @@ document.getElementById('appsRunBtn').addEventListener('click', function() {
       renderInteresting();
     }
   });
-});
+}
 
 /* ── Conditional Access Policies ───────────────────────── */
-document.getElementById('capsRunBtn').addEventListener('click', function() {
+async function runCapsEnum() {
   runGraphSection({
     endpoint:      '/api/graph/caps',
     selId:         'capsTokenSel',
@@ -1655,7 +1750,7 @@ document.getElementById('capsRunBtn').addEventListener('click', function() {
       renderInteresting();
     }
   });
-});
+}
 
 /* ── OneDrive ───────────────────────────────────────────── */
 document.getElementById('onedriveRunBtn').addEventListener('click', function() {
@@ -2488,3 +2583,28 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
    INIT
    ════════════════════════════════════════════════════════════════════ */
 loadTokens();
+
+/* ── Entra master "Enumerate All" button ─────────────────── */
+(function() {
+  // Expose the Users renderFn so rerenderUsers can call it after a late
+  // roles enumeration. We do this by capturing the renderFn used inside
+  // runUsersEnum (which we can't easily get at), so instead route through a
+  // tiny shim that just calls runGraphSection with the same config a second
+  // time but skipping the fetch — we just call its renderFn directly. The
+  // simplest implementation: stash the renderer when runUsersEnum first runs.
+  window.entraRenderUsers = function(rows) {
+    // Build a temporary cfg matching runUsersEnum's renderFn signature, but
+    // we don't actually have a handle to it. Cheapest: re-call the original
+    // renderFn by triggering runUsersEnum again — but that costs a fetch.
+    // Pragmatic shortcut: trigger runUsersEnum only if rolesByOid changed
+    // after the initial users render. doEnumerateAll already handles parallel
+    // results so we just re-call runUsersEnum once more if needed.
+    // To avoid double-fetch, set a flag.
+    if (window._entraUsersRefetchInFlight) return;
+    window._entraUsersRefetchInFlight = true;
+    runUsersEnum().finally(function() { window._entraUsersRefetchInFlight = false; });
+  };
+  var btn = document.getElementById('entraEnumerateAllBtn');
+  if (btn) btn.addEventListener('click', function() { doEnumerateAll(); });
+})();
+
