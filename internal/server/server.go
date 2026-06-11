@@ -62,6 +62,7 @@ func Start(addr, port string, openBrowser bool) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", serveUI)
 	mux.HandleFunc("/logo.png", serveLogo)
+	mux.HandleFunc("/tokens.css", serveTokensCSS)
 	mux.HandleFunc("/styles.css", serveStyles)
 	mux.HandleFunc("/app.js", serveApp)
 	mux.HandleFunc("/run", handleRun)
@@ -144,6 +145,12 @@ func serveStyles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(uiFile("styles.css")) //nolint:errcheck
+}
+
+func serveTokensCSS(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(uiFile("tokens.css")) //nolint:errcheck
 }
 
 func serveApp(w http.ResponseWriter, r *http.Request) {

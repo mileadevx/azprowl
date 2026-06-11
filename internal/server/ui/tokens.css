@@ -1,0 +1,181 @@
+/* ===========================================================
+   ARK Design Tokens
+   Azure Portal dark-first, dense operator UI, with light-mode
+   parity. Every visual value in the app should resolve to a token
+   declared here — no inline CSS var definitions or hex codes
+   scattered across component files.
+   =========================================================== */
+
+/* ----- Default (dark) theme ----- */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ---- Color — neutrals (GitHub Dark Dimmed surface scale) ---- */
+  --color-bg-0: #1c2128;       /* canvas / page background */
+  --color-bg-1: #22272e;       /* shell panels (default) */
+  --color-bg-2: #2d333b;       /* cards, raised panels */
+  --color-bg-3: #373e47;       /* inputs, hover surfaces */
+  --color-bg-4: #444c56;       /* elevated hover, popovers */
+  --color-bg-5: #545d68;       /* modals, tooltips */
+
+  /* ---- Color — foregrounds (GitHub Dark Dimmed) ---- */
+  --color-fg:     #adbac7;     /* primary text */
+  --color-fg-2:   #909dab;     /* secondary text */
+  --color-fg-dim: #8b949e;     /* tertiary / placeholder (WCAG AA ~4.6:1 on #1c2128) */
+
+  /* ---- Color — borders ---- */
+  --color-border:         #373e47;
+  --color-border-strong:  #444c56;
+  --color-border-focus:   #539bf5;
+
+  /* ---- Color — brand accent (GitHub Dark Dimmed blue) ---- */
+  --color-accent:         #539bf5;   /* primary action / active nav */
+  --color-accent-hover:   #6cb6ff;
+  --color-accent-deep:    #316dca;   /* pressed state */
+  --color-accent-bg:      rgba(83, 155, 245, 0.12);
+
+  /* ---- Color — semantic (GitHub Dark Dimmed) ---- */
+  --color-warn:    #c69026;
+  --color-warn-bg: rgba(198, 144, 38, 0.12);
+  --color-danger:  #e5534b;
+  --color-danger-bg: rgba(229, 83, 75, 0.12);
+  --color-ok:      #57ab5a;
+  --color-ok-bg:   rgba(87, 171, 90, 0.12);
+  --color-info:    #6cb6ff;
+
+  /* ---- Shadows (softer, lower contrast) ---- */
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 3px 6px rgba(0, 0, 0, 0.30);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.40);
+  --shadow-glow: 0 0 0 1px rgba(83, 155, 245, 0.30);
+
+  /* ---- Scrollbar ---- */
+  --scroll-track: #1c2128;
+  --scroll-thumb: #444c56;
+  --scroll-thumb-hover: #545d68;
+}
+
+/* ----- Light theme ----- */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg-0: #f0f1f4;
+  --color-bg-1: #ffffff;
+  --color-bg-2: #f8f9fb;
+  --color-bg-3: #eaecf0;
+  --color-bg-4: #dfe1e6;
+  --color-bg-5: #ffffff;
+
+  --color-fg:     #141519;
+  --color-fg-2:   #3d424e;
+  --color-fg-dim: #6b7280;
+
+  --color-border:         #c4c8d0;
+  --color-border-strong:  #9ca3af;
+  --color-border-focus:   #0066b8;
+
+  --color-accent:         #0078d4;
+  --color-accent-hover:   #106ebe;
+  --color-accent-deep:    #005a9e;
+  --color-accent-bg:      rgba(0, 120, 212, 0.10);
+
+  --color-warn:   #b86e00;
+  --color-warn-bg: rgba(184, 110, 0, 0.10);
+  --color-danger: #c4314b;
+  --color-danger-bg: rgba(196, 49, 75, 0.10);
+  --color-ok:     #107c41;
+  --color-ok-bg:  rgba(16, 124, 65, 0.10);
+  --color-info:   #0078d4;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+  --shadow-glow: 0 0 0 1px rgba(0, 120, 212, 0.30);
+
+  --scroll-track: #f5f6f8;
+  --scroll-thumb: #c8ccd3;
+  --scroll-thumb-hover: #a8acb3;
+}
+
+/* ----- Theme-independent tokens ----- */
+
+:root {
+  /* ---- Typography ---- */
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono",
+               "Source Code Pro", Consolas, monospace;
+
+  --fs-xs:   12px;
+  --fs-sm:   13px;
+  --fs-base: 14px;
+  --fs-md:   15px;
+  --fs-lg:   17px;
+  --fs-xl:   20px;
+  --fs-2xl:  24px;
+
+  --lh-tight:  1.25;
+  --lh-normal: 1.45;
+  --lh-loose:  1.6;
+
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-bold:   600;
+
+  /* ---- Spacing (4px grid) ---- */
+  --sp-0:  0;
+  --sp-1:  2px;
+  --sp-2:  4px;
+  --sp-3:  6px;
+  --sp-4:  8px;
+  --sp-5:  12px;
+  --sp-6:  16px;
+  --sp-7:  24px;
+  --sp-8:  32px;
+  --sp-9:  48px;
+
+  /* ---- Radii ---- */
+  --r-xs: 2px;
+  --r-sm: 3px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --r-xl: 8px;
+
+  /* ---- Layout ---- */
+  --layout-rail-width:    224px;
+  --layout-meta-height:   36px;
+  --layout-identity-bar:  40px;
+  --layout-page-header:   48px;
+  --layout-content-pad:   var(--sp-7);
+
+  /* ---- Transitions ---- */
+  --trans-fast: 120ms ease;
+  --trans-base: 180ms ease;
+}
+
+/* ----- Legacy compatibility aliases -------------------------
+   Existing component CSS uses --bg-0/--bg-1/--fg/--accent etc.
+   These aliases let the rest of the app migrate incrementally
+   to the new --color-* tokens without a flag-day rewrite.
+   ------------------------------------------------------------ */
+
+:root, :root[data-theme="dark"], :root[data-theme="light"] {
+  --bg-0:          var(--color-bg-0);
+  --bg-1:          var(--color-bg-1);
+  --bg-2:          var(--color-bg-2);
+  --bg-3:          var(--color-bg-3);
+  --bg-4:          var(--color-bg-4);
+  --fg:            var(--color-fg);
+  --fg-2:          var(--color-fg-2);
+  --fg-dim:        var(--color-fg-dim);
+  --border:        var(--color-border);
+  --border-strong: var(--color-border-strong);
+  --accent:        var(--color-accent);
+  --accent-deep:   var(--color-accent-deep);
+  --accent-warm:   var(--color-warn);
+  --danger:        var(--color-danger);
+  --ok:            var(--color-ok);
+  --purple:        #c084fc;
+}
