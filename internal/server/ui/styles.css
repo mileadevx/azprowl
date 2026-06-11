@@ -51,7 +51,7 @@ body {
 }
 
 .meta-mark {
-  color: #5cc8ff;
+  color: #ef4444;
   font-weight: 800;
   letter-spacing: 0.16em;
   font-size: var(--fs-lg);
@@ -59,14 +59,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  text-shadow: 0 0 8px rgba(92, 200, 255, 0.4);
+  text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
 }
 
 .meta-mark-title {
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.14em;
-  background: linear-gradient(135deg, #5cc8ff, #3b82f6);
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -75,11 +75,11 @@ body {
 
 @keyframes ark-breathe {
   0%, 100% {
-    filter: drop-shadow(0 0 2px rgba(92, 200, 255, 0.3));
+    filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.35));
     opacity: 0.92;
   }
   50% {
-    filter: drop-shadow(0 0 8px rgba(92, 200, 255, 0.55));
+    filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.6));
     opacity: 1;
   }
 }

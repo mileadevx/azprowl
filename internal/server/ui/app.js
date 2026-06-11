@@ -303,7 +303,7 @@ function renderIdentityStrip() {
   if (!t) {
     card.classList.add('empty');
     card.innerHTML = '<span>— no active token —</span>';
-    if (meta) meta.textContent = 'Pick one on the Tokens page';
+    if (meta) meta.textContent = '';
     return;
   }
   card.classList.remove('empty');
