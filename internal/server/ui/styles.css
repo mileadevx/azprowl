@@ -1357,6 +1357,26 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
    severity highlight. */
 #sec-entra tbody tr.entra-low { opacity: 0.65; }
 
+/* Status line for the Entra page — sits between page-title and the
+   summary strip. Was crammed into .page-title alongside title +
+   Enumerate All button; the action-narrative output (10/11 categories +
+   per-category counts + 200-char permission hints) pushed the title
+   into the gutter. Pulled to its own row, allowed to wrap, gets the
+   normal text-leading. */
+.entra-status-row {
+  margin: var(--sp-2) 0 var(--sp-3);
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.entra-status-row .status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+}
+.entra-status-row .status span { white-space: normal; }
+
 /* ───── ARK-style summary strip ───── */
 .entra-summary {
   display: flex;

@@ -2576,27 +2576,25 @@ async function doEnumerateAll() {
     }
   });
 
-  // Action-narrative summary: per-category counts on the wins, friendly
-  // error on the losses. Operator reads the whole outcome at a glance.
-  var summary = results.map(function(r, idx) {
-    if (r.status === 'fulfilled') {
-      var n = (r.value && r.value.length) || 0;
-      return labels[idx] + ': ' + n;
-    }
+  // Status line carries only what failed + why. Per-category counts live
+  // in the summary strip above the sub-tabs — duplicating them here was
+  // crowding the title row off the page on partial failures.
+  var failureLines = results.map(function(r, idx) {
+    if (r.status === 'fulfilled') return null;
     var raw = (r.reason && r.reason.message) ? r.reason.message : String(r.reason);
-    return labels[idx] + ': \u2717 ' + parseGraphErr(raw);
-  }).join(' \u00b7 ');
+    return labels[idx] + ': ' + parseGraphErrShort(raw);
+  }).filter(Boolean);
 
   stampEntraActivity();
   try { persistEntra(); } catch (_) {}
 
   if (btn) btn.disabled = false;
   if (fails.length === 0) {
-    showStatus('entra', 'done', '\u2713 Enumeration complete — ' + summary);
+    showStatus('entra', 'done', '\u2713 All ' + ok + ' categories enumerated');
   } else if (ok === 0) {
-    showStatus('entra', 'error', '\u2717 Enumeration failed — ' + summary);
+    showStatus('entra', 'error', '\u2717 All categories failed — ' + failureLines[0]);
   } else {
-    showStatus('entra', 'done', '\u26a0 ' + ok + '/' + results.length + ' categories — ' + summary);
+    showStatus('entra', 'done', '\u26a0 ' + ok + ' ok, ' + fails.length + ' failed — ' + failureLines.join(' \u00b7 '));
   }
 }
 
@@ -2623,6 +2621,31 @@ function parseGraphErr(raw) {
     return 'HTTP ' + m[1];
   }
   return raw.length > 100 ? raw.slice(0, 100) + '\u2026' : raw;
+}
+
+// Short variant — same code+first-sentence extraction as parseGraphErr,
+// but caps the sentence tighter and drops the long "[hint: …]" suffix.
+// Used by doEnumerateAll's status line where there's no room for the
+// diagnostic prose. The full hint still surfaces in the Dev Log + each
+// runGraphSection's per-category showStatus call.
+function parseGraphErrShort(raw) {
+  if (!raw) return '(no message)';
+  var m = raw.match(/(\d{3})[:\s]+(\{[\s\S]+\})/);
+  if (m) {
+    try {
+      var obj = JSON.parse(m[2]);
+      var inner = obj && obj.error;
+      if (inner) {
+        var code = inner.code || ('HTTP ' + m[1]);
+        var msg  = inner.message || '';
+        var firstSentence = msg.split('. ')[0] || msg;
+        if (firstSentence.length > 70) firstSentence = firstSentence.slice(0, 70) + '…';
+        return code + (firstSentence ? ' — ' + firstSentence : '');
+      }
+    } catch(_) {}
+    return 'HTTP ' + m[1];
+  }
+  return raw.length > 70 ? raw.slice(0, 70) + '…' : raw;
 }
 
 // Per-code hints for Graph errors. Keep each one short — the master
