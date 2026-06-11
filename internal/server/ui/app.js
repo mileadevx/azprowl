@@ -1913,17 +1913,40 @@ function externalAppSev(s) {
 // the moment the app is granted + consented in the tenant. Kept short
 // + auditable; covers the common attack-path-relevant entries.
 var GRAPH_APP_ID = '00000003-0000-0000-c000-000000000000';
+// Dangerous Graph permission IDs — both *application* (type=Role) and
+// *delegated* (type=Scope) variants. mssp-support / SpMailHelper-style
+// privilege-escalation apps frequently declare Application.ReadWrite.
+// OwnedBy as DELEGATED, not application, so we have to match both. The
+// dictionary maps each ID to the human name; type tracking is separate.
 var DANGEROUS_APP_PERMS = {
-  '1bfefb4e-e0b5-418b-a88f-73c46d2cc8e9': 'Application.ReadWrite.All',
-  '18a4783c-866b-4cc7-a460-3d5e5662c884': 'Application.ReadWrite.OwnedBy',
-  '06b708a9-e830-4db3-a914-8e69da51d44f': 'AppRoleAssignment.ReadWrite.All',
-  '19dbc75e-c2e2-444c-a770-ec69d8559fc7': 'Directory.ReadWrite.All',
-  '9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8': 'RoleManagement.ReadWrite.Directory',
-  '62a82d76-70ea-41e2-9197-370581804d09': 'Group.ReadWrite.All',
-  '741f803b-c850-494e-b5df-cde7c675a1ca': 'User.ReadWrite.All',
-  'a82116e5-55eb-4c41-a434-62fe8a61c773': 'Sites.FullControl.All',
-  '50483e42-d915-4231-9639-7fdb7fd190e5': 'UserAuthenticationMethod.ReadWrite.All',
-  '50483e42-d915-4231-9639-7fdb7fd190e6': 'Policy.ReadWrite.ConditionalAccess',
+  // Application.ReadWrite.All
+  '1bfefb4e-e0b5-418b-a88f-73c46d2cc8e9': 'Application.ReadWrite.All',       // app
+  'bdfbf15f-ee85-4955-8675-146e8e5296b5': 'Application.ReadWrite.All',       // delegated
+  // Application.ReadWrite.OwnedBy — the classic privesc primitive (add
+  // self as owner of high-priv app → rotate creds → become that app).
+  '18a4783c-866b-4cc7-a460-3d5e5662c884': 'Application.ReadWrite.OwnedBy',   // app
+  'c0b0103b-c053-4b2e-9973-9f3a544ec9b8': 'Application.ReadWrite.OwnedBy',   // delegated
+  // AppRoleAssignment.ReadWrite.All — grant any app-perm to any SP.
+  '06b708a9-e830-4db3-a914-8e69da51d44f': 'AppRoleAssignment.ReadWrite.All', // app
+  '84bccea3-f856-4a8a-967b-dbe0a3d53a64': 'AppRoleAssignment.ReadWrite.All', // delegated
+  // Directory.ReadWrite.All — directory mutation.
+  '19dbc75e-c2e2-444c-a770-ec69d8559fc7': 'Directory.ReadWrite.All',         // app
+  'c5366453-9fb0-48a5-a156-24f0c49a4b84': 'Directory.ReadWrite.All',         // delegated
+  // RoleManagement.ReadWrite.Directory — grant directory roles directly.
+  '9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8': 'RoleManagement.ReadWrite.Directory', // app
+  'd01b97e9-cbc0-49fe-810a-750afd5527a3': 'RoleManagement.ReadWrite.Directory', // delegated
+  // Group.ReadWrite.All — group take-over / join-and-inherit.
+  '62a82d76-70ea-41e2-9197-370581804d09': 'Group.ReadWrite.All',             // app
+  '4e46008b-f24c-477d-8fff-7bb4ec7aafe0': 'Group.ReadWrite.All',             // delegated
+  // User.ReadWrite.All — pivot via user object updates.
+  '741f803b-c850-494e-b5df-cde7c675a1ca': 'User.ReadWrite.All',              // app
+  '204e0828-b5ca-4ad8-b9f3-f32a958e7cc4': 'User.ReadWrite.All',              // delegated
+  // Sites.FullControl.All — SharePoint take-over.
+  'a82116e5-55eb-4c41-a434-62fe8a61c773': 'Sites.FullControl.All',           // app
+  '5a54b8b3-347c-476d-8f8e-42d5c7424d29': 'Sites.FullControl.All',           // delegated
+  // Policy.ReadWrite.ConditionalAccess — disable CA policies.
+  '01c0a623-fc9b-48e9-b794-0756f8e8f067': 'Policy.ReadWrite.ConditionalAccess', // app
+  'ad902697-1014-4ef5-81ef-2b4301988e8c': 'Policy.ReadWrite.ConditionalAccess', // delegated
 };
 
 // Collect the dangerous *application*-type permissions on one application.
@@ -1967,7 +1990,9 @@ function appDangerousPerms(a) {
   (a.requiredResourceAccess || []).forEach(function(rra) {
     if (rra.resourceAppId !== GRAPH_APP_ID) return;
     (rra.resourceAccess || []).forEach(function(ra) {
-      if (ra.type !== 'Role') return; // application permission, not delegated
+      // Check both 'Role' (application permission, acts without a user)
+      // AND 'Scope' (delegated, acts as the consenting user). Both are
+      // dangerous when granted to a third-party app — ARK flags both.
       var name = DANGEROUS_APP_PERMS[ra.id];
       if (name) hits.push(name);
     });
