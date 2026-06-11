@@ -155,7 +155,7 @@ function emptyRow(cols, msg) {
     customField.style.display = clientSel.value === 'custom' ? 'flex' : 'none';
   });
 
-  // Scope preset → custom-scope input visibility.
+  // Scope preset -> custom-scope input visibility.
   var scopeSel = document.getElementById('dcScopePreset');
   var scopeCustomField = document.getElementById('dcCustomScopeField');
   if (scopeSel && scopeCustomField) {
@@ -183,105 +183,121 @@ function emptyRow(cols, msg) {
 
     var btn = document.getElementById('dcStartBtn');
     btn.disabled = true;
-    document.getElementById('dcCodeBox').style.display = 'none';
-    showStatus('dc', 'running', 'Requesting device code…');
+    showStatus('dc', 'running', 'Requesting device code...');
 
     var startResp;
     try {
       var r = await fetch('/api/devicecode/start', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({tenantId, clientId, scope}),
+        body: JSON.stringify({tenantId: tenantId, clientId: clientId, scope: scope}),
       });
       startResp = await r.json();
       if (!r.ok) throw new Error(startResp.error || r.statusText);
-    } catch(e) {
-      showStatus('dc', 'error', '\u2717 ' + e.message);
+    } catch(err) {
+      showStatus('dc', 'error', '\u2717 ' + err.message);
       btn.disabled = false;
       return;
     }
 
-    // Show the user code.
-    document.getElementById('dcUserCode').textContent = startResp.userCode;
-    var link = document.getElementById('dcVerifyLink');
-    link.href = startResp.verificationUri;
-    link.textContent = startResp.verificationUri;
-    document.getElementById('dcMessage').textContent = startResp.message || '';
-    document.getElementById('dcCodeBox').style.display = 'block';
-    showStatus('dc', 'running', 'Waiting for authentication...');
+    showStatus('dc', 'done', '\u2713 Session started — code ' + (startResp.userCode || '?') + '. Watch the table.');
+    btn.disabled = false;
+    refreshSessions(); // immediate render so the new row appears
 
-    // Wire copy URL / copy code / cancel buttons fresh per run.
-    var copyUrlBtn  = document.getElementById('dcCopyUrlBtn');
-    var copyCodeBtn = document.getElementById('dcCopyCodeBtn');
-    var cancelBtn   = document.getElementById('dcCancelBtn');
-    var verifyURI   = startResp.verificationUri || '';
-    var userCode    = startResp.userCode || '';
-    if (copyUrlBtn)  copyUrlBtn.onclick  = function() { copyWithFeedback(verifyURI, 'URL'); };
-    if (copyCodeBtn) copyCodeBtn.onclick = function() { copyWithFeedback(userCode, 'Device code'); };
-
-    // Expiry countdown (mm:ss).
-    var expiresIn = parseInt(startResp.expiresIn || '900', 10);
-    var endsAt    = Date.now() + expiresIn * 1000;
-    var timerEl   = document.getElementById('dcExpiryTimer');
-    var pollBadge = document.getElementById('dcPollingBadge');
-    function tickTimer() {
-      var msLeft = endsAt - Date.now();
-      if (msLeft <= 0) {
-        if (timerEl) timerEl.textContent = 'expired';
-        return false;
-      }
-      var s  = Math.floor(msLeft / 1000);
-      var mm = String(Math.floor(s / 60)).padStart(2, '0');
-      var ss = String(s % 60).padStart(2, '0');
-      if (timerEl) timerEl.textContent = mm + ':' + ss;
-      if (timerEl && msLeft < 60 * 1000) timerEl.style.color = '#fca5a5';
-      return true;
-    }
-    tickTimer();
-    var timerIv = setInterval(function() { if (!tickTimer()) clearInterval(timerIv); }, 1000);
-
-    // Stream result via SSE.
+    // Backend already drives the polling via SSE; we open a stream so the
+    // table refreshes promptly when this session finishes (token saved,
+    // declined, expired). Polling at 5s catches everything else.
     var es = new EventSource('/api/devicecode/stream/' + startResp.sessionId);
-
-    function cleanup() {
-      clearInterval(timerIv);
+    es.addEventListener('done', async function() {
       es.close();
-      btn.disabled = false;
-    }
-
-    if (cancelBtn) cancelBtn.onclick = function() {
-      cleanup();
-      showStatus('dc', 'error', '\u2717 Cancelled');
-      document.getElementById('dcCodeBox').style.display = 'none';
-    };
-
-    es.addEventListener('done', async function(ev) {
-      cleanup();
-      var token;
-      try { token = JSON.parse(ev.data); } catch(_) {}
-      document.getElementById('dcCodeBox').style.display = 'none';
-      showStatus('dc', 'done', '\u2713 Token saved' + (token && token.label ? ' — ' + token.label : ''));
-      document.getElementById('dcForm').reset();
-      customField.style.display = 'none';
       await loadTokens();
-      refreshTokenSelectors();
+      refreshSessions();
     });
-
-    es.addEventListener('error', function(ev) {
-      cleanup();
-      var msg = 'Authentication failed';
-      try { msg = JSON.parse(ev.data).error || msg; } catch(_) {}
-      showStatus('dc', 'error', '\u2717 ' + msg);
-      document.getElementById('dcCodeBox').style.display = 'none';
-      if (pollBadge) { pollBadge.textContent = 'failed'; pollBadge.className = 'badge badge-red'; }
+    es.addEventListener('error', function() {
+      es.close();
+      refreshSessions();
     });
-
     es.onerror = function() {
       if (es.readyState === EventSource.CLOSED) return;
-      cleanup();
-      showStatus('dc', 'error', '\u2717 Stream disconnected');
+      es.close();
+      refreshSessions();
     };
   });
+
+  /* ── ARK-style session table — polls every 5s ────────────── */
+  var FOCI_NAMES = (typeof FOCI_CLIENTS !== 'undefined') ? FOCI_CLIENTS : {};
+
+  function shortDateTime(iso) {
+    if (!iso || iso.startsWith('0001-01-01')) return '\u2014';
+    try {
+      var d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) +
+        '  ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    } catch(_) { return iso; }
+  }
+
+  async function refreshSessions() {
+    var tbody = document.getElementById('dcSessionsBody');
+    if (!tbody) return;
+    var rows;
+    try {
+      var r = await fetch('/api/devicecode/list');
+      if (!r.ok) throw new Error(await r.text());
+      rows = await r.json();
+    } catch(err) {
+      return; // silent — next tick will retry
+    }
+    if (!rows || rows.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No sessions yet. Start a device code flow above.</td></tr>';
+      return;
+    }
+    var html = '';
+    rows.forEach(function(s, idx) {
+      var seqId = rows.length - idx;
+      var clientName = FOCI_NAMES[s.clientId] || (s.clientId || '').slice(0, 12);
+      var status = s.status || 'pending';
+      var codeCell = s.userCode
+        ? '<span class="dc-code-cell">' + esc(s.userCode) + '</span>' +
+          '<button class="dc-copy-inline" title="Copy code" onclick="event.stopPropagation();copyWithFeedback(' + JSON.stringify(s.userCode) + ', \'Code\')">\u29C9</button>'
+        : '<span class="dim">\u2014</span>';
+      var actions = '';
+      if (status === 'pending') {
+        actions = '<button class="btn-danger btn-sm" onclick="dcCancelSession(' + JSON.stringify(s.sessionId) + ')">Cancel</button>';
+      } else if (status === 'approved' && s.resultingTokenId) {
+        actions = '<button class="btn-ghost btn-sm" onclick="doSetActive(' + JSON.stringify(s.resultingTokenId) + ');doSelectTokenRow(' + JSON.stringify(s.resultingTokenId) + ')">View Token</button>';
+      } else if (status === 'failed') {
+        var msg = s.errorMessage || 'failed';
+        if (msg.length > 50) msg = msg.slice(0, 50) + '\u2026';
+        actions = '<span class="dim small" title="' + esc(s.errorMessage || '') + '">' + esc(msg) + '</span>';
+      } else if (status === 'expired') {
+        actions = '<span class="dim small">expired</span>';
+      } else if (status === 'cancelled') {
+        actions = '<span class="dim small">cancelled</span>';
+      }
+      html += '<tr class="dc-row dc-row-' + status + '">' +
+        '<td class="dim">' + seqId + '</td>' +
+        '<td>' + esc(s.label || '') + '</td>' +
+        '<td>' + codeCell + '</td>' +
+        '<td>' + esc(clientName) + '</td>' +
+        '<td><span class="dc-st dc-st-' + status + '">' + status + '</span></td>' +
+        '<td class="dim small">' + shortDateTime(s.startedAt) + '</td>' +
+        '<td class="dim small">' + shortDateTime(s.deadline) + '</td>' +
+        '<td>' + actions + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  }
+
+  window.dcCancelSession = async function(id) {
+    try {
+      await fetch('/api/devicecode/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
+    } catch(_) {}
+    refreshSessions();
+  };
+
+  // Initial pull, then every 5 seconds.
+  refreshSessions();
+  setInterval(refreshSessions, 5000);
 })();
 
 /* ════════════════════════════════════════════════════════════════════
