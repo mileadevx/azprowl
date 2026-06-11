@@ -348,10 +348,16 @@ function boolBadge(v) {
 }
 
 function showStatus(prefix, state, text) {
-  var el   = document.getElementById(prefix + 'Status');
-  var txt  = document.getElementById(prefix + 'StatusText');
-  el.className      = 'status show ' + state;
-  txt.textContent   = text;
+  var el  = document.getElementById(prefix + 'Status');
+  var txt = document.getElementById(prefix + 'StatusText');
+  // After G3 the per-section status spans were removed (Users / SPs /
+  // Groups / Roles / Devices / Apps / Caps), so runGraphSection calls
+  // landing here with those prefixes would throw on a null element. Now
+  // a missing status element is a silent no-op — only the master
+  // 'entra' (and per-domain ARM panels) actually have DOM nodes.
+  if (!el) return;
+  el.className = 'status show ' + state;
+  if (txt) txt.textContent = text;
   var sp = el.querySelector('.spinner');
   if (sp) sp.style.display = (state === 'running') ? 'inline-block' : 'none';
 }
