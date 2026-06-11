@@ -277,7 +277,11 @@
                 <div class="detail-pane" data-detail-pane="foci">
                   <p style="font-size:12px;color:var(--color-fg-dim);margin-bottom:12px">
                     Source = the token selected on the left. Pick a target client ID + scope to
-                    derive a new access token using the family-of-client-IDs trick.
+                    derive a new access token using the family-of-client-IDs trick. The new token
+                    inherits whatever the source already has consented &mdash; FOCI does not re-prompt
+                    the user, so the scope you pick must be something the source identity already
+                    granted (any <code>.default</code> across audiences usually works; explicit Graph
+                    scopes only work if they were granted at the original consent screen).
                   </p>
                   <form id="fociForm" autocomplete="off">
                     <div class="form-grid">
@@ -304,19 +308,34 @@
                       <div class="field full">
                         <label>Scope <em>*</em></label>
                         <select id="fociScopePreset" onchange="fociScopePresetChange()">
-                          <option value="https://management.azure.com/.default offline_access">Azure Management</option>
-                          <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph</option>
-                          <option value="https://vault.azure.net/.default offline_access">Key Vault</option>
-                          <option value="https://storage.azure.com/.default offline_access">Azure Storage</option>
+                          <optgroup label="Audience switch (.default — usually works for FOCI)">
+                            <option value="https://management.azure.com/.default offline_access" selected>Azure Management (.default)</option>
+                            <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph (.default)</option>
+                            <option value="https://vault.azure.net/.default offline_access">Key Vault (.default)</option>
+                            <option value="https://storage.azure.com/.default offline_access">Azure Storage (.default)</option>
+                            <option value="https://outlook.office365.com/.default offline_access">Outlook / Exchange (.default)</option>
+                            <option value="https://graph.windows.net/.default offline_access">Azure AD Graph (legacy)</option>
+                            <option value="https://api.spaces.skype.com/.default offline_access">Teams Skype API</option>
+                            <option value="https://substrate.office.com/.default offline_access">Substrate (M365 search)</option>
+                          </optgroup>
+                          <optgroup label="Explicit Graph (only if source already granted these)">
+                            <option value="https://graph.microsoft.com/Directory.Read.All offline_access">Graph &mdash; Directory.Read.All</option>
+                            <option value="https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Policy.Read.All offline_access">Graph &mdash; Directory + AuditLog + Policy</option>
+                            <option value="https://graph.microsoft.com/User.Read.All https://graph.microsoft.com/Group.Read.All offline_access">Graph &mdash; User.Read.All + Group.Read.All</option>
+                          </optgroup>
                           <option value="custom">Custom&hellip;</option>
                         </select>
+                        <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
+                          Tip: to switch audience (e.g. from a Graph token to ARM), use <code>.default</code>.
+                          To get a Graph token with directory perms, the source identity already needs those scopes consented.
+                        </div>
                       </div>
                       <div class="field full" id="fociCustomScopeField" style="display:none">
                         <label>Custom Scope</label>
-                        <input type="text" id="fociCustomScope" placeholder="https://resource.azure.com/.default" spellcheck="false">
+                        <input type="text" id="fociCustomScope" placeholder="https://resource.azure.com/.default offline_access" spellcheck="false">
                       </div>
                       <div class="field full">
-                        <label>Label (optional)</label>
+                        <label>Label <span style="font-weight:400;color:var(--color-fg-dim)">(optional)</span></label>
                         <input type="text" id="fociLabel" placeholder="e.g. arm-token-from-graph" spellcheck="false">
                       </div>
                     </div>
@@ -327,10 +346,13 @@
                   </form>
 
                   <div id="fociResultCard" style="display:none;margin-top:16px;padding:12px;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:6px">
-                    <div style="font-size:12px;font-weight:600;color:var(--color-ok);margin-bottom:8px">&#10003; New Token Saved</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                      <div style="font-size:12px;font-weight:600;color:var(--color-ok)">&#10003; New token saved to the stored list on the left</div>
+                      <button class="btn-primary btn-sm" id="fociUseTokenBtn" style="font-size:11px" title="Set the new token active for every recon panel">Set Active</button>
+                    </div>
                     <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px;margin-bottom:8px"></div>
-                    <div style="display:flex;gap:8px;align-items:center;font-size:12px">
-                      <span>Expires in <span id="fociExpiresIn"></span></span>
+                    <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--color-fg-dim)">
+                      <span>Expires in <span id="fociExpiresIn" class="mono" style="color:var(--color-fg)"></span></span>
                       <button class="btn-ghost btn-sm" onclick="fociCopyToken()" style="margin-left:auto">&#128203; Copy Access Token</button>
                     </div>
                   </div>

@@ -1982,6 +1982,7 @@ document.getElementById('certForm').addEventListener('submit', async function(e)
    FOCI EXCHANGE
    ════════════════════════════════════════════════════════════════════ */
 var _fociAccessToken = '';
+var _fociTokenId = '';
 
 document.getElementById('fociClientId').addEventListener('change', function() {
   document.getElementById('fociCustomClientIdField').style.display =
@@ -2029,17 +2030,33 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
     if (!r.ok) { throw new Error(data.error || r.statusText); }
 
     _fociAccessToken = data.accessToken || '';
+    _fociTokenId     = data.tokenId    || '';
     var mins = Math.round((data.expiresIn || 3600) / 60);
     document.getElementById('fociAccessTokenBox').textContent = _fociAccessToken.substring(0, 200) + (
       _fociAccessToken.length > 200 ? '\u2026' : '');
-    document.getElementById('fociExpiresIn').textContent = mins + ' minutes';
+    document.getElementById('fociExpiresIn').textContent = mins + ' min';
     document.getElementById('fociResultCard').style.display = '';
-    showStatus('foci', 'done', '\u2713 Token saved \u2014 label: ' + (label || 'auto'));
-    loadTokens(); // refresh stored-token lists
+    showStatus('foci', 'done', '\u2713 Token saved \u2014 label: ' + (data.label || label || 'auto'));
+    await loadTokens(); // refresh stored-token lists
   } catch(err) {
     showStatus('foci', 'error', '\u2717 ' + err.message);
   }
   btn.disabled = false;
+});
+
+// Wire the result card's "Set Active" button \u2014 sets the new token as
+// the global active and selects it in the left rail so the user can
+// jump straight to using it.
+document.addEventListener('DOMContentLoaded', function() {
+  var useBtn = document.getElementById('fociUseTokenBtn');
+  if (useBtn) {
+    useBtn.addEventListener('click', function() {
+      if (!_fociTokenId) return;
+      doSetActive(_fociTokenId);
+      doSelectTokenRow(_fociTokenId);
+      document.getElementById('fociResultCard').style.display = 'none';
+    });
+  }
 });
 
 /* ════════════════════════════════════════════════════════════════════

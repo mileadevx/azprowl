@@ -1378,7 +1378,11 @@ func handleFOCIExchange(w http.ResponseWriter, r *http.Request) {
 		label = "FOCI:" + suffix
 	}
 
+	// Pre-generate the entry ID so we can return it in the response —
+	// the UI's "Set Active" button on the FOCI result card needs it to
+	// target the new token without re-fetching the whole list.
 	entry := store.TokenEntry{
+		ID:           newRunID(),
 		Label:        label,
 		TenantID:     src.TenantID,
 		ClientID:     req.ClientID,
@@ -1393,8 +1397,10 @@ func handleFOCIExchange(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, map[string]interface{}{
+		"tokenId":     entry.ID,
 		"accessToken": at,
 		"expiresIn":   exp,
+		"label":       label,
 	})
 }
 
