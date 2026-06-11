@@ -2887,23 +2887,21 @@ var GRAPH_ERR_HINTS = {
 
 function rerenderUsers() {
   // Walk through cached users + rolesByOid to rebuild the table without a
-  // second fetch. Mirrors the renderFn inside runUsersEnum.
+  // second fetch. Calls renderUsersTable directly now that it's extracted.
   var rows = gUsersData;
   if (!rows || !rows.length) return;
-  // Inline-render via a synthetic event by re-invoking the same renderer.
-  // Simplest path: reconstruct the entry-point used by runUsersEnum and call
-  // its renderFn directly:
+  renderUsersTable(rows);
+  return;
+  // Legacy fallback below — kept until the entraRenderUsers shim is
+  // confirmed unused (it isn't, but the new direct call wins).
   if (typeof window.entraRenderUsers === 'function') window.entraRenderUsers(rows);
 }
 
-async function runUsersEnum() {
-  return runGraphSection({
-    endpoint:      '/api/entra/users',
-    selId:         'usersTokenSel',
-    btnId:         'usersRunBtn',
-    statusPrefix:  'users',
-    bodyId:        'usersBody',
-    renderFn: function(rows) {
+// Extracted so runRolesEnum can re-fire it once rolesByOid is populated —
+// the user table's Risk + Roles columns depend on the cross-reference,
+// and Promise.allSettled gives no ordering guarantee. Was previously a
+// no-op shim that triggered a wasted re-fetch.
+function renderUsersTable(rows) {
       gUsersData = rows;
       clearFindings('Users');
 
@@ -2992,12 +2990,22 @@ async function runUsersEnum() {
           '<td style="white-space:normal">' + rolesHtml + '</td>' +
           '<td class="dim">' + lastShort + '</td></tr>';
       });
-      document.getElementById('usersBody').innerHTML = html || emptyRow(7, 'No users returned.');
-      renderInteresting();
-      // Principal lookups in OAuth grants depend on this cache — re-render
-      // so the Principal column resolves UPNs.
-      if (gOAuthGrantsData && gOAuthGrantsData.length) renderOAuthGrantsTable(gOAuthGrantsData);
-    }
+  var bodyEl = document.getElementById('usersBody');
+  if (bodyEl) bodyEl.innerHTML = html || emptyRow(7, 'No users returned.');
+  renderInteresting();
+  // Principal lookups in OAuth grants depend on this cache — re-render
+  // so the Principal column resolves UPNs.
+  if (gOAuthGrantsData && gOAuthGrantsData.length) renderOAuthGrantsTable(gOAuthGrantsData);
+}
+
+async function runUsersEnum() {
+  return runGraphSection({
+    endpoint:      '/api/entra/users',
+    selId:         'usersTokenSel',
+    btnId:         'usersRunBtn',
+    statusPrefix:  'users',
+    bodyId:        'usersBody',
+    renderFn:      renderUsersTable,
   });
 }
 
@@ -3178,6 +3186,12 @@ async function runRolesEnum() {
         });
       });
       clearFindings('Directory Roles');
+      // rolesByOid is rebuilt above this line by the time we get here. Re-
+      // render Users so the Risk + Roles columns pick up the tier-0 / role
+      // cross-reference even when Users finished first in allSettled.
+      if (gUsersData && gUsersData.length && typeof renderUsersTable === 'function') {
+        renderUsersTable(gUsersData);
+      }
       rows = sortBySeverity(rows, roleSev, 'displayName');
       var html = '';
       rows.forEach(function(r) {

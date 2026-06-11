@@ -406,6 +406,20 @@ body {
 
 .nav-group-head:first-of-type { margin-top: 0; }
 
+/* Sub-group heading inside a parent nav group — used by Post-Auth to
+   nest Microsoft Graph + Azure Resource Manager under one top-level
+   heading without a divider between them. Less prominent than .nav-
+   group-head so the visual hierarchy reads correctly. */
+.nav-subgroup-head {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--color-fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: var(--sp-4) 0 var(--sp-2) var(--sp-4);
+  opacity: 0.75;
+}
+
 .nav-link {
   display: flex;
   align-items: center;
