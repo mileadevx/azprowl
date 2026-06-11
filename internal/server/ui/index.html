@@ -251,19 +251,10 @@
       </p>
 
       <div class="card">
-        <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
           <form id="enumForm" autocomplete="off">
-            <div class="form-grid">
-              <div class="field full">
-                <label>Token <em>*</em></label>
-                <select id="enumTokenSelect">
-                  <option value="">— select a saved token —</option>
-                </select>
-              </div>
-            </div>
             <div class="actions">
-              <button type="submit" class="btn-primary" id="enumBtn">&#9654; Start Enumeration</button>
+              <button type="submit" class="btn-primary" id="enumBtn">&#9654; Start Enumeration (uses active token)</button>
               <span class="status" id="enumStatus"><span class="spinner"></span> Running…</span>
             </div>
           </form>
@@ -337,10 +328,6 @@
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
           <div class="run-bar">
-            <div class="field" style="min-width:300px">
-              <label>Token <em>*</em></label>
-              <select id="logicappsTokenSel" class="token-sel"></select>
-            </div>
             <div class="actions">
               <button class="btn-primary" id="logicappsRunBtn">&#9654; Enumerate Logic Apps</button>
             </div>
@@ -427,26 +414,8 @@
         <div class="card-body">
           <form id="kvForm" autocomplete="off">
             <div class="form-grid">
-              <div class="field full">
-                <label>Load from stored token <span style="font-weight:400;color:#484f58">(auto-fills credentials below)</span></label>
-                <select id="kvTokenSel" class="token-sel" onchange="kvLoadStoredToken()">
-                  <option value="">— manual entry —</option>
-                </select>
-              </div>
-              <div class="field full">
-                <label>Refresh Token <em>*</em></label>
-                <input type="password" id="kvRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
-              </div>
               <div class="field">
-                <label>Client ID <em>*</em></label>
-                <input type="text" id="kvClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Tenant ID <em>*</em></label>
-                <input type="text" id="kvTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Vault Name <span style="font-weight:400;color:#484f58">(optional)</span></label>
+                <label>Vault Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional — blank = all)</span></label>
                 <input type="text" id="kvVaultName" placeholder="my-vault" spellcheck="false">
               </div>
               <div class="field">
@@ -455,7 +424,7 @@
               </div>
             </div>
             <div class="actions">
-              <button type="submit" class="btn-primary" id="kvRunBtn">&#9654; Run Recon</button>
+              <button type="submit" class="btn-primary" id="kvRunBtn">&#9654; Run Recon (uses active token)</button>
               <button type="button" class="btn-ghost" id="kvClearBtn">Clear Log</button>
               <span class="status" id="kvStatus">
                 <span class="spinner" id="kvSpinner"></span>
@@ -484,26 +453,8 @@
         <div class="card-body">
           <form id="storageForm" autocomplete="off">
             <div class="form-grid">
-              <div class="field full">
-                <label>Load from stored token <span style="font-weight:400;color:#484f58">(auto-fills credentials below)</span></label>
-                <select id="storageTokenSel" class="token-sel" onchange="storageLoadStoredToken()">
-                  <option value="">&#8212; manual entry &#8212;</option>
-                </select>
-              </div>
-              <div class="field full">
-                <label>Refresh Token <em>*</em></label>
-                <input type="password" id="storageRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
-              </div>
               <div class="field">
-                <label>Client ID <em>*</em></label>
-                <input type="text" id="storageClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Tenant ID <em>*</em></label>
-                <input type="text" id="storageTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Storage Account Name <span style="font-weight:400;color:#484f58">(optional filter)</span></label>
+                <label>Storage Account Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional filter)</span></label>
                 <input type="text" id="storageAccountName" placeholder="mystorageaccount" spellcheck="false">
               </div>
               <div class="field">
@@ -518,7 +469,7 @@
               </div>
             </div>
             <div class="actions">
-              <button type="submit" class="btn-primary" id="storageRunBtn">&#9654; Run Recon</button>
+              <button type="submit" class="btn-primary" id="storageRunBtn">&#9654; Run Recon (uses active token)</button>
               <button type="button" class="btn-ghost" id="storageClearBtn">Clear Log</button>
               <span class="status" id="storageStatus">
                 <span class="spinner" id="storageSpinner"></span>
@@ -548,9 +499,6 @@
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
           <div class="run-bar">
-            <div class="field"><label>Token <em>*</em></label>
-              <select id="blobTokenSel" class="token-sel"></select>
-            </div>
             <div class="actions">
               <button class="btn-primary" id="blobEnumBtn">&#9654; Enumerate Storage Accounts</button>
             </div>
@@ -760,10 +708,6 @@
     <div class="section" id="sec-users">
       <div class="page-title">&#128100; Users</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="usersTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="usersRunBtn">&#9654; Enumerate</button>
         </div>
@@ -785,10 +729,6 @@
     <div class="section" id="sec-sps">
       <div class="page-title">&#129331; Service Principals</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="spsTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="spsRunBtn">&#9654; Enumerate</button>
         </div>
@@ -810,10 +750,6 @@
     <div class="section" id="sec-groups">
       <div class="page-title">&#128101; Groups</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="groupsTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="groupsRunBtn">&#9654; Enumerate</button>
         </div>
@@ -835,10 +771,6 @@
     <div class="section" id="sec-roles">
       <div class="page-title">&#128081; Directory Roles</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="rolesTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="rolesRunBtn">&#9654; Enumerate</button>
         </div>
@@ -860,10 +792,6 @@
     <div class="section" id="sec-devices">
       <div class="page-title">&#128187; Devices</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="devicesTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="devicesRunBtn">&#9654; Enumerate</button>
         </div>
@@ -885,10 +813,6 @@
     <div class="section" id="sec-applications">
       <div class="page-title">&#128196; Applications</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="appsTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="appsRunBtn">&#9654; Enumerate</button>
         </div>
@@ -910,10 +834,6 @@
     <div class="section" id="sec-caps">
       <div class="page-title">&#128737; Conditional Access Policies</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="capsTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="capsRunBtn">&#9654; Enumerate</button>
         </div>
@@ -935,10 +855,6 @@
     <div class="section" id="sec-onedrive">
       <div class="page-title">&#128190; OneDrive Files</div>
       <div class="run-bar">
-        <div class="field">
-          <label>Token</label>
-          <select id="onedriveTokenSel" class="token-sel"></select>
-        </div>
         <div class="actions">
           <button class="btn-primary" id="onedriveRunBtn">&#9654; Enumerate</button>
         </div>
@@ -964,11 +880,8 @@
         <div class="card-body">
           <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Use a stored refresh token with a different client ID to obtain a new access token scoped to a different resource (Family of Client IDs).</p>
           <form id="fociForm" autocomplete="off">
+            <p style="font-size:13px;color:var(--color-fg-dim);margin-bottom:12px">Source refresh token = the currently <strong>active token</strong> (set on the Tokens page).</p>
             <div class="form-grid">
-              <div class="field">
-                <label>Source Refresh Token <em>*</em></label>
-                <select id="fociTokenSel" class="token-sel"></select>
-              </div>
               <div class="field">
                 <label>Target Client ID <em>*</em></label>
                 <select id="fociClientId">

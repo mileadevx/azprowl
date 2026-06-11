@@ -422,34 +422,20 @@ function renderTokenTable() {
 }
 
 function refreshTokenSelectors() {
-  var sels = document.querySelectorAll('.token-sel');
-  sels.forEach(function(sel) {
-    var prev = sel.value;
-    sel.innerHTML = '<option value="">— select a token —</option>';
+  // After D3, only the JWT Inspector dropdown remains. Every other panel uses
+  // the global active token via window.azpToken.
+  var jwtSel = document.getElementById('jwtTokenSel');
+  if (jwtSel) {
+    var prev = jwtSel.value;
+    jwtSel.innerHTML = '<option value="">- select a token to inspect -</option>';
     storedTokens.forEach(function(t) {
       var opt = document.createElement('option');
       opt.value = t.id;
       opt.textContent = (t.label || 'unknown') + ' [' + (t.id||'').substring(0,8) + ']';
-      sel.appendChild(opt);
+      jwtSel.appendChild(opt);
     });
-    sel.value = prev;
-  });
-  // KV selector has its own blank label.
-  var kvSel = document.getElementById('kvTokenSel');
-  if (kvSel) {
-    var prevKV = kvSel.value;
-    kvSel.innerHTML = '<option value="">\u2014 manual entry \u2014</option>';
-    storedTokens.forEach(function(t) {
-      var opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = (t.label || 'unknown') + ' [' + (t.id||'').substring(0,8) + ']';
-      kvSel.appendChild(opt);
-    });
-    kvSel.value = prevKV;
+    jwtSel.value = prev;
   }
-  // Enum selector
-  if (typeof window.enumPopulateTokens === 'function') window.enumPopulateTokens();
-  // Re-render JWT inspector if a token is selected.
   if (typeof renderJWT === 'function') renderJWT();
 }
 
@@ -581,18 +567,6 @@ window.copyJWT = function(which) {
 };
 
 /* ════════════════════════════════════════════════════════════════════
-   KV TOKEN AUTO-FILL
-   ════════════════════════════════════════════════════════════════════ */
-window.kvLoadStoredToken = function() {
-  var id = document.getElementById('kvTokenSel').value;
-  var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
-  if (!t) return;
-  document.getElementById('kvRefreshToken').value = t.refreshToken || '';
-  document.getElementById('kvClientId').value     = t.clientId    || '';
-  document.getElementById('kvTenantId').value     = t.tenantId    || '';
-};
-
-/* ════════════════════════════════════════════════════════════════════
    AZURE ENUMERATION (AzurePEAS-style)
    ════════════════════════════════════════════════════════════════════ */
 (function initAzureEnum() {
@@ -705,18 +679,6 @@ window.kvLoadStoredToken = function() {
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  // Populate token dropdown
-  window.enumPopulateTokens = function() {
-    var sel = document.getElementById('enumTokenSelect');
-    sel.innerHTML = '<option value="">— select a saved token —</option>';
-    storedTokens.forEach(function(t) {
-      var opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = (t.label || t.id) + ' (' + t.tenantId + ')';
-      sel.appendChild(opt);
-    });
-  };
-
   function classifyLine(t) {
     if (t.startsWith('[!!!]'))                          return 'line-fail';
     if (t.startsWith('[!!]'))                           return 'line-fail';
@@ -770,9 +732,8 @@ window.kvLoadStoredToken = function() {
 
   document.getElementById('enumForm').addEventListener('submit', async function(e) {
     e.preventDefault();
-    var sel = document.getElementById('enumTokenSelect');
-    var t = storedTokens.find(function(x) { return x.id === sel.value; });
-    if (!t) { toast('Select a saved token first.', 'warn'); return; }
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
     if (activeES) { activeES.close(); activeES = null; }
 
     enumBtn.disabled = true;
@@ -793,11 +754,7 @@ window.kvLoadStoredToken = function() {
       var resp = await fetch('/enum-run', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({
-          refreshToken: t.refreshToken,
-          clientId: t.clientId,
-          tenantId: t.tenantId
-        }),
+        body: JSON.stringify({ tokenId: tokenId }),
       });
       if (!resp.ok) {
         clearInterval(timerIv);
@@ -880,14 +837,12 @@ window.kvLoadStoredToken = function() {
 
   document.getElementById('kvForm').addEventListener('submit', async function(e) {
     e.preventDefault();
-    var refreshToken = document.getElementById('kvRefreshToken').value.trim();
-    var clientId     = document.getElementById('kvClientId').value.trim();
-    var tenantId     = document.getElementById('kvTenantId').value.trim();
-    var vaultName    = document.getElementById('kvVaultName').value.trim();
-    var outputPath   = document.getElementById('kvOutputPath').value.trim() || './KVReconOutput';
+    var tokenId    = window.azpToken.getActiveId();
+    var vaultName  = document.getElementById('kvVaultName').value.trim();
+    var outputPath = document.getElementById('kvOutputPath').value.trim() || './KVReconOutput';
 
-    if (!refreshToken || !clientId || !tenantId) {
-      toast('Refresh Token, Client ID, and Tenant ID are required.', 'warn');
+    if (!tokenId) {
+      toast('No active token — set one on the Tokens page.', 'warn');
       return;
     }
     if (activeES) { activeES.close(); activeES = null; }
@@ -908,7 +863,7 @@ window.kvLoadStoredToken = function() {
       var resp = await fetch('/run', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({refreshToken,clientId,tenantId,vaultName,outputPath}),
+        body: JSON.stringify({tokenId, vaultName, outputPath}),
       });
       if (!resp.ok) {
         clearInterval(timerIv);
@@ -945,15 +900,6 @@ window.kvLoadStoredToken = function() {
 })();
 
 /* ══ STORAGE RECON ══ */
-window.storageLoadStoredToken = function() {
-  var sel = document.getElementById('storageTokenSel');
-  var t = storedTokens.find(function(x) { return x.id === sel.value; });
-  if (!t) return;
-  document.getElementById('storageRefreshToken').value = t.refreshToken || '';
-  document.getElementById('storageClientId').value     = t.clientId    || '';
-  document.getElementById('storageTenantId').value     = t.tenantId    || '';
-};
-
 (function initStorageRecon() {
   var logEl    = document.getElementById('storageLog');
   var logMeta  = document.getElementById('storageLogMeta');
@@ -994,15 +940,13 @@ window.storageLoadStoredToken = function() {
 
   document.getElementById('storageForm').addEventListener('submit', async function(e) {
     e.preventDefault();
-    var refreshToken      = document.getElementById('storageRefreshToken').value.trim();
-    var clientId          = document.getElementById('storageClientId').value.trim();
-    var tenantId          = document.getElementById('storageTenantId').value.trim();
+    var tokenId            = window.azpToken.getActiveId();
     var storageAccountName = document.getElementById('storageAccountName').value.trim();
-    var outputPath        = document.getElementById('storageOutputPath').value.trim() || './StorageReconOutput';
-    var listBlobs         = document.getElementById('storageListBlobs').checked;
+    var outputPath         = document.getElementById('storageOutputPath').value.trim() || './StorageReconOutput';
+    var listBlobs          = document.getElementById('storageListBlobs').checked;
 
-    if (!refreshToken || !clientId || !tenantId) {
-      toast('Refresh Token, Client ID, and Tenant ID are required.', 'warn');
+    if (!tokenId) {
+      toast('No active token — set one on the Tokens page.', 'warn');
       return;
     }
     if (activeES) { activeES.close(); activeES = null; }
@@ -1023,7 +967,7 @@ window.storageLoadStoredToken = function() {
       var resp = await fetch('/storage-run', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({refreshToken,clientId,tenantId,storageAccountName,outputPath,listBlobs}),
+        body: JSON.stringify({tokenId, storageAccountName, outputPath, listBlobs}),
       });
       if (!resp.ok) {
         clearInterval(timerIv);
@@ -1063,9 +1007,13 @@ window.storageLoadStoredToken = function() {
    GRAPH SECTIONS — generic runner
    ════════════════════════════════════════════════════════════════════ */
 async function runGraphSection(cfg) {
-  // cfg: { endpoint, selId, btnId, statusPrefix, bodyId, countId, renderFn }
-  var tokenId = document.getElementById(cfg.selId).value;
-  if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+  // cfg: { endpoint, btnId, statusPrefix, bodyId, countId, renderFn }
+  // Uses window.azpToken's currently-active token.
+  var tokenId = window.azpToken.getActiveId();
+  if (!tokenId) {
+    showStatus(cfg.statusPrefix, 'error', 'No active token — set one on the Tokens page.');
+    return;
+  }
 
   var btn = document.getElementById(cfg.btnId);
   btn.disabled = true;
@@ -1312,7 +1260,7 @@ document.getElementById('onedriveRunBtn').addEventListener('click', function() {
       var html = '';
       rows.forEach(function(f) {
         var type = f.folder ? '<span class="badge badge-blue">Folder</span>' : '<span class="badge badge-gray">File</span>';
-        var tokenId = document.getElementById('onedriveTokenSel').value;
+        var tokenId = window.azpToken.getActiveId();
         var view = f.webUrl
           ? '<a class="tbl-link" href="' + esc(f.webUrl) + '" target="_blank" rel="noopener noreferrer">View</a>'
           : '—';
@@ -1485,8 +1433,8 @@ window.fociCopyToken = function() {
 
 document.getElementById('fociForm').addEventListener('submit', async function(e) {
   e.preventDefault();
-  var tokenId = document.getElementById('fociTokenSel').value;
-  if (!tokenId) { toast('Please select a source token.', 'warn'); return; }
+  var tokenId = window.azpToken.getActiveId();
+  if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
 
   var clientId = document.getElementById('fociClientId').value === 'custom'
     ? document.getElementById('fociCustomClientId').value.trim()
@@ -1610,8 +1558,8 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
 
   // Enumerate Logic Apps
   document.getElementById('logicappsRunBtn').addEventListener('click', async function() {
-    var tokenId = document.getElementById('logicappsTokenSel').value;
-    if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
 
     var btn = document.getElementById('logicappsRunBtn');
     btn.disabled = true;
@@ -1649,8 +1597,8 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
     if (!a) return;
     var resourceId = a.id;
     var appName = a.name;
-    var tokenId = document.getElementById('logicappsTokenSel').value;
-    if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
 
     currentAppId = resourceId;
     runsCard.style.display = '';
@@ -1704,8 +1652,8 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
     if (!run) return;
     var runResourceId = run.id;
     var runName = run.name;
-    var tokenId = document.getElementById('logicappsTokenSel').value;
-    if (!tokenId) { toast('Please select a token first.', 'warn'); return; }
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
 
     actionsCard.style.display = '';
     document.getElementById('logicappsActionsTitle').textContent = 'Actions — Run ' + runName.substring(0, 16) + '…';
@@ -1824,7 +1772,7 @@ document.getElementById('fociForm').addEventListener('submit', async function(e)
   var viewCard       = document.getElementById('blobViewCard');
   var breadcrumb     = document.getElementById('blobBreadcrumb');
 
-  function tokenId() { return document.getElementById('blobTokenSel').value; }
+  function tokenId() { return window.azpToken.getActiveId(); }
 
   function setStatus(msg, show) {
     document.getElementById('blobStatusText').textContent = msg;

@@ -162,11 +162,9 @@ func serveApp(w http.ResponseWriter, r *http.Request) {
 // ── KV recon ─────────────────────────────────────────────────────────────────
 
 type runRequest struct {
-	RefreshToken string `json:"refreshToken"`
-	ClientID     string `json:"clientId"`
-	TenantID     string `json:"tenantId"`
-	VaultName    string `json:"vaultName"`
-	OutputPath   string `json:"outputPath"`
+	TokenID    string `json:"tokenId"`
+	VaultName  string `json:"vaultName"`
+	OutputPath string `json:"outputPath"`
 }
 
 func handleRun(w http.ResponseWriter, r *http.Request) {
@@ -181,8 +179,13 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.RefreshToken == "" || req.ClientID == "" || req.TenantID == "" {
-		http.Error(w, "refreshToken, clientId, and tenantId are required", http.StatusBadRequest)
+	if req.TokenID == "" {
+		http.Error(w, "tokenId is required (set an active token first)", http.StatusBadRequest)
+		return
+	}
+	t, err := store.Get(req.TokenID)
+	if err != nil {
+		http.Error(w, "active token not found: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -192,9 +195,9 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cfg := kv.Config{
-		RefreshToken: req.RefreshToken,
-		ClientID:     req.ClientID,
-		TenantID:     req.TenantID,
+		RefreshToken: t.RefreshToken,
+		ClientID:     t.ClientID,
+		TenantID:     t.TenantID,
 		VaultName:    req.VaultName,
 		OutputPath:   outputPath,
 		KVAPIVersion: "7.4",
@@ -228,9 +231,7 @@ func handleStream(w http.ResponseWriter, r *http.Request) {
 // ── Storage recon ────────────────────────────────────────────────────────────
 
 type storageRunRequest struct {
-	RefreshToken       string `json:"refreshToken"`
-	ClientID           string `json:"clientId"`
-	TenantID           string `json:"tenantId"`
+	TokenID            string `json:"tokenId"`
 	StorageAccountName string `json:"storageAccountName"`
 	OutputPath         string `json:"outputPath"`
 	ListBlobs          bool   `json:"listBlobs"`
@@ -246,8 +247,13 @@ func handleStorageRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON body", http.StatusBadRequest)
 		return
 	}
-	if req.RefreshToken == "" || req.ClientID == "" || req.TenantID == "" {
-		http.Error(w, "refreshToken, clientId, and tenantId are required", http.StatusBadRequest)
+	if req.TokenID == "" {
+		http.Error(w, "tokenId is required (set an active token first)", http.StatusBadRequest)
+		return
+	}
+	t, err := store.Get(req.TokenID)
+	if err != nil {
+		http.Error(w, "active token not found: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	outputPath := req.OutputPath
@@ -255,9 +261,9 @@ func handleStorageRun(w http.ResponseWriter, r *http.Request) {
 		outputPath = "./StorageReconOutput"
 	}
 	cfg := storage.Config{
-		RefreshToken:       req.RefreshToken,
-		ClientID:           req.ClientID,
-		TenantID:           req.TenantID,
+		RefreshToken:       t.RefreshToken,
+		ClientID:           t.ClientID,
+		TenantID:           t.TenantID,
 		StorageAccountName: req.StorageAccountName,
 		OutputPath:         outputPath,
 		ListBlobs:          req.ListBlobs,
@@ -287,9 +293,7 @@ func handleStorageStream(w http.ResponseWriter, r *http.Request) {
 // ── Azure Enumeration ────────────────────────────────────────────────────────
 
 type enumRunRequest struct {
-	RefreshToken string `json:"refreshToken"`
-	ClientID     string `json:"clientId"`
-	TenantID     string `json:"tenantId"`
+	TokenID string `json:"tokenId"`
 }
 
 func handleEnumRun(w http.ResponseWriter, r *http.Request) {
@@ -302,14 +306,19 @@ func handleEnumRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON body", http.StatusBadRequest)
 		return
 	}
-	if req.RefreshToken == "" || req.ClientID == "" || req.TenantID == "" {
-		http.Error(w, "refreshToken, clientId, and tenantId are required", http.StatusBadRequest)
+	if req.TokenID == "" {
+		http.Error(w, "tokenId is required (set an active token first)", http.StatusBadRequest)
+		return
+	}
+	t, err := store.Get(req.TokenID)
+	if err != nil {
+		http.Error(w, "active token not found: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	cfg := enum.Config{
-		RefreshToken: req.RefreshToken,
-		ClientID:     req.ClientID,
-		TenantID:     req.TenantID,
+		RefreshToken: t.RefreshToken,
+		ClientID:     t.ClientID,
+		TenantID:     t.TenantID,
 	}
 	id := newRunID()
 	rec := &runRecord{logCh: make(chan string, 512)}
