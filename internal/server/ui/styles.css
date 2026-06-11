@@ -1381,6 +1381,25 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-entra tbody tr.entra-low { opacity: 0.65; }
 #sec-entra tbody tr.entra-low td:first-child { color: var(--color-fg-dim); }
 
+/* ───── Uniform cell typography inside every Entra table ─────
+   Before: some renderFns wrapped first cells in <b>, others left them
+   plain. Some used .dim small, others .dim. Cells holding raw 36-char
+   GUIDs in non-mono were visually noisy. Pin everything down so the
+   row reads the same no matter which tab. */
+#sec-entra tbody td b   { font-weight: 600; color: var(--color-fg); }
+#sec-entra tbody td.dim { color: var(--color-fg-dim); }
+#sec-entra tbody td.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+#sec-entra tbody td.mono.dim { color: var(--color-fg-dim); }
+#sec-entra tbody .small { font-size: 11px; }
+#sec-entra tbody .dim   { color: var(--color-fg-dim); }
+/* Plain <td> defaults to var(--color-fg) at 12px; .dim cells get the
+   muted fg without changing weight; mono cells get monospace. No
+   per-renderFn inline styles needed for any of this. */
+
 /* ARK-style entra badges. Used by the Groups Flags column and other
    tables that need compact "this row has property X" pills. Three
    variants: accent (neutral info), warn (notable), danger (alarm). */

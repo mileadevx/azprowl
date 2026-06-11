@@ -2332,16 +2332,15 @@ async function runUsersEnum() {
           ? new Date(last).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
           : '<span class="dim small">—</span>';
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td><span class="entra-dot ' + dotCls + '" title="' + dotTitle + '"></span></td>' +
-          '<td class="mono">' + fmt(u.userPrincipalName) + '</td>' +
+          '<td class="mono"><b>' + fmt(u.userPrincipalName) + '</b></td>' +
           '<td>' + fmt(u.displayName) + '</td>' +
-          '<td class="dim small" title="' + esc(u.jobTitle || '') + '">' + (jobShort ? esc(jobShort) : '<span class="dim small">—</span>') + '</td>' +
+          '<td class="dim" title="' + esc(u.jobTitle || '') + '">' + (jobShort ? esc(jobShort) : '<span class="dim">—</span>') + '</td>' +
           '<td>' + typeBadge + '</td>' +
           '<td>' + riskBadge + '</td>' +
           '<td style="white-space:normal">' + rolesHtml + '</td>' +
-          '<td class="dim small">' + lastShort + '</td></tr>';
+          '<td class="dim">' + lastShort + '</td></tr>';
       });
-      document.getElementById('usersBody').innerHTML = html || emptyRow(8, 'No users returned.');
+      document.getElementById('usersBody').innerHTML = html || emptyRow(7, 'No users returned.');
       renderInteresting();
     }
   });
@@ -2403,13 +2402,13 @@ async function runSpsEnum() {
           pushFinding('Service Principals', 'medium', s.displayName, 'Legacy SP — pre-Graph credentials, often skipped by modern auditing');
         }
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td>' + fmt(s.displayName) + '</td>' +
-          '<td><span class="token-id">' + esc(s.appId||'') + '</span></td>' +
-          '<td>' + fmt(s.servicePrincipalType) + '</td>' +
+          '<td><b>' + fmt(s.displayName) + '</b></td>' +
+          '<td class="mono dim">' + esc((s.appId || '').slice(0, 8)) + (s.appId && s.appId.length > 8 ? '…' : '') + '</td>' +
+          '<td class="dim">' + fmt(s.servicePrincipalType) + '</td>' +
           '<td>' + boolBadge(s.accountEnabled) + '</td>' +
-          '<td>' + fmt(s.signInAudience) + '</td>' +
+          '<td class="dim">' + fmt(s.signInAudience) + '</td>' +
           '<td>' + replies + '</td>' +
-          '<td>' + fmtDate(s.createdDateTime) + '</td></tr>';
+          '<td class="dim">' + fmtDate(s.createdDateTime) + '</td></tr>';
       });
       document.getElementById('spsBody').innerHTML = html || emptyRow(7, 'No service principals returned.');
       renderInteresting();
@@ -2559,7 +2558,7 @@ async function runRolesEnum() {
           : '';
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td><b>' + fmt(r.displayName) + '</b>' + roleBadge + '</td>' +
-          '<td>' + fmt(r.description) + '</td>' +
+          '<td class="dim">' + fmt(r.description) + '</td>' +
           '<td style="white-space:normal">' + members + '</td></tr>';
       });
       document.getElementById('rolesBody').innerHTML = html || emptyRow(3, 'No activated directory roles returned.');
@@ -2586,13 +2585,13 @@ async function runDevicesEnum() {
         var rowCls = entraRowCls(deviceSev(d));
         if (nonCompliant) pushFinding('Devices', 'high', d.displayName, 'Non-compliant device with active directory presence — Intune policy violations + still trusted');
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td>' + fmt(d.displayName) + '</td>' +
-          '<td>' + fmt(d.operatingSystem) + '</td>' +
-          '<td>' + fmt(d.operatingSystemVersion) + '</td>' +
+          '<td><b>' + fmt(d.displayName) + '</b></td>' +
+          '<td class="dim">' + fmt(d.operatingSystem) + '</td>' +
+          '<td class="dim">' + fmt(d.operatingSystemVersion) + '</td>' +
           '<td>' + boolBadge(d.isCompliant) + '</td>' +
           '<td>' + boolBadge(d.isManaged) + '</td>' +
-          '<td>' + fmt(d.trustType) + '</td>' +
-          '<td>' + fmtDate(d.approximateLastSignInDateTime) + '</td></tr>';
+          '<td class="dim">' + fmt(d.trustType) + '</td>' +
+          '<td class="dim">' + fmtDate(d.approximateLastSignInDateTime) + '</td></tr>';
       });
       document.getElementById('devicesBody').innerHTML = html || emptyRow(7, 'No devices returned.');
       renderInteresting();
@@ -2625,11 +2624,11 @@ async function runAppsEnum() {
             ? '<span class="badge badge-yellow">' + esc(aud) + '</span>'
             : fmt(aud);
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td>' + fmt(a.displayName) + '</td>' +
-          '<td><span class="token-id">' + esc(a.appId||'') + '</span></td>' +
+          '<td><b>' + fmt(a.displayName) + '</b></td>' +
+          '<td class="mono dim">' + esc((a.appId || '').slice(0, 8)) + (a.appId && a.appId.length > 8 ? '…' : '') + '</td>' +
           '<td>' + audBadge + '</td>' +
-          '<td>' + fmt(a.publisherDomain) + '</td>' +
-          '<td>' + fmtDate(a.createdDateTime) + '</td></tr>';
+          '<td class="dim">' + fmt(a.publisherDomain) + '</td>' +
+          '<td class="dim">' + fmtDate(a.createdDateTime) + '</td></tr>';
       });
       document.getElementById('appsBody').innerHTML = html || emptyRow(5, 'No applications returned.');
       renderInteresting();
@@ -2667,12 +2666,12 @@ async function runCapsEnum() {
         var grant = (p.grantControls && p.grantControls.builtInControls)
           ? p.grantControls.builtInControls.join(', ') : '—';
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td>' + fmt(p.displayName) + '</td>' +
+          '<td><b>' + fmt(p.displayName) + '</b></td>' +
           '<td>' + state + '</td>' +
-          '<td style="max-width:160px">' + esc(incUsers.substring(0,80)) + '</td>' +
-          '<td style="max-width:160px">' + esc(incApps.substring(0,80)) + '</td>' +
-          '<td>' + esc(grant) + '</td>' +
-          '<td>' + fmtDate(p.createdDateTime) + '</td></tr>';
+          '<td class="dim" style="max-width:160px">' + esc(incUsers.substring(0,80)) + '</td>' +
+          '<td class="dim" style="max-width:160px">' + esc(incApps.substring(0,80)) + '</td>' +
+          '<td class="dim">' + esc(grant) + '</td>' +
+          '<td class="dim">' + fmtDate(p.createdDateTime) + '</td></tr>';
       });
       document.getElementById('capsBody').innerHTML = html || emptyRow(6, 'No policies returned.');
       renderInteresting();
