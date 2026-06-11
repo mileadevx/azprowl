@@ -1171,6 +1171,32 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   transform: translate(-50%, -28px);
 }
 
+/* Inline "edit" button next to the Label row in the Info pane (kv-grid).
+   Compact and dim so it sits next to the label without competing with the
+   metadata; picks up the accent color on hover so it's clearly actionable. */
+.token-rename-btn {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+  vertical-align: middle;
+}
+
+.token-rename-btn:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 .dc-st-pending  { background: var(--color-warn-bg);   color: var(--color-warn);   border: 1px solid var(--color-warn); }
 .dc-st-approved { background: var(--color-ok-bg);     color: var(--color-ok);     border: 1px solid var(--color-ok); }
 .dc-st-failed   { background: var(--color-danger-bg); color: var(--color-danger); border: 1px solid var(--color-danger); }

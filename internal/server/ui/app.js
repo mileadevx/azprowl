@@ -575,6 +575,35 @@ window.doRefreshToken = async function(id) {
   } catch(e) { toast('Refresh failed: ' + e.message, 'error'); }
 };
 
+window.doRenameToken = async function(id) {
+  var t = (storedTokens || []).find(function(x) { return x.id === id; });
+  if (!t) return;
+  var newLabel = window.prompt('Rename token:', t.label || '');
+  if (newLabel === null) return; // cancelled
+  newLabel = newLabel.trim();
+  if (!newLabel) { toast('Label cannot be empty.', 'warn'); return; }
+  if (newLabel === t.label) return; // no change
+  try {
+    var r = await fetch('/api/tokens/' + encodeURIComponent(id) + '/label', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ label: newLabel }),
+    });
+    if (!r.ok) {
+      var msg = await r.text();
+      try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+      throw new Error(msg);
+    }
+    // Update the local cache + every surface that renders the label.
+    t.label = newLabel;
+    renderTokenRows();
+    renderIdentityStrip();
+    renderJWT();
+  } catch(err) {
+    toast('Rename failed: ' + err.message, 'error');
+  }
+};
+
 document.getElementById('refreshTokenListBtn').addEventListener('click', async function() {
   await loadTokens();
   refreshTokenSelectors();
@@ -743,8 +772,10 @@ window.renderJWT = function() {
     var activeBtn = isActiveSelected
       ? "<button class=\"btn-ghost btn-sm\" onclick='doSetActive(\"\")' title=\"Clear active token\">\u2605 Clear active</button>"
       : "<button class=\"btn-primary btn-sm\" onclick='doSetActive(" + JSON.stringify(t.id) + ")' title=\"Set this token as the active token for every recon panel\">\u2606 Set Active</button>";
+    var labelCell = esc(t.label || 'unknown') +
+      " <button class='token-rename-btn' title='Rename this token' onclick='doRenameToken(" + JSON.stringify(t.id) + ")'>edit</button>";
     info.innerHTML =
-      '<dt>Label</dt><dd>' + esc(t.label || 'unknown') + '</dd>' +
+      '<dt>Label</dt><dd>' + labelCell + '</dd>' +
       '<dt>ID</dt><dd>' + esc(t.id || '') + '</dd>' +
       '<dt>Tenant ID</dt><dd>' + esc(t.tenantId || '') + '</dd>' +
       '<dt>Client ID</dt><dd>' + esc(t.clientId || '') + clientName + '</dd>' +

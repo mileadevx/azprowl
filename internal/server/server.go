@@ -575,6 +575,39 @@ func handleTokenByID(w http.ResponseWriter, r *http.Request) {
 		}
 		respondJSON(w, map[string]string{"status": "saved"})
 
+	case "label":
+		if r.Method != http.MethodPost {
+			jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var body struct {
+			Label string `json:"label"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			jsonError(w, "invalid JSON body", http.StatusBadRequest)
+			return
+		}
+		body.Label = strings.TrimSpace(body.Label)
+		if body.Label == "" {
+			jsonError(w, "label cannot be empty", http.StatusBadRequest)
+			return
+		}
+		if len(body.Label) > 100 {
+			jsonError(w, "label too long (max 100 chars)", http.StatusBadRequest)
+			return
+		}
+		entry, err := store.Get(id)
+		if err != nil {
+			jsonError(w, "token not found: "+err.Error(), http.StatusNotFound)
+			return
+		}
+		entry.Label = body.Label
+		if err := store.Save(entry); err != nil {
+			jsonError(w, "failed to save label: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		respondJSON(w, map[string]string{"status": "saved", "label": body.Label})
+
 	default:
 		jsonError(w, "not found", http.StatusNotFound)
 	}
