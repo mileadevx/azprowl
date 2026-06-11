@@ -200,7 +200,7 @@ function emptyRow(cols, msg) {
       return;
     }
 
-    showStatus('dc', 'done', '\u2713 Session started — code ' + (startResp.userCode || '?') + '. Watch the table.');
+    showStatus('dc', 'done', '\u2713 Session started — code ' + (startResp.userCode || '?') + '');
     btn.disabled = false;
     refreshSessions(); // immediate render so the new row appears
 
@@ -258,7 +258,7 @@ function emptyRow(cols, msg) {
       var status = s.status || 'pending';
       var codeCell = s.userCode
         ? '<span class="dc-code-cell">' + esc(s.userCode) + '</span>' +
-          '<button class="dc-copy-inline" title="Copy code" onclick="event.stopPropagation();copyWithFeedback(' + JSON.stringify(s.userCode) + ', \'Code\')">\u29C9</button>'
+          "<button class=\"dc-copy-inline\" title=\"Copy code\" onclick='event.stopPropagation();copyWithFeedback(" + JSON.stringify(s.userCode) + ", \"Code\")'>\u29C9</button>"
         : '<span class="dim">\u2014</span>';
       var actions = '';
       if (status === 'pending') {
@@ -693,13 +693,19 @@ window.renderJWT = function() {
         : ' (' + Math.round(ms/60000) + 'm left)');
     }
     var clientName = FOCI_CLIENTS[t.clientId] ? ' <span class="badge badge-blue">' + esc(FOCI_CLIENTS[t.clientId]) + '</span>' : '';
+    var activeIdNow = window.azpToken.getActiveId();
+    var isActiveSelected = t.id === activeIdNow;
+    var activeBtn = isActiveSelected
+      ? "<button class=\"btn-ghost btn-sm\" onclick='doSetActive(\"\")' title=\"Clear active token\">\u2605 Clear active</button>"
+      : "<button class=\"btn-primary btn-sm\" onclick='doSetActive(" + JSON.stringify(t.id) + ")' title=\"Set this token as the active token for every recon panel\">\u2606 Set Active</button>";
     info.innerHTML =
       '<dt>Label</dt><dd>' + esc(t.label || 'unknown') + '</dd>' +
       '<dt>ID</dt><dd>' + esc(t.id || '') + '</dd>' +
       '<dt>Tenant ID</dt><dd>' + esc(t.tenantId || '') + '</dd>' +
       '<dt>Client ID</dt><dd>' + esc(t.clientId || '') + clientName + '</dd>' +
       '<dt>Scopes</dt><dd>' + esc(t.scopes || '') + '</dd>' +
-      '<dt>Expires</dt><dd>' + esc(expStr) + '</dd>';
+      '<dt>Expires</dt><dd>' + esc(expStr) + '</dd>' +
+      '<dt>&nbsp;</dt><dd style="padding-top:4px">' + activeBtn + '</dd>';
   }
 
   // ── Decode access token once for the three panes below ──
@@ -1300,17 +1306,20 @@ window.copyJWT = function(which) {
    ════════════════════════════════════════════════════════════════════ */
 async function runGraphSection(cfg) {
   // cfg: { endpoint, btnId, statusPrefix, bodyId, countId, renderFn }
-  // Uses window.azpToken's currently-active token.
+  // After G3 the per-section buttons are gone; only the master Enumerate
+  // All button exists. Tolerate either case + throw on failure so
+  // Promise.allSettled in doEnumerateAll sees real settlement state.
   var tokenId = window.azpToken.getActiveId();
   if (!tokenId) {
     showStatus(cfg.statusPrefix, 'error', 'No active token — set one on the Tokens page.');
-    return;
+    throw new Error('no active token');
   }
 
-  var btn = document.getElementById(cfg.btnId);
-  btn.disabled = true;
+  var btn = cfg.btnId ? document.getElementById(cfg.btnId) : null;
+  if (btn) btn.disabled = true;
   showStatus(cfg.statusPrefix, 'running', 'Enumerating…');
 
+  var rows = [];
   try {
     var r = await fetch(cfg.endpoint, {
       method: 'POST',
@@ -1323,16 +1332,20 @@ async function runGraphSection(cfg) {
       throw new Error(msg);
     }
     var data = await r.json();
-    var rows = Array.isArray(data) ? data : [];
+    rows = Array.isArray(data) ? data : [];
     cfg.renderFn(rows);
     setCount(cfg.statusPrefix, rows.length);
     showStatus(cfg.statusPrefix, 'done', '\u2713 ' + rows.length + ' result' + (rows.length!==1?'s':''));
   } catch(e) {
     showStatus(cfg.statusPrefix, 'error', '\u2717 ' + e.message);
-    document.getElementById(cfg.bodyId).innerHTML = emptyRow(10, 'Error: ' + e.message);
+    var bodyEl = document.getElementById(cfg.bodyId);
+    if (bodyEl) bodyEl.innerHTML = emptyRow(10, 'Error: ' + e.message);
     setCount(cfg.statusPrefix, 0);
+    if (btn) btn.disabled = false;
+    throw e;
   }
-  btn.disabled = false;
+  if (btn) btn.disabled = false;
+  return rows;
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -1406,12 +1419,15 @@ var gUsersData = [], gRolesData = [];
 
 async function doEnumerateAll() {
   var btn = document.getElementById('entraEnumerateAllBtn');
+  // Require an active token up front; otherwise every fetch 400s and we
+  // would dishonestly report success.
+  if (!window.azpToken.getActiveId()) {
+    showStatus('entra', 'error', '\u2717 No active token — set one on the Tokens page first.');
+    return;
+  }
   if (btn) btn.disabled = true;
   showStatus('entra', 'running', 'Enumerating Entra ID...');
-  // Run roles FIRST so the rolesByOid map exists when users render.
-  // (If users finishes before roles in parallel mode, we'd have to re-render.)
-  // Parallel-fire all 7, then re-render Users after the dust settles in case
-  // the roles result arrived after users.
+
   var results = await Promise.allSettled([
     runUsersEnum(),
     runSpsEnum(),
@@ -1421,21 +1437,17 @@ async function doEnumerateAll() {
     runAppsEnum(),
     runCapsEnum(),
   ]);
-  // Roles may have landed after Users — re-render Users with the freshest map.
-  if (gUsersData && gUsersData.length) {
-    // Reuse the same renderFn by routing through runUsersEnum's renderer.
-    // Cheaper: just call the renderFn directly by re-firing a synthesized call.
-    // Easiest: call runUsersEnum() again, which will re-fetch — too costly.
-    // Instead, manually rerender using gUsersData + window.rolesByOid via a
-    // dedicated helper:
-    rerenderUsers();
-  }
-  var failed = results.filter(function(r) { return r.status === 'rejected'; });
+  if (gUsersData && gUsersData.length) rerenderUsers();
+
+  var ok     = results.filter(function(r) { return r.status === 'fulfilled'; }).length;
+  var failed = results.length - ok;
   if (btn) btn.disabled = false;
-  if (failed.length === 0) {
-    showStatus('entra', 'done', '\u2713 All categories populated');
+  if (ok === results.length) {
+    showStatus('entra', 'done', '\u2713 All ' + ok + ' categories enumerated');
+  } else if (ok === 0) {
+    showStatus('entra', 'error', '\u2717 All ' + failed + ' calls failed — check the active token scope');
   } else {
-    showStatus('entra', 'error', '\u2717 ' + failed.length + ' of 7 failed');
+    showStatus('entra', 'error', '\u2717 ' + failed + ' of ' + results.length + ' failed');
   }
 }
 
@@ -1451,7 +1463,7 @@ function rerenderUsers() {
 }
 
 async function runUsersEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/entra/users',
     selId:         'usersTokenSel',
     btnId:         'usersRunBtn',
@@ -1526,7 +1538,7 @@ async function runUsersEnum() {
 
 /* ── Service Principals (Entra) ────────────────────────── */
 async function runSpsEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/entra/serviceprincipals',
     selId:         'spsTokenSel',
     btnId:         'spsRunBtn',
@@ -1569,7 +1581,7 @@ async function runSpsEnum() {
 
 /* ── Groups (Entra) ─────────────────────────────────────── */
 async function runGroupsEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/entra/groups',
     selId:         'groupsTokenSel',
     btnId:         'groupsRunBtn',
@@ -1611,7 +1623,7 @@ async function runGroupsEnum() {
 
 /* ── Directory Roles (Entra) ────────────────────────────── */
 async function runRolesEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/entra/roles',
     selId:         'rolesTokenSel',
     btnId:         'rolesRunBtn',
@@ -1668,7 +1680,7 @@ async function runRolesEnum() {
 
 /* ── Devices ────────────────────────────────────────────── */
 async function runDevicesEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/graph/devices',
     selId:         'devicesTokenSel',
     btnId:         'devicesRunBtn',
@@ -1700,7 +1712,7 @@ async function runDevicesEnum() {
 
 /* ── Applications ───────────────────────────────────────── */
 async function runAppsEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/graph/applications',
     selId:         'appsTokenSel',
     btnId:         'appsRunBtn',
@@ -1736,7 +1748,7 @@ async function runAppsEnum() {
 
 /* ── Conditional Access Policies ───────────────────────── */
 async function runCapsEnum() {
-  runGraphSection({
+  return runGraphSection({
     endpoint:      '/api/graph/caps',
     selId:         'capsTokenSel',
     btnId:         'capsRunBtn',
