@@ -1,5 +1,7 @@
 /azprowl
 /azprowl.exe
+/azprowl.exe~
+/azprowl~
 KVReconOutput/
 StorageReconOutput/
 *.pfx
