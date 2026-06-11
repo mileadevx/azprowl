@@ -1325,61 +1325,37 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-entra tbody td { padding: 4px 8px; line-height: 1.35; }
 #sec-entra .badge { font-size: 10px; padding: 1px 5px; }
 
-/* ───── ARK entra-* row tints + badges (ported from ARK frontend) ─────
-   The whole Entra page used to mix .risk-critical / -high (faint bg
-   tint) with no border accent — rows didn't stand out at a glance.
-   ARK uses a coloured rail on the left edge plus a soft bg tint, and
-   the first-cell text shifts to the severity colour. Much sharper. */
-#sec-entra tbody tr.entra-critical {
-  background: var(--color-danger-bg);
-  border-left: 3px solid var(--color-danger);
-  box-shadow: inset 0 0 12px rgba(229, 83, 75, 0.08);
+/* Row-severity classes left in place for semantic targeting (filters,
+   future themes), but the per-row background / rail / first-cell colour
+   shifts are gone. The badges in the cells now carry the severity
+   signal exclusively — colored bubbles are enough.
+   .entra-disabled / .risk-disabled stay dimmed because that's a *state*
+   cue (config drift, disabled account) not a severity highlight. */
+#sec-entra tbody tr.entra-critical,
+#sec-entra tbody tr.entra-high,
+#sec-entra tbody tr.entra-medium,
+#sec-entra tbody tr.risk-critical,
+#sec-entra tbody tr.risk-high,
+#sec-entra tbody tr.risk-medium {
+  background: transparent;
+  border-left: none;
+  box-shadow: none;
 }
-#sec-entra tbody tr.entra-critical td:first-child {
-  color: var(--color-danger);
+#sec-entra tbody tr.entra-critical td:first-child,
+#sec-entra tbody tr.entra-high    td:first-child,
+#sec-entra tbody tr.entra-medium  td:first-child,
+#sec-entra tbody tr.risk-critical td:first-child,
+#sec-entra tbody tr.risk-high     td:first-child,
+#sec-entra tbody tr.risk-medium   td:first-child {
+  color: var(--color-fg);
   font-weight: 600;
-}
-#sec-entra tbody tr.entra-high {
-  background: var(--color-warn-bg);
-  border-left: 3px solid var(--color-warn);
-}
-#sec-entra tbody tr.entra-high td:first-child {
-  color: var(--color-warn);
-  font-weight: 500;
-}
-
-/* Same coloured rail for the existing risk-* rows so the older code
-   paths (Users/SPs/Roles/Devices/Apps still using risk-critical etc.)
-   inherit the new look without a rewrite of every renderFn. */
-#sec-entra tbody tr.risk-critical {
-  background: var(--color-danger-bg);
-  border-left: 3px solid var(--color-danger);
-}
-#sec-entra tbody tr.risk-critical td:first-child {
-  color: var(--color-danger);
-  font-weight: 600;
-}
-#sec-entra tbody tr.risk-high {
-  background: var(--color-warn-bg);
-  border-left: 3px solid var(--color-warn);
-}
-#sec-entra tbody tr.risk-high td:first-child {
-  color: var(--color-warn);
-  font-weight: 500;
 }
 #sec-entra tbody tr.risk-disabled td { opacity: 0.55; }
 
-/* Medium and Low fill out the five-bucket severity ladder used by the
-   default sort. Visual treatment is intentionally restrained so the
-   table's focal point stays on critical/high rows. */
-#sec-entra tbody tr.entra-medium {
-  background: rgba(108, 182, 255, 0.04);
-  border-left: 2px solid var(--color-info);
-}
-#sec-entra tbody tr.entra-medium td:first-child { color: var(--color-info); }
-
+/* Medium row tint removed (handled above); .entra-low stays dim because
+   it's a state cue (e.g. disabled-account, unmanaged-device) not a
+   severity highlight. */
 #sec-entra tbody tr.entra-low { opacity: 0.65; }
-#sec-entra tbody tr.entra-low td:first-child { color: var(--color-fg-dim); }
 
 /* ───── ARK-style summary strip ───── */
 .entra-summary {

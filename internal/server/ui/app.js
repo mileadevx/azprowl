@@ -1930,6 +1930,38 @@ var DANGEROUS_APP_PERMS = {
 // Returns array of human names (deduplicated would lose duplicate-grant
 // signal — we mirror ARK's behavior of showing "Application.ReadWrite.
 // OwnedBy" twice when the app declares it twice, which is itself a flag).
+// Cross-cache lookups so OAuth grants / Shadow Admins can render
+// "mssp-support" instead of the raw object-id GUID. Falls back to a
+// short GUID if the cache hasn't been populated yet (operator opened
+// OAuth Grants before Enumerate All finished).
+function spNameById(id) {
+  if (!id) return '';
+  var sp = (gSpsData || []).find(function(s) { return s.id === id; });
+  return sp ? (sp.displayName || '') : '';
+}
+function userNameById(id) {
+  if (!id) return '';
+  var u = (gUsersData || []).find(function(x) { return x.id === id; });
+  if (!u) return '';
+  return u.userPrincipalName || u.displayName || '';
+}
+function principalLabel(id) {
+  if (!id) return '';
+  return spNameById(id) || userNameById(id);
+}
+// Render either "DisplayName" + dim short GUID, or just the short GUID if
+// no name resolves. Always carries the full GUID in title-text for hover.
+function labelOrGuid(id) {
+  if (!id) return '<span class="dim">—</span>';
+  var name = principalLabel(id);
+  var shortG = id.slice(0, 8) + (id.length > 8 ? '…' : '');
+  if (name) {
+    return '<b>' + esc(name) + '</b>' +
+      ' <span class="mono dim small" title="' + esc(id) + '">' + esc(shortG) + '</span>';
+  }
+  return '<span class="mono dim" title="' + esc(id) + '">' + esc(shortG) + '</span>';
+}
+
 function appDangerousPerms(a) {
   var hits = [];
   (a.requiredResourceAccess || []).forEach(function(rra) {
@@ -2969,12 +3001,19 @@ async function runOAuthGrantsEnum() {
             'Dangerous scope: ' + (g.scope || '').slice(0, 60));
         }
         var scopeShort = (g.scope || '').length > 90 ? (g.scope || '').slice(0, 90) + '…' : (g.scope || '—');
+        // Pull readable names out of the SP / Users caches when available
+        // so the operator sees "mssp-support" instead of "a1b2c3d4…".
+        var clientLabel    = labelOrGuid(g.clientId);
+        var resourceLabel  = labelOrGuid(g.resourceId);
+        var principalLabel2 = g.consentType === 'AllPrincipals'
+          ? '<span class="dim">all principals</span>'
+          : labelOrGuid(g.principalId);
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + consent + '</td>' +
-          '<td class="mono dim">' + esc((g.clientId || '').slice(0, 8)) + (g.clientId && g.clientId.length > 8 ? '…' : '') + '</td>' +
-          '<td class="mono dim">' + esc((g.resourceId || '').slice(0, 8)) + (g.resourceId && g.resourceId.length > 8 ? '…' : '') + '</td>' +
+          '<td>' + clientLabel + '</td>' +
+          '<td>' + resourceLabel + '</td>' +
           '<td><span class="mono small" title="' + esc(g.scope || '') + '">' + esc(scopeShort) + '</span></td>' +
-          '<td class="mono dim">' + esc((g.principalId || '').slice(0, 8)) + (g.principalId && g.principalId.length > 8 ? '…' : '') + '</td></tr>';
+          '<td>' + principalLabel2 + '</td></tr>';
       });
       document.getElementById('oauthgrantsBody').innerHTML = html || emptyRow(5, 'No OAuth2 grants returned.');
       var cnt = document.getElementById('oauthgrantsCount'); if (cnt) cnt.textContent = rows.length;
