@@ -1261,6 +1261,66 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-accent);
 }
 
+/* ───── Most Interesting (ARK .entra-interesting parity) ─────
+   Per-category section block: heading + count + scrollable table of
+   findings sorted by severity. Replaces the flat-table layout. */
+.entra-interesting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-top: var(--sp-3);
+}
+
+.entra-interesting-section {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.entra-interesting-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.entra-interesting-head h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--color-fg);
+  letter-spacing: 0.02em;
+}
+
+.entra-interesting-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.entra-interesting-table thead th {
+  background: var(--color-bg-1);
+  color: var(--color-fg-dim);
+  font-size: 10px;
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.entra-interesting-table tbody td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+.entra-interesting-table tbody tr:last-child td { border-bottom: none; }
+.entra-interesting-table tbody tr.risk-critical { background: rgba(229, 83, 75, 0.08); }
+.entra-interesting-table tbody tr.risk-high     { background: rgba(198, 144, 38, 0.08); }
+.entra-interesting-table tbody tr.risk-medium   { background: rgba(108, 182, 255, 0.05); }
+.entra-interesting-table tbody tr.risk-low      { background: rgba(148, 158, 168, 0.05); }
+
 /* ───── Dev Log (Meta > Dev Log) ───── */
 .dev-log-body {
   flex: 1;

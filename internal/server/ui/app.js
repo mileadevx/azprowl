@@ -1752,34 +1752,87 @@ var SEV_BADGE = {
   low:      '<span class="badge badge-gray">LOW</span>',
 };
 
+// Render order — keeps consistent across runs even when categories
+// finish out-of-order in the parallel allSettled.
+var INTERESTING_ORDER = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Applications', 'Devices', 'Conditional Access'];
+
+var __interestingFilter = '';
+
+window.filterInteresting = function(q) {
+  __interestingFilter = (q || '').toLowerCase();
+  renderInteresting();
+};
+
 function renderInteresting() {
-  var rows = [];
-  Object.keys(gFindings).forEach(function(cat) {
-    gFindings[cat].forEach(function(f) {
-      rows.push({ category: cat, severity: f.severity, name: f.name, why: f.why });
-    });
+  var host = document.getElementById('interestingSections');
+  var totalBadge = document.getElementById('interestingTotal');
+  var tabCountBadge = document.getElementById('interestingCount');
+  if (!host) return;
+
+  // Flatten the per-category counts honoring the filter so the badge
+  // matches what's actually rendered, then build per-section HTML.
+  var totalAll = 0;
+  var totalVisible = 0;
+  var sectionsHtml = '';
+  INTERESTING_ORDER.concat(
+    Object.keys(gFindings).filter(function(k) { return INTERESTING_ORDER.indexOf(k) < 0; })
+  ).forEach(function(cat) {
+    var list = gFindings[cat];
+    if (!list || !list.length) return;
+    totalAll += list.length;
+    var filtered = __interestingFilter
+      ? list.filter(function(f) {
+          var hay = (f.name + ' ' + f.why + ' ' + f.severity).toLowerCase();
+          return hay.indexOf(__interestingFilter) >= 0;
+        })
+      : list.slice();
+    if (!filtered.length) return;
+    filtered.sort(function(a, b) { return (SEV_RANK[a.severity] || 9) - (SEV_RANK[b.severity] || 9); });
+    totalVisible += filtered.length;
+
+    var rowsHtml = filtered.map(function(f) {
+      return '<tr class="risk-' + esc(f.severity) + '">' +
+        '<td style="width:80px">' + SEV_BADGE[f.severity] + '</td>' +
+        '<td><b>' + esc(f.name) + '</b></td>' +
+        '<td style="white-space:normal;color:var(--color-fg-2)">' + esc(f.why) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    sectionsHtml +=
+      '<section class="entra-interesting-section">' +
+        '<header class="entra-interesting-head">' +
+          '<h3>' + esc(cat) + '</h3>' +
+          '<span class="dim small">' + filtered.length +
+          (filtered.length !== list.length ? ' / ' + list.length : '') +
+          ' finding' + (filtered.length === 1 ? '' : 's') + '</span>' +
+        '</header>' +
+        '<div class="tbl-wrap">' +
+          '<table class="entra-interesting-table">' +
+            '<thead><tr><th>Severity</th><th>Name</th><th>Why this matters</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</section>';
   });
-  rows.sort(function(a, b) { return SEV_RANK[a.severity] - SEV_RANK[b.severity]; });
 
-  var countBadge = document.getElementById('interestingCount');
-  if (countBadge) countBadge.textContent = rows.length;
+  if (tabCountBadge) tabCountBadge.textContent = totalAll;
+  if (totalBadge) {
+    totalBadge.textContent = __interestingFilter && totalVisible !== totalAll
+      ? totalVisible + ' / ' + totalAll + ' findings'
+      : totalAll + ' finding' + (totalAll === 1 ? '' : 's');
+  }
 
-  var tbody = document.getElementById('interestingBody');
-  if (!tbody) return;
-  if (rows.length === 0) {
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">No findings yet — enumerate Users / SPs / Groups / Roles / Apps / Devices / CAPs to populate.</td></tr>';
+  if (!totalAll) {
+    host.innerHTML = '<div class="dim" style="padding:24px;text-align:center;font-style:italic">' +
+      'No findings yet — hit <strong>▶ Enumerate All</strong> above.</div>';
     return;
   }
-  var html = '';
-  rows.forEach(function(r) {
-    html += '<tr>' +
-      '<td>' + SEV_BADGE[r.severity] + '</td>' +
-      '<td><span class="badge badge-gray">' + esc(r.category) + '</span></td>' +
-      '<td><b>' + esc(r.name) + '</b></td>' +
-      '<td style="white-space:normal">' + esc(r.why) + '</td>' +
-    '</tr>';
-  });
-  tbody.innerHTML = html;
+  if (!totalVisible) {
+    host.innerHTML = '<div class="dim" style="padding:24px;text-align:center;font-style:italic">' +
+      'No findings match this filter.</div>';
+    return;
+  }
+  host.innerHTML = sectionsHtml;
 }
 
 // GA + other tier-0 directory roles — show as critical regardless of count.
@@ -1804,7 +1857,7 @@ async function doEnumerateAll() {
     return;
   }
   if (btn) btn.disabled = true;
-  showStatus('entra', 'running', 'Enumerating Entra ID...');
+  showStatus('entra', 'running', 'Enumerating directory via Microsoft Graph (7 categories in parallel)…');
 
   var labels = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Devices', 'Applications', 'Conditional Access'];
   var results = await Promise.allSettled([
@@ -1836,17 +1889,24 @@ async function doEnumerateAll() {
     }
   });
 
+  // Action-narrative summary: per-category counts on the wins, friendly
+  // error on the losses. Operator reads the whole outcome at a glance.
+  var summary = results.map(function(r, idx) {
+    if (r.status === 'fulfilled') {
+      var n = (r.value && r.value.length) || 0;
+      return labels[idx] + ': ' + n;
+    }
+    var raw = (r.reason && r.reason.message) ? r.reason.message : String(r.reason);
+    return labels[idx] + ': \u2717 ' + parseGraphErr(raw);
+  }).join(' \u00b7 ');
+
   if (btn) btn.disabled = false;
   if (fails.length === 0) {
-    showStatus('entra', 'done', '\u2713 All ' + ok + ' categories enumerated');
+    showStatus('entra', 'done', '\u2713 Enumeration complete — ' + summary);
   } else if (ok === 0) {
-    // Total failure — show the first error verbatim.
-    showStatus('entra', 'error', '\u2717 All ' + fails.length + ' failed — ' + fails[0].label + ': ' + fails[0].msg);
+    showStatus('entra', 'error', '\u2717 Enumeration failed — ' + summary);
   } else {
-    // Partial success — name the failed categories with their friendly
-    // error so the operator knows exactly what's permission-gated.
-    var failList = fails.map(function(f) { return f.label + ' (' + f.msg + ')'; }).join('; ');
-    showStatus('entra', 'done', '\u2713 ' + ok + '/' + results.length + ' OK — skipped: ' + failList);
+    showStatus('entra', 'done', '\u26a0 ' + ok + '/' + results.length + ' categories — ' + summary);
   }
 }
 
