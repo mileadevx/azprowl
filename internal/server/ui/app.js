@@ -34,15 +34,29 @@
   // Logs the outgoing request, then logs the response with status + a
   // truncated body so the operator can see exactly what came back.
   var __origFetch = window.fetch.bind(window);
+  // Background-polling URLs whose successful round-trips would drown the
+  // signal: skip them on the request side and on successful responses.
+  // Errors and non-2xx still log so a broken endpoint doesn't go quiet.
+  var DEVLOG_NOISE_PATTERNS = [
+    /\/api\/devicecode\/list(\?|$)/,
+  ];
+  function devLogIsNoisy(url) {
+    for (var i = 0; i < DEVLOG_NOISE_PATTERNS.length; i++) {
+      if (DEVLOG_NOISE_PATTERNS[i].test(url)) return true;
+    }
+    return false;
+  }
+
   window.fetch = async function(input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    var noisy = devLogIsNoisy(url);
     var reqBody = '';
     if (init && init.body) {
       try { reqBody = typeof init.body === 'string' ? init.body : String(init.body); }
       catch(_) { reqBody = '[unserialisable body]'; }
     }
-    window.devLog.push('api', '→ ' + method + ' ' + url, reqBody.slice(0, 600));
+    if (!noisy) window.devLog.push('api', '→ ' + method + ' ' + url, reqBody.slice(0, 600));
     try {
       var resp = await __origFetch(input, init);
       var bodyText = '';
@@ -52,7 +66,11 @@
       } catch(_) {}
       var type = resp.ok ? 'api' : 'err';
       var arrow = resp.ok ? '← ' : '✗ ';
-      window.devLog.push(type, arrow + resp.status + ' ' + method + ' ' + url, bodyText.slice(0, 1200));
+      // Always log non-2xx (errors matter even on noisy URLs); skip clean
+      // 2xx for noisy URLs so background polling stays quiet.
+      if (!noisy || !resp.ok) {
+        window.devLog.push(type, arrow + resp.status + ' ' + method + ' ' + url, bodyText.slice(0, 1200));
+      }
       return resp;
     } catch(err) {
       window.devLog.push('err', '✗ NETERR ' + method + ' ' + url, err && err.message ? err.message : String(err));
