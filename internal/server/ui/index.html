@@ -94,121 +94,134 @@
 
     <!-- ═══════════════════════════════════ TOKENS ═══════════════════════════════════ -->
     <div class="section active" id="sec-tokens">
-      <div class="page-title">&#128273; Tokens</div>
+      <div class="identities-layout">
 
-      <!-- Device Code Phishing -->
-      <div class="card">
-        <div class="card-header"><h2>&#127981; Device Code Phishing</h2></div>
-        <div class="card-body">
-          <form id="dcForm" autocomplete="off">
-            <div class="form-grid">
-              <div class="field">
-                <label>Tenant ID <em>*</em></label>
-                <input type="text" id="dcTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Client ID</label>
-                <select id="dcClientId">
-                  <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
-                  <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
-                  <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
-                  <option value="custom">Custom…</option>
-                </select>
-              </div>
-              <div class="field" id="dcCustomClientIdField" style="display:none">
-                <label>Custom Client ID <em>*</em></label>
-                <input type="text" id="dcCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field full">
-                <label>Scope</label>
-                <input type="text" id="dcScope" value="https://graph.microsoft.com/.default offline_access" spellcheck="false">
-              </div>
-            </div>
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="dcStartBtn">&#9889; Start Device Code Flow</button>
-              <span class="status" id="dcStatus"><span class="spinner"></span><span id="dcStatusText"></span></span>
-            </div>
-          </form>
+        <!-- Device code strip on top (mirrors ARK identities-devicecode) -->
+        <div class="identities-devicecode">
+          <div class="card">
+            <div class="card-header"><h2>&#127981; Device Code Phishing</h2></div>
+            <div class="card-body">
+              <form id="dcForm" autocomplete="off">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>Tenant ID <em>*</em></label>
+                    <input type="text" id="dcTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field">
+                    <label>Client ID</label>
+                    <select id="dcClientId">
+                      <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
+                      <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
+                      <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
+                      <option value="custom">Custom&hellip;</option>
+                    </select>
+                  </div>
+                  <div class="field" id="dcCustomClientIdField" style="display:none">
+                    <label>Custom Client ID <em>*</em></label>
+                    <input type="text" id="dcCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Scope</label>
+                    <input type="text" id="dcScope" value="https://graph.microsoft.com/.default offline_access" spellcheck="false">
+                  </div>
+                </div>
+                <div class="actions">
+                  <button type="submit" class="btn-primary" id="dcStartBtn">&#9889; Start Device Code Flow</button>
+                  <span class="status" id="dcStatus"><span class="spinner"></span><span id="dcStatusText"></span></span>
+                </div>
+              </form>
 
-          <!-- User code display (hidden until started) -->
-          <div id="dcCodeBox" style="display:none;margin-top:16px">
-            <div style="background:#010409;border:1px solid var(--border);border-radius:8px;padding:16px">
-              <div style="font-size:12px;color:var(--muted);margin-bottom:8px">1. Open this URL in any browser (even on another device):</div>
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-                <a id="dcVerifyLink" href="" target="_blank" rel="noopener noreferrer"
-                   style="color:var(--accent);font-size:13px;word-break:break-all"></a>
+              <div id="dcCodeBox" style="display:none;margin-top:16px">
+                <div style="background:var(--color-bg-0);border:1px solid var(--color-border);border-radius:8px;padding:16px">
+                  <div style="font-size:12px;color:var(--color-fg-dim);margin-bottom:8px">1. Open this URL in any browser (even on another device):</div>
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+                    <a id="dcVerifyLink" href="" target="_blank" rel="noopener noreferrer"
+                       style="color:var(--color-accent);font-size:13px;word-break:break-all"></a>
+                  </div>
+                  <div style="font-size:12px;color:var(--color-fg-dim);margin-bottom:6px">2. Enter this code when prompted:</div>
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <span id="dcUserCode"
+                      style="font-family:var(--font-mono);font-size:28px;font-weight:700;letter-spacing:4px;color:var(--color-info)"></span>
+                    <button class="btn-ghost btn-sm" onclick="copyWithFeedback(document.getElementById('dcUserCode').textContent, 'Device code')">&#128203; Copy</button>
+                  </div>
+                  <div id="dcMessage" style="font-size:12px;color:var(--color-fg-dim);margin-top:10px"></div>
+                </div>
               </div>
-              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">2. Enter this code when prompted:</div>
-              <div style="display:flex;align-items:center;gap:12px">
-                <span id="dcUserCode"
-                  style="font-family:monospace;font-size:28px;font-weight:700;letter-spacing:4px;color:var(--cyan)"></span>
-                <button class="btn-ghost btn-sm" onclick="copyWithFeedback(document.getElementById('dcUserCode').textContent, 'Device code')">&#128203; Copy</button>
-              </div>
-              <div id="dcMessage" style="font-size:12px;color:var(--muted);margin-top:10px"></div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Add Token (manual refresh token) -->
-      <div class="card">
-        <div class="card-header"><h2>Add Token via Refresh Token</h2></div>
-        <div class="card-body">
-          <form id="addTokenForm" autocomplete="off">
-            <div class="form-grid">
-              <div class="field full">
-                <label>Refresh Token <em>*</em></label>
-                <input type="password" id="tRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Client ID <em>*</em></label>
-                <input type="text" id="tClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Tenant ID <em>*</em></label>
-                <input type="text" id="tTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-            </div>
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="addTokenBtn">+ Add Token</button>
-              <span class="status" id="addTokenStatus">
-                <span class="spinner"></span>
-                <span id="addTokenStatusText"></span>
-              </span>
-            </div>
-          </form>
-        </div>
-      </div>
+        <!-- 3-col body (mirrors ARK identities-grid) -->
+        <div class="identities-grid">
 
-      <!-- JWT Inspector -->
-      <div class="card">
-        <div class="card-header"><h2>&#128269; JWT Inspector</h2></div>
-        <div class="card-body">
-          <div class="field" style="margin-bottom:12px">
-            <label>Select Token</label>
-            <select id="jwtTokenSel" class="token-sel" onchange="renderJWT()"></select>
-          </div>
-          <div class="tabs" id="jwtTabs">
-            <button class="tab-btn active" data-tab="jwtRaw">Raw</button>
-            <button class="tab-btn" data-tab="jwtDecoded">Decoded</button>
-          </div>
-          <!-- Raw tab -->
-          <div class="tab-pane active" id="jwtRaw">
-            <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
-              <span style="font-size:12px;color:var(--muted)">Access Token</span>
-              <button class="btn-ghost btn-sm" onclick="copyJWT('access')">&#128203; Copy</button>
+          <!-- LEFT: stored token list -->
+          <section class="identities-list">
+            <header class="panel-head">
+              <h2>Stored Tokens</h2>
+              <button class="btn-ghost btn-sm" id="refreshTokenListBtn" title="Refresh">&#8635;</button>
+            </header>
+            <ul class="identity-rows" id="tokenRows"></ul>
+          </section>
+
+          <!-- MIDDLE: JWT inspector for the locally-selected row -->
+          <section class="identities-detail">
+            <header class="panel-head"><h2>JWT Inspector</h2></header>
+            <div class="detail-body">
+              <div id="jwtEmptyState" class="empty-detail">Click a token on the left to inspect.</div>
+              <div id="jwtBody" style="display:none">
+                <div class="tabs" id="jwtTabs">
+                  <button class="tab-btn active" data-tab="jwtRaw">Raw</button>
+                  <button class="tab-btn" data-tab="jwtDecoded">Decoded</button>
+                </div>
+                <div class="tab-pane active" id="jwtRaw">
+                  <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+                    <span style="font-size:12px;color:var(--color-fg-dim)">Access Token</span>
+                    <button class="btn-ghost btn-sm" onclick="copyJWT('access')">&#128203; Copy</button>
+                  </div>
+                  <div class="jwt-box" id="jwtRawAccess"></div>
+                  <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
+                    <span style="font-size:12px;color:var(--color-fg-dim)">Refresh Token</span>
+                    <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">&#128203; Copy</button>
+                  </div>
+                  <div class="jwt-box" id="jwtRawRefresh"></div>
+                </div>
+                <div class="tab-pane" id="jwtDecoded">
+                  <div class="jwt-box" id="jwtDecodedBox"></div>
+                </div>
+              </div>
             </div>
-            <div class="jwt-box" id="jwtRawAccess" style="color:#8b949e">Select a token above.</div>
-            <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
-              <span style="font-size:12px;color:var(--muted)">Refresh Token</span>
-              <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">&#128203; Copy</button>
+          </section>
+
+          <!-- RIGHT: Add Token via refresh token -->
+          <section class="identities-add">
+            <header class="panel-head"><h2>Add Token</h2></header>
+            <div class="add-body">
+              <form id="addTokenForm" autocomplete="off">
+                <div class="form-grid">
+                  <div class="field full">
+                    <label>Refresh Token <em>*</em></label>
+                    <input type="password" id="tRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Client ID <em>*</em></label>
+                    <input type="text" id="tClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Tenant ID <em>*</em></label>
+                    <input type="text" id="tTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                </div>
+                <div class="actions">
+                  <button type="submit" class="btn-primary" id="addTokenBtn">+ Add Token</button>
+                  <span class="status" id="addTokenStatus">
+                    <span class="spinner"></span>
+                    <span id="addTokenStatusText"></span>
+                  </span>
+                </div>
+              </form>
             </div>
-            <div class="jwt-box" id="jwtRawRefresh" style="color:#8b949e">Select a token above.</div>
-          </div>
-          <!-- Decoded tab -->
-          <div class="tab-pane" id="jwtDecoded">
-            <div class="jwt-box" id="jwtDecodedBox" style="color:#8b949e">Select a token above.</div>
-          </div>
+          </section>
+
         </div>
       </div>
 

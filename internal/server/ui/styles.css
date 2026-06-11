@@ -323,9 +323,9 @@ nav {
 }
 
 /* ───── Content area ───── */
-.content { flex: 1; overflow-y: auto; padding: var(--sp-7); }
-.section { display: none; }
-.section.active { display: block; }
+.content { flex: 1; overflow-y: auto; padding: var(--sp-7); display: flex; flex-direction: column; }
+.section { display: none; flex: 1; min-height: 0; }
+.section.active { display: flex; flex-direction: column; }
 
 .page-title {
   font-size: var(--fs-xl);
@@ -686,6 +686,142 @@ a.tbl-link:hover { text-decoration: underline; }
 
 .run-bar .field { min-width: 280px; }
 .run-bar .actions { margin-top: 0; }
+
+/* ───── Identities layout (mirrors ARK Tokens & Auth page) ───── */
+.identities-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 0.85rem;
+}
+
+.identities-devicecode { flex-shrink: 0; }
+
+.identities-grid {
+  display: grid;
+  grid-template-columns: 22rem minmax(0, 1fr) 24rem;
+  gap: 0.85rem;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.identities-list,
+.identities-detail,
+.identities-add {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1rem 0.55rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-2);
+  flex-shrink: 0;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-fg-dim);
+}
+
+.empty-msg {
+  color: var(--color-fg-dim);
+  text-align: center;
+  margin: 2rem 1rem;
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.identity-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.identity-row {
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background var(--trans-fast);
+}
+
+.identity-row:hover { background: var(--color-bg-2); }
+
+/* Locally-selected row in the Tokens page — drives JWT Inspector content. */
+.identity-row-on {
+  background: rgba(92, 200, 255, 0.08);
+  border-left-color: var(--color-accent);
+}
+
+/* Globally-active token row — distinct from local selection. */
+.identity-row-active { background: rgba(92, 200, 255, 0.04); }
+
+.identity-row-active.identity-row-on {
+  background: rgba(92, 200, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(92, 200, 255, 0.3);
+}
+
+.identity-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.identity-row-label {
+  color: var(--color-fg);
+  font-weight: 500;
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-row-meta {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 0.7rem;
+}
+
+.identity-row-meta .dim { color: var(--color-fg-dim); }
+
+.identities-detail .detail-body,
+.identities-add .add-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.empty-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+  padding: 2rem;
+  color: var(--color-fg-dim);
+  font-size: 0.8rem;
+  font-style: italic;
+}
 
 /* ───── Misc ───── */
 .token-id {

@@ -399,59 +399,77 @@ async function loadTokens() {
   renderIdentityStrip();
 }
 
-function renderTokenTable() {
-  var tbody = document.getElementById('tokenTbody');
-  if (!tbody) return;
+// Locally-selected token id — drives the JWT Inspector center panel.
+// Separate from window.azpToken.getActiveId() which drives every recon panel.
+var jwtSelectedId = null;
+
+window.doSelectTokenRow = function(id) {
+  jwtSelectedId = id;
+  renderTokenRows();
+  renderJWT();
+};
+
+function renderTokenRows() {
+  var ul = document.getElementById('tokenRows');
+  if (!ul) return;
   if (!storedTokens || storedTokens.length === 0) {
-    tbody.innerHTML = emptyRow(7, 'No tokens stored yet. Add one above.');
+    ul.innerHTML = '<li class="empty-msg">No tokens stored yet. Start a device code flow or add one on the right.</li>';
     return;
   }
   var activeId = window.azpToken.getActiveId();
   var html = '';
   storedTokens.forEach(function(t) {
-    var exp = '';
-    var now = Date.now();
-    if (t.expiresAt) {
-      var ms = new Date(t.expiresAt).getTime() - now;
-      var cls = ms < 0 ? 'expiry-dead' : ms < 300000 ? 'expiry-warn' : 'expiry-ok';
-      var label = ms < 0 ? 'Expired' : 'Expires ' + new Date(t.expiresAt).toLocaleTimeString();
-      exp = '<span class="' + cls + '">' + esc(label) + '</span>';
-    }
     var isActive = t.id === activeId;
+    var isSelected = t.id === jwtSelectedId;
+    var classes = ['identity-row'];
+    if (isSelected) classes.push('identity-row-on');
+    if (isActive) classes.push('identity-row-active');
+
     var star = '<span class="identity-active-star' + (isActive ? ' active' : '') + '"' +
-               ' title="' + (isActive ? 'Active token' : 'Set as active') + '"' +
-               ' onclick="doSetActive(' + JSON.stringify(isActive ? '' : t.id) + ')">' +
+               ' title="' + (isActive ? 'Click to clear active' : 'Set as active') + '"' +
+               ' onclick="event.stopPropagation();doSetActive(' + JSON.stringify(isActive ? '' : t.id) + ')">' +
                (isActive ? '★' : '☆') + '</span>';
-    html += '<tr' + (isActive ? ' class="token-row-active"' : '') + '>' +
-      '<td>' + star + '</td>' +
-      '<td><strong>' + esc(t.label || 'unknown') + '</strong></td>' +
-      '<td><span class="token-id">' + esc((t.id||'').substring(0,8)) + '…</span></td>' +
-      '<td>' + fmt(t.tenantId) + '</td>' +
-      '<td>' + fmt(t.scopes) + '</td>' +
-      '<td>' + (exp || '—') + '</td>' +
-      '<td style="white-space:nowrap">' +
-        '<button class="btn-ghost btn-sm" onclick="doRefreshToken(' + JSON.stringify(t.id) + ')" title="Refresh">&#8635;</button> ' +
-        '<button class="btn-danger btn-sm" onclick="doDeleteToken(' + JSON.stringify(t.id) + ')" title="Delete">&#128465;</button>' +
-      '</td></tr>';
+
+    var exp = '';
+    if (t.expiresAt) {
+      var ms = new Date(t.expiresAt).getTime() - Date.now();
+      if (ms < 0) exp = '<span style="color:#fca5a5">expired</span>';
+      else if (ms < 600000) exp = '<span style="color:#f6c177">' + Math.round(ms/60000) + 'm left</span>';
+      else exp = '<span class="dim">' + Math.round(ms/60000) + 'm left</span>';
+    }
+
+    var firstScope = (t.scopes || '').split(' ')[0] || '';
+    var scopeShort = firstScope.replace('https://', '').replace('/.default', '').replace('graph.microsoft.com', 'Graph').replace('management.azure.com', 'ARM').replace('vault.azure.net', 'KV').replace('storage.azure.com', 'Storage');
+
+    html += '<li class="' + classes.join(' ') + '"' +
+      ' onclick="doSelectTokenRow(' + JSON.stringify(t.id) + ')">' +
+      '<div class="identity-row-head">' +
+        '<span class="identity-row-label">' + esc(t.label || 'unknown') + '</span>' +
+        star +
+      '</div>' +
+      '<div class="identity-row-meta">' +
+        '<span class="dim">' + esc((t.id||'').substring(0,8)) + '</span>' +
+        (scopeShort ? '<span class="badge badge-gray" style="font-size:9px">' + esc(scopeShort) + '</span>' : '') +
+        (exp || '') +
+        '<span style="margin-left:auto;display:inline-flex;gap:4px">' +
+          '<button class="btn-ghost btn-sm" style="padding:1px 5px" onclick="event.stopPropagation();doRefreshToken(' + JSON.stringify(t.id) + ')" title="Refresh">&#8635;</button>' +
+          '<button class="btn-danger btn-sm" style="padding:1px 5px" onclick="event.stopPropagation();doDeleteToken(' + JSON.stringify(t.id) + ')" title="Delete">&#128465;</button>' +
+        '</span>' +
+      '</div>' +
+    '</li>';
   });
-  tbody.innerHTML = html;
+  ul.innerHTML = html;
 }
 
+// Back-compat alias so existing callers keep working.
+function renderTokenTable() { renderTokenRows(); }
+
 function refreshTokenSelectors() {
-  // After D3, only the JWT Inspector dropdown remains. Every other panel uses
-  // the global active token via window.azpToken.
-  var jwtSel = document.getElementById('jwtTokenSel');
-  if (jwtSel) {
-    var prev = jwtSel.value;
-    jwtSel.innerHTML = '<option value="">- select a token to inspect -</option>';
-    storedTokens.forEach(function(t) {
-      var opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = (t.label || 'unknown') + ' [' + (t.id||'').substring(0,8) + ']';
-      jwtSel.appendChild(opt);
-    });
-    jwtSel.value = prev;
-  }
+  // After E3, the JWT Inspector reads from jwtSelectedId (set by clicking a
+  // row in the Tokens page), not a dropdown. Every other panel uses
+  // window.azpToken.getActiveId(). Nothing to populate here, but the function
+  // still exists because loadTokens() calls it after a refresh and other
+  // modules listen for that contract.
   if (typeof renderJWT === 'function') renderJWT();
 }
 
@@ -539,27 +557,29 @@ function decodeJWTPart(b64url) {
 }
 
 window.renderJWT = function() {
-  var id = document.getElementById('jwtTokenSel').value;
-  var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
+  var t = jwtSelectedId ? storedTokens.find(function(x) { return x.id === jwtSelectedId; }) : null;
+  var empty = document.getElementById('jwtEmptyState');
+  var body  = document.getElementById('jwtBody');
+
+  if (!t) {
+    if (empty) empty.style.display = '';
+    if (body)  body.style.display  = 'none';
+    return;
+  }
+
+  if (empty) empty.style.display = 'none';
+  if (body)  body.style.display  = '';
 
   var rawAccess  = document.getElementById('jwtRawAccess');
   var rawRefresh = document.getElementById('jwtRawRefresh');
   var decoded    = document.getElementById('jwtDecodedBox');
 
-  if (!t) {
-    rawAccess.textContent  = 'Select a token above.';
-    rawRefresh.textContent = 'Select a token above.';
-    decoded.innerHTML      = 'Select a token above.';
-    return;
-  }
-
   rawAccess.textContent  = t.accessToken  || '(none)';
   rawRefresh.textContent = t.refreshToken || '(none)';
 
-  // Decode the access token JWT.
   var parts = (t.accessToken || '').split('.');
   if (parts.length < 2) {
-    decoded.innerHTML = '<span style="color:var(--muted)">Access token is not a JWT.</span>';
+    decoded.innerHTML = '<span style="color:var(--color-fg-dim)">Access token is not a JWT.</span>';
     return;
   }
   var header  = decodeJWTPart(parts[0]);
@@ -575,8 +595,7 @@ window.renderJWT = function() {
 };
 
 window.copyJWT = function(which) {
-  var id = document.getElementById('jwtTokenSel').value;
-  var t = id ? storedTokens.find(function(x) { return x.id === id; }) : null;
+  var t = jwtSelectedId ? storedTokens.find(function(x) { return x.id === jwtSelectedId; }) : null;
   if (!t) return;
   var val = which === 'access' ? (t.accessToken || '') : (t.refreshToken || '');
   copyWithFeedback(val, which === 'access' ? 'Access token' : 'Refresh token');
