@@ -80,14 +80,33 @@ func ListDevices(accessToken string) ([]Device, error) {
 	return all, nil
 }
 
+// RequiredResourceAccess is one app's declared dependency on a target
+// API. resourceAppId points to a service principal (00000003-…-00000000
+// = Microsoft Graph), and resourceAccess enumerates the role/scope IDs
+// the app is requesting. We surface this so the UI can score apps that
+// declare dangerous Graph application permissions (Application.ReadWrite,
+// AppRoleAssignment.ReadWrite, RoleManagement.ReadWrite, etc.) — those
+// apps' owners and added credentials become shadow admins by virtue of
+// what the app can do once granted.
+type RequiredResourceAccess struct {
+	ResourceAppID  string           `json:"resourceAppId"`
+	ResourceAccess []ResourceAccess `json:"resourceAccess"`
+}
+
+type ResourceAccess struct {
+	ID   string `json:"id"`
+	Type string `json:"type"` // "Role" = application permission, "Scope" = delegated
+}
+
 // Application is a Graph application registration.
 type Application struct {
-	ID              string `json:"id"`
-	AppID           string `json:"appId"`
-	DisplayName     string `json:"displayName"`
-	CreatedDateTime string `json:"createdDateTime"`
-	SignInAudience  string `json:"signInAudience"`
-	PublisherDomain string `json:"publisherDomain"`
+	ID                     string                   `json:"id"`
+	AppID                  string                   `json:"appId"`
+	DisplayName            string                   `json:"displayName"`
+	CreatedDateTime        string                   `json:"createdDateTime"`
+	SignInAudience         string                   `json:"signInAudience"`
+	PublisherDomain        string                   `json:"publisherDomain"`
+	RequiredResourceAccess []RequiredResourceAccess `json:"requiredResourceAccess"`
 }
 
 type appPage struct {
@@ -97,7 +116,7 @@ type appPage struct {
 
 // ListApplications enumerates all app registrations via Graph.
 func ListApplications(accessToken string) ([]Application, error) {
-	url := base + "/applications?$select=id,appId,displayName,createdDateTime,signInAudience,publisherDomain&$top=999"
+	url := base + "/applications?$select=id,appId,displayName,createdDateTime,signInAudience,publisherDomain,requiredResourceAccess&$top=999"
 	var all []Application
 	for url != "" {
 		var page appPage

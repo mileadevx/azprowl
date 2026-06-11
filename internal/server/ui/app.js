@@ -1883,6 +1883,43 @@ function externalAppSev(s) {
   return spSev(s);
 }
 
+// Microsoft Graph dangerous *application* permission IDs. Each maps an app
+// permission ID (the GUID in requiredResourceAccess[].resourceAccess[].id
+// when resourceAppId = Microsoft Graph) to the human name. Any app
+// declaring these has owners/credential-adders that become shadow admins
+// the moment the app is granted + consented in the tenant. Kept short
+// + auditable; covers the common attack-path-relevant entries.
+var GRAPH_APP_ID = '00000003-0000-0000-c000-000000000000';
+var DANGEROUS_APP_PERMS = {
+  '1bfefb4e-e0b5-418b-a88f-73c46d2cc8e9': 'Application.ReadWrite.All',
+  '18a4783c-866b-4cc7-a460-3d5e5662c884': 'Application.ReadWrite.OwnedBy',
+  '06b708a9-e830-4db3-a914-8e69da51d44f': 'AppRoleAssignment.ReadWrite.All',
+  '19dbc75e-c2e2-444c-a770-ec69d8559fc7': 'Directory.ReadWrite.All',
+  '9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8': 'RoleManagement.ReadWrite.Directory',
+  '62a82d76-70ea-41e2-9197-370581804d09': 'Group.ReadWrite.All',
+  '741f803b-c850-494e-b5df-cde7c675a1ca': 'User.ReadWrite.All',
+  'a82116e5-55eb-4c41-a434-62fe8a61c773': 'Sites.FullControl.All',
+  '50483e42-d915-4231-9639-7fdb7fd190e5': 'UserAuthenticationMethod.ReadWrite.All',
+  '50483e42-d915-4231-9639-7fdb7fd190e6': 'Policy.ReadWrite.ConditionalAccess',
+};
+
+// Collect the dangerous *application*-type permissions on one application.
+// Returns array of human names (deduplicated would lose duplicate-grant
+// signal — we mirror ARK's behavior of showing "Application.ReadWrite.
+// OwnedBy" twice when the app declares it twice, which is itself a flag).
+function appDangerousPerms(a) {
+  var hits = [];
+  (a.requiredResourceAccess || []).forEach(function(rra) {
+    if (rra.resourceAppId !== GRAPH_APP_ID) return;
+    (rra.resourceAccess || []).forEach(function(ra) {
+      if (ra.type !== 'Role') return; // application permission, not delegated
+      var name = DANGEROUS_APP_PERMS[ra.id];
+      if (name) hits.push(name);
+    });
+  });
+  return hits;
+}
+
 // Bucket-based sort: severity high → low, then alpha on labelKey.
 function sortBySeverity(rows, sevFn, labelKey) {
   return rows.slice().sort(function(a, b) {
@@ -2029,65 +2066,133 @@ function renderInteresting() {
     });
   }
 
+  // ── Apps with dangerous permissions ─────────────────────
+  // ARK columns: Display name / Dangerous perms / Publisher
+  // Source: applications whose requiredResourceAccess declares one of the
+  // app-permission IDs in DANGEROUS_APP_PERMS (Application.ReadWrite.*,
+  // AppRoleAssignment.ReadWrite.*, RoleManagement.ReadWrite.Directory,
+  // Directory.ReadWrite.All, etc.). Duplicates in the perms array are
+  // preserved — declaring "Application.ReadWrite.OwnedBy" twice is itself
+  // a signal worth showing.
+  var dangerApps = (gFindings['Applications'] || [])
+    .filter(function(f) { return f.dangerousPerms && f.dangerousPerms.length > 0; });
+  if (dangerApps.length) {
+    sections.push({
+      id: 'dangerous-apps',
+      title: 'Apps with dangerous permissions',
+      subtitle: 'declared Graph application permissions that own the directory once granted — owners + added credentials are shadow admins',
+      headers: ['Display name', 'Dangerous perms', 'Publisher'],
+      rows: dangerApps.map(function(f) {
+        var perms = (f.dangerousPerms || []).map(function(p) {
+          return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
+        }).join(' ');
+        return {
+          rowCls: 'risk-critical',
+          cells: [
+            '<b>' + esc(f.displayName || f.name) + '</b>',
+            '<span class="entra-badge-row">' + perms + '</span>',
+            f.publisher
+              ? '<span class="dim small">' + esc(f.publisher) + '</span>'
+              : '<span class="dim small">—</span>',
+          ],
+          searchText: (f.displayName || '') + ' ' + ((f.dangerousPerms || []).join(' ')) + ' ' + (f.publisher || ''),
+        };
+      }),
+    });
+  }
+
   // ── Shadow admins (composite) ───────────────────────────
   // ARK columns: Kind / Principal / Capability / Why
-  // For now: dynamic groups with admin-pattern rules + SPs holding tier-0
-  // roles (via Directory Roles findings). Apps-with-dangerous-perms goes
-  // here once the backend fetches requiredResourceAccess.
+  // Composite of every non-role privilege path the data surfaces:
+  //   - application: app with dangerous Graph perms (owner or added
+  //     credential becomes shadow admin once consented)
+  //   - application: Service Principal holding a tier-0 directory role
+  //   - dynamic_group: membership rule references admin attributes
+  //   - oauth_grant: AllPrincipals + dangerous scope (tenant-wide)
   var shadow = [];
-  dynGroups.forEach(function(f) {
-    var rule = f.membershipRule || '';
-    if (/admin|priv|role|owner|root|global/i.test(rule + ' ' + (f.displayName || ''))) {
-      shadow.push({
-        kind: 'dynamic_group',
-        principal: f.displayName || f.name,
-        capability: rule || '—',
-        why: 'membership rule references role/admin attributes',
-        severity: f.severity,
-      });
-    }
+
+  // Apps with dangerous permissions — each one is an owner/credential
+  // shadow-admin path. Mirrors ARK exactly.
+  dangerApps.forEach(function(f) {
+    shadow.push({
+      kind: 'application',
+      principal: f.displayName || f.name,
+      capability: JSON.stringify(f.dangerousPerms || []),
+      why: 'any owner or added credential is a shadow admin',
+      severity: 'critical',
+    });
   });
+
+  // SPs holding tier-0 directory roles (these are critical Directory
+  // Roles findings, pushed by runRolesEnum with "Service Principal holds"
+  // in the why text).
   (gFindings['Directory Roles'] || []).forEach(function(f) {
     if (f.severity !== 'critical') return;
-    // Per the new role heuristics, critical role findings are SPs holding
-    // tier-0 roles — emit them as shadow admins.
-    if (/Service Principal holds/i.test(f.why || '')) {
-      shadow.push({
-        kind: 'application',
-        principal: f.name,
-        capability: f.why,
-        why: 'non-human privileged identity — audit credential expiry',
-        severity: 'critical',
-      });
-    }
+    if (!/Service Principal holds/i.test(f.why || '')) return;
+    shadow.push({
+      kind: 'application',
+      principal: f.name,
+      capability: f.why,
+      why: 'non-human privileged identity — audit credential expiry',
+      severity: 'critical',
+    });
   });
+
+  // Dynamic groups whose membership rule references admin attributes.
+  dynGroups.forEach(function(f) {
+    var rule = f.membershipRule || '';
+    if (!/admin|priv|role|owner|root|global/i.test(rule + ' ' + (f.displayName || ''))) return;
+    shadow.push({
+      kind: 'dynamic_group',
+      principal: f.displayName || f.name,
+      capability: rule || '—',
+      why: 'membership rule references role/admin attributes',
+      severity: f.severity || 'high',
+    });
+  });
+
+  // AllPrincipals OAuth grants of dangerous scopes — tenant-wide consent
+  // means every user already has the surface.
+  (gFindings['OAuth2 Grants'] || []).forEach(function(f) {
+    if (f.severity !== 'critical') return;
+    shadow.push({
+      kind: 'oauth_grant',
+      principal: f.name,
+      capability: f.why || '',
+      why: 'AllPrincipals grant — every user in the tenant inherits the surface',
+      severity: 'critical',
+    });
+  });
+
   if (shadow.length) {
+    // Sort by severity bucket then alpha within bucket so apps + SP
+    // criticals lead, then dynamic groups, etc.
+    shadow.sort(function(a, b) {
+      var as = ENTRA_SEV_ORDER[a.severity];
+      var bs = ENTRA_SEV_ORDER[b.severity];
+      if (as !== bs) return as - bs;
+      return (a.principal || '').localeCompare(b.principal || '');
+    });
     sections.push({
       id: 'shadow-admins',
       title: 'Shadow admins',
       subtitle: 'non-role privilege paths — privileged identity that doesn\'t show in the role assignments list',
       headers: ['Kind', 'Principal', 'Capability', 'Why'],
       rows: shadow.map(function(s) {
+        var capShort = s.capability && s.capability.length > 80 ? s.capability.slice(0, 80) + '…' : (s.capability || '—');
         return {
           rowCls: 'risk-' + s.severity,
           cells: [
             '<span class="entra-badge entra-badge-warn">' + esc(s.kind) + '</span>',
             '<b>' + esc(s.principal) + '</b>',
-            '<span class="mono small">' + esc(s.capability.length > 80 ? s.capability.slice(0, 80) + '…' : s.capability) + '</span>',
+            '<span class="mono small" title="' + esc(s.capability || '') + '">' + esc(capShort) + '</span>',
             '<span class="dim">' + esc(s.why) + '</span>',
           ],
-          searchText: s.kind + ' ' + s.principal + ' ' + s.capability + ' ' + s.why,
+          searchText: s.kind + ' ' + s.principal + ' ' + (s.capability || '') + ' ' + s.why,
         };
       }),
     });
   }
-
-  // ── Apps with dangerous permissions (placeholder) ───────
-  // Requires fetching application requiredResourceAccess + resolving
-  // permission IDs. Tracked as a follow-up. Show a hint section so the
-  // operator knows it's intentional, not silent.
-  // (Hidden when no other sections render to avoid being the only thing
-  // on a fresh page.)
 
   // ── Render ──────────────────────────────────────────────
   var q = __interestingFilter;
@@ -2660,16 +2765,48 @@ async function runAppsEnum() {
         var aud = a.signInAudience || '';
         var multi  = aud === 'AzureADMultipleOrgs';
         var msAcct = aud === 'AzureADandPersonalMicrosoftAccount';
-        var rowCls = entraRowCls(appSev(a));
-        if (msAcct) pushFinding('Applications', 'critical', a.displayName, 'App accepts personal Microsoft accounts (signInAudience = AzureADandPersonalMicrosoftAccount)');
-        else if (multi) pushFinding('Applications', 'high', a.displayName, 'Multi-tenant app registration — usable from any tenant');
+        var dangerous = appDangerousPerms(a);
+        // Dangerous Graph application permissions trump audience for row
+        // tint — any app with these owns the directory if granted, no
+        // matter what audience it's targeted at.
+        var sev = dangerous.length ? 'critical' : appSev(a);
+        var rowCls = entraRowCls(sev);
+        var appExtras = {
+          displayName: a.displayName || '',
+          dangerousPerms: dangerous,
+          publisher: a.publisherDomain || '',
+        };
+        if (dangerous.length) {
+          // Mirror ARK behaviour: this finding lights up the dedicated
+          // "Apps with dangerous permissions" section AND feeds Shadow
+          // Admins (any owner / added credential becomes a shadow admin).
+          pushFinding('Applications', 'critical', a.displayName,
+            'Declares dangerous Graph application permission(s): ' +
+            dangerous.slice(0, 3).join(', ') +
+            (dangerous.length > 3 ? ' (+' + (dangerous.length - 3) + ' more)' : ''),
+            appExtras);
+        } else if (msAcct) {
+          pushFinding('Applications', 'critical', a.displayName,
+            'App accepts personal Microsoft accounts (signInAudience = AzureADandPersonalMicrosoftAccount)', appExtras);
+        } else if (multi) {
+          pushFinding('Applications', 'high', a.displayName,
+            'Multi-tenant app registration — usable from any tenant', appExtras);
+        }
         var audBadge = msAcct
           ? '<span class="badge badge-red">' + esc(aud) + '</span>'
           : multi
             ? '<span class="badge badge-yellow">' + esc(aud) + '</span>'
             : fmt(aud);
+        // Dangerous perms get their own visible badge row on the main
+        // Apps table so the operator doesn't have to jump to Most
+        // Interesting to see what's wrong.
+        var dangerBadge = dangerous.length
+          ? ' <span class="entra-badge entra-badge-danger" title="' + esc(dangerous.join(', ')) + '">' +
+              dangerous.length + ' dangerous perm' + (dangerous.length === 1 ? '' : 's') +
+            '</span>'
+          : '';
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td><b>' + fmt(a.displayName) + '</b></td>' +
+          '<td><b>' + fmt(a.displayName) + '</b>' + dangerBadge + '</td>' +
           '<td class="mono dim">' + esc((a.appId || '').slice(0, 8)) + (a.appId && a.appId.length > 8 ? '…' : '') + '</td>' +
           '<td>' + audBadge + '</td>' +
           '<td class="dim">' + fmt(a.publisherDomain) + '</td>' +
@@ -2677,6 +2814,7 @@ async function runAppsEnum() {
       });
       document.getElementById('appsBody').innerHTML = html || emptyRow(5, 'No applications returned.');
       renderInteresting();
+      renderShadowAdmins();
     }
   });
 }
