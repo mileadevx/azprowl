@@ -30,11 +30,17 @@
   --color-border-strong:  #444c56;
   --color-border-focus:   #539bf5;
 
-  /* ---- Color — brand accent (GitHub Dark Dimmed blue) ---- */
-  --color-accent:         #539bf5;   /* primary action / active nav */
-  --color-accent-hover:   #6cb6ff;
-  --color-accent-deep:    #316dca;   /* pressed state */
-  --color-accent-bg:      rgba(83, 155, 245, 0.12);
+  /* ---- Color — brand accent (AZProwl crimson, matches header mark) ----
+     Original ARK cyan/blue values preserved below as revert path:
+       --color-accent:         #539bf5;   ARK primary
+       --color-accent-hover:   #6cb6ff;   ARK hover
+       --color-accent-deep:    #316dca;   ARK pressed
+       --color-accent-bg:      rgba(83, 155, 245, 0.12);
+     Swap back if azprowl wants the ARK blue accent again. */
+  --color-accent:         #dc2626;   /* red-600 — primary action / active nav */
+  --color-accent-hover:   #ef4444;   /* red-500 — hover */
+  --color-accent-deep:    #b91c1c;   /* red-700 — pressed state */
+  --color-accent-bg:      rgba(220, 38, 38, 0.12);
 
   /* ---- Color — semantic (GitHub Dark Dimmed) ---- */
   --color-warn:    #c69026;
@@ -49,7 +55,8 @@
   --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.25);
   --shadow-md: 0 3px 6px rgba(0, 0, 0, 0.30);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.40);
-  --shadow-glow: 0 0 0 1px rgba(83, 155, 245, 0.30);
+  /* Original ARK glow: 0 0 0 1px rgba(83, 155, 245, 0.30); */
+  --shadow-glow: 0 0 0 1px rgba(220, 38, 38, 0.30);
 
   /* ---- Scrollbar ---- */
   --scroll-track: #1c2128;
