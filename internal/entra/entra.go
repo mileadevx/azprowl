@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 const base = "https://graph.microsoft.com/v1.0"
@@ -83,8 +84,32 @@ type userPage struct {
 }
 
 // ListUsers enumerates all users in the tenant.
+//
+// signInActivity is selected up front because it carries the "is this account
+// dormant?" signal that the UI risk-colorization depends on. The catch: that
+// field requires both AuditLog.Read.All *and* an Entra ID P1/P2 licensed
+// tenant *and* a role permitted to read sign-in activity. Tenants without P1
+// (lots of small / dev / test tenants) reject the entire request with
+// "Authentication_RequestFromUnsupportedUserRole" rather than just returning
+// null in the field — so we transparently retry without signInActivity on
+// that one error code. The other 10 columns still populate; the dormancy
+// indicator just goes dark for that tenant.
 func ListUsers(accessToken string) ([]User, error) {
-	url := base + "/users?$select=id,displayName,userPrincipalName,userType,jobTitle,department,mail,accountEnabled,onPremisesSyncEnabled,createdDateTime,signInActivity&$top=999"
+	const fullSelect = "id,displayName,userPrincipalName,userType,jobTitle,department,mail,accountEnabled,onPremisesSyncEnabled,createdDateTime,signInActivity"
+	const slimSelect = "id,displayName,userPrincipalName,userType,jobTitle,department,mail,accountEnabled,onPremisesSyncEnabled,createdDateTime"
+
+	all, err := listUsersWithSelect(accessToken, fullSelect)
+	if err == nil {
+		return all, nil
+	}
+	if strings.Contains(err.Error(), "Authentication_RequestFromUnsupportedUserRole") {
+		return listUsersWithSelect(accessToken, slimSelect)
+	}
+	return all, err
+}
+
+func listUsersWithSelect(accessToken, sel string) ([]User, error) {
+	url := base + "/users?$select=" + sel + "&$top=999"
 	var all []User
 	for url != "" {
 		var page userPage
