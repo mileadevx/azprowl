@@ -1369,6 +1369,18 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-entra tbody tr.risk-disabled td { opacity: 0.55; }
 
+/* Medium and Low fill out the five-bucket severity ladder used by the
+   default sort. Visual treatment is intentionally restrained so the
+   table's focal point stays on critical/high rows. */
+#sec-entra tbody tr.entra-medium {
+  background: rgba(108, 182, 255, 0.04);
+  border-left: 2px solid var(--color-info);
+}
+#sec-entra tbody tr.entra-medium td:first-child { color: var(--color-info); }
+
+#sec-entra tbody tr.entra-low { opacity: 0.65; }
+#sec-entra tbody tr.entra-low td:first-child { color: var(--color-fg-dim); }
+
 /* ARK-style entra badges. Used by the Groups Flags column and other
    tables that need compact "this row has property X" pills. Three
    variants: accent (neutral info), warn (notable), danger (alarm). */

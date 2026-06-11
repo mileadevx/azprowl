@@ -1760,6 +1760,104 @@ var SEV_BADGE = {
 // finish out-of-order in the parallel allSettled.
 var INTERESTING_ORDER = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Applications', 'Devices', 'Conditional Access'];
 
+// ── Severity buckets (critical/high/medium/low/none) ───────────────────
+// Used for both the row tint class AND the default sort. Sort order:
+// severity high → low, then alphabetic on display field within each
+// bucket. Every Entra tab uses the same five buckets so the visual
+// language is identical across views.
+var ENTRA_SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3, none: 4 };
+
+function entraRowCls(sev) {
+  if (sev === 'critical') return 'entra-critical';
+  if (sev === 'high')     return 'entra-high';
+  if (sev === 'medium')   return 'entra-medium';
+  if (sev === 'low')      return 'entra-low';
+  return '';
+}
+
+function userSev(u) {
+  var roles = (window.rolesByOid && window.rolesByOid[u.id]) || [];
+  var tier0 = roles.some(function(r) { return r.tier0; });
+  var guest = u.userType === 'Guest';
+  var disabled = u.accountEnabled === false;
+  // Per the new heuristics: tier-0 holders (any flavor) are critical so
+  // they all land at the top of the table together, alpha-sorted.
+  if (tier0)                     return 'critical';
+  if (guest && roles.length > 0) return 'high';
+  if (guest)                     return 'medium';
+  if (disabled)                  return 'low';
+  return 'none';
+}
+
+function spSev(s) {
+  var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+  var enabled = s.accountEnabled !== false;
+  var external = s.appOwnerOrganizationId && s.appOwnerOrganizationId !== MS_TENANT;
+  var mt = s.signInAudience === 'AzureADMultipleOrgs' || s.signInAudience === 'AzureADandPersonalMicrosoftAccount';
+  var riskyReply = (s.replyUrls || []).some(function(u) {
+    u = String(u).toLowerCase();
+    return u.indexOf('localhost') >= 0 || u.indexOf('*') >= 0 ||
+           u.indexOf('.azurewebsites.net') >= 0 ||
+           (u.indexOf('http://') === 0 && u.indexOf('http://localhost') !== 0);
+  });
+  if (!enabled)             return 'low';
+  if (riskyReply)           return 'critical';
+  if (mt && external)       return 'high';
+  if (s.servicePrincipalType === 'Legacy') return 'medium';
+  return 'none';
+}
+
+function groupSev(g) {
+  var ADMIN_RE = /admin|owner|root|global|priv/i;
+  var hasAdminName = ADMIN_RE.test(g.displayName || '') || ADMIN_RE.test(g.description || '');
+  var isDynamic = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('DynamicMembership') >= 0;
+  var isUnified = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('Unified') >= 0;
+  var isPublicM365 = isUnified && g.visibility === 'Public';
+  if (hasAdminName)              return 'critical';
+  if (isDynamic || isPublicM365) return 'high';
+  return 'none';
+}
+
+function roleSev(r) {
+  var tier0 = !!TIER0_ROLE_TEMPLATES[r.roleTemplateId];
+  var memberCount = (r.members || []).length;
+  if (tier0 && memberCount > 0) return 'critical';
+  if (tier0)                    return 'high';
+  if (memberCount > 0)          return 'medium';
+  return 'none';
+}
+
+function deviceSev(d) {
+  if (d.isCompliant === false) return 'high';
+  if (d.isManaged === false)   return 'low';
+  return 'none';
+}
+
+function appSev(a) {
+  if (a.signInAudience === 'AzureADandPersonalMicrosoftAccount') return 'critical';
+  if (a.signInAudience === 'AzureADMultipleOrgs')                return 'high';
+  return 'none';
+}
+
+function capSev(p) {
+  var state = (p.state || '').toLowerCase();
+  if (state === 'disabled')    return 'critical';   // CAP that should be on is off
+  if (state === 'enabledforreportingbutnotenforced' || state === 'reportonly') return 'high';
+  return 'none';
+}
+
+// Bucket-based sort: severity high → low, then alpha on labelKey.
+function sortBySeverity(rows, sevFn, labelKey) {
+  return rows.slice().sort(function(a, b) {
+    var as = ENTRA_SEV_ORDER[sevFn(a)];
+    var bs = ENTRA_SEV_ORDER[sevFn(b)];
+    if (as !== bs) return as - bs;
+    var al = String((a[labelKey] || a.displayName || '')).toLowerCase();
+    var bl = String((b[labelKey] || b.displayName || '')).toLowerCase();
+    return al.localeCompare(bl);
+  });
+}
+
 // Row-rank helpers used by the per-tab sorters so high-signal rows float
 // to the top. Higher = more interesting. Each tab's sorter calls into
 // the right helper and falls back to alpha on the display field.
@@ -2157,14 +2255,9 @@ async function runUsersEnum() {
       gUsersData = rows;
       clearFindings('Users');
 
-      // Default sort: highest-risk users float to top so the operator's eye
-      // lands on tier-0 holders / guests / disabled accounts first, then
-      // alphabetical UPN within the same rank.
-      rows = rows.slice().sort(function(a, b) {
-        var ar = userRiskRank(a), br = userRiskRank(b);
-        if (ar !== br) return br - ar;
-        return (a.userPrincipalName || a.displayName || '').localeCompare(b.userPrincipalName || b.displayName || '');
-      });
+      // Default sort: severity bucket high → low, alpha by UPN within each
+      // bucket. Same model used on every Entra tab for visual consistency.
+      rows = sortBySeverity(rows, userSev, 'userPrincipalName');
 
       var html = '';
       rows.forEach(function(u) {
@@ -2189,11 +2282,8 @@ async function runUsersEnum() {
         // Risk + roles cross-ref using window.rolesByOid populated by roles enumeration.
         var roles = (window.rolesByOid && window.rolesByOid[u.id]) || [];
         var hasTier0Role = roles.some(function(r) { return r.tier0; });
-        var rowCls = isDisabled ? 'risk-disabled'
-                  : hasTier0Role ? 'risk-critical'
-                  : isGuest ? 'risk-high'
-                  : '';
-        var risk = isDisabled ? '' : hasTier0Role ? 'critical' : isGuest ? 'high' : '';
+        var rowCls = entraRowCls(userSev(u));
+        var risk = userSev(u) === 'none' ? '' : userSev(u);
         var riskBadge = risk
           ? SEV_BADGE[risk]
           : '<span class="dim small">—</span>';
@@ -2268,11 +2358,7 @@ async function runSpsEnum() {
     renderFn: function(rows) {
       clearFindings('Service Principals');
       var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
-      rows = rows.slice().sort(function(a, b) {
-        var ar = spRiskRank(a), br = spRiskRank(b);
-        if (ar !== br) return br - ar;
-        return (a.displayName || '').localeCompare(b.displayName || '');
-      });
+      rows = sortBySeverity(rows, spSev, 'displayName');
       var html = '';
       rows.forEach(function(s) {
         var replyCount = (s.replyUrls && s.replyUrls.length) || 0;
@@ -2301,11 +2387,7 @@ async function runSpsEnum() {
         // flagged SP visibly screams. Prior version painted only legacy +
         // multi-tenant, leaving risky-reply SPs (the most critical class)
         // visually neutral while listed as critical in findings.
-        var rowCls = isDisabled ? 'risk-disabled'
-                   : hasRiskyReply ? 'risk-critical'
-                   : isExtMultiTenant ? 'risk-high'
-                   : isEnabledLegacy ? 'risk-medium'
-                   : '';
+        var rowCls = entraRowCls(spSev(s));
         if (hasRiskyReply) {
           pushFinding('Service Principals', 'critical', s.displayName,
             'Risky reply URL(s): ' + riskyReplies.slice(0, 2).join(', ') +
@@ -2347,19 +2429,10 @@ async function runGroupsEnum() {
       clearFindings('Groups');
       var ADMIN_RE = /admin|owner|root|global|priv/i;
 
-      // Default sort: critical/dynamic/admin-pattern groups float to the top
-      // (ARK behavior), then everything else alphabetically. Operators stop
-      // scrolling at the dangerous groups.
-      var sorted = rows.slice().sort(function(a, b) {
-        var aDyn = Array.isArray(a.groupTypes) && a.groupTypes.indexOf('DynamicMembership') >= 0 ? 1 : 0;
-        var bDyn = Array.isArray(b.groupTypes) && b.groupTypes.indexOf('DynamicMembership') >= 0 ? 1 : 0;
-        var aAdm = ADMIN_RE.test(a.displayName || '') || ADMIN_RE.test(a.description || '') ? 1 : 0;
-        var bAdm = ADMIN_RE.test(b.displayName || '') || ADMIN_RE.test(b.description || '') ? 1 : 0;
-        var aHi = aDyn + aAdm * 2; // admin-pattern weighs heaviest
-        var bHi = bDyn + bAdm * 2;
-        if (aHi !== bHi) return bHi - aHi;
-        return (a.displayName || '').localeCompare(b.displayName || '');
-      });
+      // Default sort: severity bucket high → low, alpha by displayName
+      // within each. admin-pattern groups land as critical, dynamic and
+      // public M365 as high.
+      var sorted = sortBySeverity(rows, groupSev, 'displayName');
 
       var html = '';
       sorted.forEach(function(g) {
@@ -2368,10 +2441,7 @@ async function runGroupsEnum() {
         var isUnified = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('Unified') >= 0;
         var isPublicM365 = isUnified && g.visibility === 'Public';
 
-        // ARK row tints: critical = danger red rail, high = warn amber rail.
-        var rowCls = hasAdminName ? 'entra-critical'
-                    : (isDynamic || isPublicM365) ? 'entra-high'
-                    : '';
+        var rowCls = entraRowCls(groupSev(g));
 
         // ARK Type column: "Dynamic" or "Assigned" — single keyword, all the
         // detail goes into Flags + Membership rule.
@@ -2446,11 +2516,7 @@ async function runRolesEnum() {
         });
       });
       clearFindings('Directory Roles');
-      rows = rows.slice().sort(function(a, b) {
-        var ar = roleRiskRank(a), br = roleRiskRank(b);
-        if (ar !== br) return br - ar;
-        return (a.displayName || '').localeCompare(b.displayName || '');
-      });
+      rows = sortBySeverity(rows, roleSev, 'displayName');
       var html = '';
       rows.forEach(function(r) {
         var memberCount = (r.members || []).length;
@@ -2461,7 +2527,7 @@ async function runRolesEnum() {
         // are for tier-0 roles with surprising member *patterns* (SP members,
         // unusually high member count). Plain-vanilla "X is a Global Admin"
         // is just noise.
-        var rowCls = isTier0 && memberCount > 0 ? 'risk-high' : '';
+        var rowCls = entraRowCls(roleSev(r));
         if (isTier0) {
           var spMembers = (r.members || []).filter(function(m) {
             return (m['@odata.type'] || '').indexOf('servicePrincipal') >= 0;
@@ -2512,16 +2578,12 @@ async function runDevicesEnum() {
     bodyId:        'devicesBody',
     renderFn: function(rows) {
       clearFindings('Devices');
-      rows = rows.slice().sort(function(a, b) {
-        var ar = deviceRiskRank(a), br = deviceRiskRank(b);
-        if (ar !== br) return br - ar;
-        return (a.displayName || '').localeCompare(b.displayName || '');
-      });
+      rows = sortBySeverity(rows, deviceSev, 'displayName');
       var html = '';
       rows.forEach(function(d) {
         var nonCompliant = d.isCompliant === false;
         var unmanaged    = d.isManaged === false;
-        var rowCls = nonCompliant ? 'risk-high' : unmanaged ? 'risk-medium' : '';
+        var rowCls = entraRowCls(deviceSev(d));
         if (nonCompliant) pushFinding('Devices', 'high', d.displayName, 'Non-compliant device with active directory presence — Intune policy violations + still trusted');
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(d.displayName) + '</td>' +
@@ -2548,17 +2610,13 @@ async function runAppsEnum() {
     bodyId:        'appsBody',
     renderFn: function(rows) {
       clearFindings('Applications');
-      rows = rows.slice().sort(function(a, b) {
-        var ar = appRiskRank(a), br = appRiskRank(b);
-        if (ar !== br) return br - ar;
-        return (a.displayName || '').localeCompare(b.displayName || '');
-      });
+      rows = sortBySeverity(rows, appSev, 'displayName');
       var html = '';
       rows.forEach(function(a) {
         var aud = a.signInAudience || '';
         var multi  = aud === 'AzureADMultipleOrgs';
         var msAcct = aud === 'AzureADandPersonalMicrosoftAccount';
-        var rowCls = msAcct ? 'risk-critical' : multi ? 'risk-high' : '';
+        var rowCls = entraRowCls(appSev(a));
         if (msAcct) pushFinding('Applications', 'critical', a.displayName, 'App accepts personal Microsoft accounts (signInAudience = AzureADandPersonalMicrosoftAccount)');
         else if (multi) pushFinding('Applications', 'high', a.displayName, 'Multi-tenant app registration — usable from any tenant');
         var audBadge = msAcct
@@ -2590,10 +2648,11 @@ async function runCapsEnum() {
     renderFn: function(rows) {
       clearFindings('Conditional Access');
       var html = '';
+      rows = sortBySeverity(rows, capSev, 'displayName');
       rows.forEach(function(p) {
         var disabled  = p.state === 'disabled';
         var reportOnly = p.state === 'enabledForReportingButNotEnforced';
-        var rowCls = disabled ? 'risk-critical' : reportOnly ? 'risk-high' : '';
+        var rowCls = entraRowCls(capSev(p));
         if (disabled) pushFinding('Conditional Access', 'critical', p.displayName, 'CAP is disabled — no enforcement, attacker bypasses the control entirely');
         else if (reportOnly) pushFinding('Conditional Access', 'high', p.displayName, 'CAP is report-only — logs but does not block');
         var state = p.state === 'enabled'
