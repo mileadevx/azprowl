@@ -2001,6 +2001,166 @@ function appDangerousPerms(a) {
 }
 
 /* ════════════════════════════════════════════════════════════════════
+   ENTRA TAB UTILITIES — click-to-detail, selectable rows, per-tab export.
+   Lightweight: one delegated click handler on #sec-entra, one render
+   function dispatching by data-cat, one downloader covering JSON + CSV.
+   ════════════════════════════════════════════════════════════════════ */
+var gGroupsData = [];
+var gDevicesData = [];
+var gAppsData = [];
+var gCapsData = [];
+
+var ENTRA_DATA_ACCESSORS = {
+  users:       function() { return gUsersData || []; },
+  sps:         function() { return gSpsData || []; },
+  groups:      function() { return gGroupsData || []; },
+  roles:       function() { return gRolesData || []; },
+  devices:     function() { return gDevicesData || []; },
+  applications:function() { return gAppsData || []; },
+  caps:        function() { return gCapsData || []; },
+  adminunits:  function() { return gAdminUnitsData || []; },
+  groupowners: function() { return gGroupOwnersData || []; },
+  oauthgrants: function() { return gOAuthGrantsData || []; },
+  tenantpolicy:function() { return [gTenantPolicyData].filter(Boolean); },
+};
+
+window.downloadEntra = function(cat, format) {
+  var rows = (ENTRA_DATA_ACCESSORS[cat] || function() { return []; })();
+  if (!rows || !rows.length) { toast('Nothing to export for ' + cat, 'warn'); return; }
+  var blob, name;
+  if (format === 'csv') {
+    blob = new Blob([toCSV(rows)], { type: 'text/csv' });
+    name = 'azprowl-entra-' + cat + '.csv';
+  } else {
+    blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+    name = 'azprowl-entra-' + cat + '.json';
+  }
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function() { URL.revokeObjectURL(url); }, 250);
+};
+
+function toCSV(rows) {
+  if (!rows.length) return '';
+  // Top-level scalar fields only — nested objects/arrays stringify into
+  // unreadable CSV. Each row's keys vary, so union them.
+  var keys = {};
+  rows.forEach(function(r) {
+    Object.keys(r || {}).forEach(function(k) {
+      var v = r[k];
+      if (typeof v !== 'object' || v === null) keys[k] = true;
+    });
+  });
+  keys = Object.keys(keys);
+  function escCsv(v) {
+    if (v == null) return '';
+    v = String(v).replace(/"/g, '""');
+    return /[,"\n]/.test(v) ? '"' + v + '"' : v;
+  }
+  var lines = [keys.join(',')];
+  rows.forEach(function(r) {
+    lines.push(keys.map(function(k) { return escCsv(r[k]); }).join(','));
+  });
+  return lines.join('\n');
+}
+
+// Click-to-detail: clicking a row reveals an inline expansion below it
+// with the row's full data + cross-cache enrichment (roles for users,
+// dangerous Graph perms for SPs, owners for groups). Single global
+// expansion — click another row to swap, click the same row to collapse.
+var __entraExpandedKey = null;
+
+document.addEventListener('click', function(e) {
+  var tr = e.target.closest('#sec-entra tr[data-row-id]');
+  if (!tr) return;
+  // Don't hijack clicks on action buttons inside the row.
+  if (e.target.closest('button, a, .dlog-copy, .copy-code-btn, [onclick]')) return;
+  var rowId = tr.dataset.rowId;
+  var cat = tr.dataset.cat;
+  var tbody = tr.parentElement;
+  var key = cat + ':' + rowId;
+
+  // Drop any existing expansion + selection in this tbody.
+  tbody.querySelectorAll('tr.entra-detail-row').forEach(function(d) { d.remove(); });
+  tbody.querySelectorAll('tr.entra-row-selected').forEach(function(r) { r.classList.remove('entra-row-selected'); });
+
+  if (__entraExpandedKey === key) { __entraExpandedKey = null; return; }
+
+  __entraExpandedKey = key;
+  tr.classList.add('entra-row-selected');
+
+  var html = entraDetailFor(cat, rowId);
+  if (!html) { __entraExpandedKey = null; tr.classList.remove('entra-row-selected'); return; }
+
+  var detailTr = document.createElement('tr');
+  detailTr.className = 'entra-detail-row';
+  var td = document.createElement('td');
+  td.colSpan = tr.children.length;
+  td.innerHTML = html;
+  detailTr.appendChild(td);
+  tr.after(detailTr);
+});
+
+function entraDetailFor(cat, rowId) {
+  var data = (ENTRA_DATA_ACCESSORS[cat] || function() { return []; })();
+  var row = data.find(function(r) { return r && (r.id === rowId || r.appId === rowId || r.groupId === rowId); });
+  if (!row) return null;
+
+  var html = '<div class="entra-detail-content">';
+  html += '<h4>' + esc(row.displayName || row.userPrincipalName || rowId) + '</h4>';
+
+  // Generic key-value rendering of every scalar field, skip empties.
+  html += '<dl class="entra-detail-kv">';
+  Object.keys(row).forEach(function(k) {
+    var v = row[k];
+    if (v == null || v === '') return;
+    var display;
+    if (Array.isArray(v)) display = v.length ? '<code>' + esc(v.slice(0, 8).join(', ') + (v.length > 8 ? '…' : '')) + '</code>' : '<span class="dim">[empty]</span>';
+    else if (typeof v === 'object') display = '<code title="' + esc(JSON.stringify(v)) + '">{…}</code>';
+    else display = esc(String(v).slice(0, 200));
+    html += '<dt>' + esc(k) + '</dt><dd>' + display + '</dd>';
+  });
+  html += '</dl>';
+
+  // Cross-cache enrichment per category.
+  if (cat === 'users') {
+    var roles = (window.rolesByOid && window.rolesByOid[row.id]) || [];
+    if (roles.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Roles:</span> ' + roles.map(function(r) {
+        return '<span class="entra-badge ' + (r.tier0 ? 'entra-badge-danger' : 'entra-badge-warn') + '">' + esc(r.name) + '</span>';
+      }).join(' ') + '</div>';
+    }
+  } else if (cat === 'sps') {
+    var dangerous = ((typeof gGraphGrantsData !== 'undefined' && gGraphGrantsData) || [])
+      .filter(function(g) { return g.principalId === row.id && DANGEROUS_APP_PERMS[g.appRoleId]; });
+    if (dangerous.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Granted dangerous Graph perms:</span> ' + dangerous.map(function(g) {
+        return '<span class="entra-badge entra-badge-danger">' + esc(DANGEROUS_APP_PERMS[g.appRoleId]) + '</span>';
+      }).join(' ') + '</div>';
+    }
+  } else if (cat === 'groups') {
+    var go = (gGroupOwnersData || []).find(function(x) { return x.groupId === row.id; });
+    if (go && go.owners && go.owners.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Owners:</span> ' + go.owners.map(function(o) {
+        return '<span class="entra-badge entra-badge-accent">' + esc(o.displayName || o.userPrincipalName || o.id) + '</span>';
+      }).join(' ') + '</div>';
+    }
+  } else if (cat === 'applications') {
+    var perms = appDangerousPerms(row);
+    if (perms.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Declares dangerous Graph perms:</span> ' + perms.map(function(p) {
+        return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
+      }).join(' ') + '</div>';
+    }
+  }
+
+  html += '</div>';
+  return html;
+}
+
+/* ════════════════════════════════════════════════════════════════════
    ENTRA PAGE-REFRESH PERSISTENCE
    Page refresh used to nuke every enumeration result — user had to click
    Enumerate All again. Snapshot each fetch-backed tbody's innerHTML +
@@ -2823,7 +2983,7 @@ async function runUsersEnum() {
         var lastShort = last
           ? new Date(last).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
           : '<span class="dim small">—</span>';
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(u.id || '') + '" data-cat="users">' +
           '<td class="mono"><b>' + fmt(u.userPrincipalName) + '</b></td>' +
           '<td>' + fmt(u.displayName) + '</td>' +
           '<td class="dim" title="' + esc(u.jobTitle || '') + '">' + (jobShort ? esc(jobShort) : '<span class="dim">—</span>') + '</td>' +
@@ -2897,7 +3057,7 @@ async function runSpsEnum() {
         if (isEnabledLegacy) {
           pushFinding('Service Principals', 'medium', s.displayName, 'Legacy SP — pre-Graph credentials, often skipped by modern auditing');
         }
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(s.id || '') + '" data-cat="sps">' +
           '<td><b>' + fmt(s.displayName) + '</b></td>' +
           '<td class="mono dim">' + esc((s.appId || '').slice(0, 8)) + (s.appId && s.appId.length > 8 ? '…' : '') + '</td>' +
           '<td class="dim">' + fmt(s.servicePrincipalType) + '</td>' +
@@ -2926,6 +3086,7 @@ async function runGroupsEnum() {
     statusPrefix:  'groups',
     bodyId:        'groupsBody',
     renderFn: function(rows) {
+      gGroupsData = rows;
       clearFindings('Groups');
       var ADMIN_RE = /admin|owner|root|global|priv/i;
 
@@ -2983,7 +3144,7 @@ async function runGroupsEnum() {
         }
         if (isPublicM365) pushFinding('Groups', 'high', g.displayName, 'Public M365 group — joinable without approval', groupExtras);
 
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(g.id || '') + '" data-cat="groups">' +
           '<td><b>' + fmt(g.displayName) + '</b></td>' +
           '<td class="dim">' + esc(typeLabel) + '</td>' +
           '<td><span class="entra-badge-row">' + flagsHtml + '</span></td>' +
@@ -3058,7 +3219,7 @@ async function runRolesEnum() {
         var roleBadge = isTier0
           ? ' <span class="badge badge-red" style="font-size:9px">TIER 0</span>'
           : '';
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(r.id || '') + '" data-cat="roles">' +
           '<td><b>' + fmt(r.displayName) + '</b>' + roleBadge + '</td>' +
           '<td class="dim">' + fmt(r.description) + '</td>' +
           '<td style="white-space:normal">' + members + '</td></tr>';
@@ -3078,6 +3239,7 @@ async function runDevicesEnum() {
     statusPrefix:  'devices',
     bodyId:        'devicesBody',
     renderFn: function(rows) {
+      gDevicesData = rows;
       clearFindings('Devices');
       rows = sortBySeverity(rows, deviceSev, 'displayName');
       var html = '';
@@ -3086,7 +3248,7 @@ async function runDevicesEnum() {
         var unmanaged    = d.isManaged === false;
         var rowCls = entraRowCls(deviceSev(d));
         if (nonCompliant) pushFinding('Devices', 'high', d.displayName, 'Non-compliant device with active directory presence — Intune policy violations + still trusted');
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(d.id || '') + '" data-cat="devices">' +
           '<td><b>' + fmt(d.displayName) + '</b></td>' +
           '<td class="dim">' + fmt(d.operatingSystem) + '</td>' +
           '<td class="dim">' + fmt(d.operatingSystemVersion) + '</td>' +
@@ -3110,6 +3272,7 @@ async function runAppsEnum() {
     statusPrefix:  'apps',
     bodyId:        'appsBody',
     renderFn: function(rows) {
+      gAppsData = rows;
       clearFindings('Applications');
       rows = sortBySeverity(rows, appSev, 'displayName');
       var html = '';
@@ -3157,7 +3320,7 @@ async function runAppsEnum() {
               dangerous.length + ' dangerous perm' + (dangerous.length === 1 ? '' : 's') +
             '</span>'
           : '';
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(a.id || '') + '" data-cat="applications">' +
           '<td><b>' + fmt(a.displayName) + '</b>' + dangerBadge + '</td>' +
           '<td class="mono dim">' + esc((a.appId || '').slice(0, 8)) + (a.appId && a.appId.length > 8 ? '…' : '') + '</td>' +
           '<td>' + audBadge + '</td>' +
@@ -3180,6 +3343,7 @@ async function runCapsEnum() {
     statusPrefix:  'caps',
     bodyId:        'capsBody',
     renderFn: function(rows) {
+      gCapsData = rows;
       clearFindings('Conditional Access');
       var html = '';
       rows = sortBySeverity(rows, capSev, 'displayName');
@@ -3200,7 +3364,7 @@ async function runCapsEnum() {
           ? p.conditions.applications.includeApplications.join(', ') : '—';
         var grant = (p.grantControls && p.grantControls.builtInControls)
           ? p.grantControls.builtInControls.join(', ') : '—';
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(p.id || '') + '" data-cat="caps">' +
           '<td><b>' + fmt(p.displayName) + '</b></td>' +
           '<td>' + state + '</td>' +
           '<td class="dim" style="max-width:160px">' + esc(incUsers.substring(0,80)) + '</td>' +
@@ -3237,7 +3401,7 @@ async function runAdminUnitsEnum() {
         var visBadge = u.visibility === 'HiddenMembership'
           ? '<span class="entra-badge entra-badge-warn">hidden</span>'
           : esc(u.visibility || '—');
-        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' data-row-id="' + esc(u.id || '') + '" data-cat="adminunits">' +
           '<td><b>' + fmt(u.displayName) + '</b></td>' +
           '<td class="dim">' + esc(type) + '</td>' +
           '<td>' + visBadge + '</td>' +

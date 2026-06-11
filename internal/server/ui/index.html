@@ -953,6 +953,8 @@
       <div class="entra-tab-pane" data-entra-pane="users">
         <div class="toolbar">
           <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('users','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('users','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap entra-table-wrap">
           <table class="entra-users-table">
@@ -976,6 +978,8 @@
       <div class="entra-tab-pane" data-entra-pane="sps">
         <div class="toolbar">
           <input type="search" id="spsSearch" placeholder="Filter..." oninput="filterTable('spsBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('sps','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('sps','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -989,6 +993,8 @@
       <div class="entra-tab-pane" data-entra-pane="groups">
         <div class="toolbar">
           <input type="search" id="groupsSearch" placeholder="Filter by name / oid / rule…" oninput="filterTable('groupsBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('groups','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('groups','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap entra-table-wrap">
           <table class="entra-users-table">
@@ -1010,6 +1016,8 @@
       <div class="entra-tab-pane" data-entra-pane="roles">
         <div class="toolbar">
           <input type="search" id="rolesSearch" placeholder="Filter..." oninput="filterTable('rolesBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('roles','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('roles','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1023,6 +1031,8 @@
       <div class="entra-tab-pane" data-entra-pane="applications">
         <div class="toolbar">
           <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('applications','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('applications','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1036,6 +1046,8 @@
       <div class="entra-tab-pane" data-entra-pane="devices">
         <div class="toolbar">
           <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('devices','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('devices','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1049,6 +1061,8 @@
       <div class="entra-tab-pane" data-entra-pane="caps">
         <div class="toolbar">
           <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('caps','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('caps','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="tbl-wrap">
           <table>

@@ -657,7 +657,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   flex-shrink: 0;
+  /* Default hidden — only the .status.running variant unhides it. Before
+     this, the spinner spun whenever its parent .status was visible OR
+     even when invisible (animation keeps running), and on page reload
+     the entraStatus spinner stayed visible until showStatus fired. */
+  display: none;
 }
+.status.running .spinner { display: inline-block; }
 
 /* ───── Log panel ───── */
 .log-meta { font-size: var(--fs-sm); color: var(--color-fg-dim); }
@@ -1356,6 +1362,62 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
    it's a state cue (e.g. disabled-account, unmanaged-device) not a
    severity highlight. */
 #sec-entra tbody tr.entra-low { opacity: 0.65; }
+
+/* Click-to-detail support — selectable row + inline expansion. Single
+   delegated click handler in app.js toggles .entra-row-selected on the
+   clicked tr and injects a sibling .entra-detail-row with key/value
+   data + cross-cache enrichment. */
+#sec-entra tbody tr[data-row-id] { cursor: pointer; }
+#sec-entra tbody tr.entra-row-selected {
+  background: rgba(83, 155, 245, 0.08) !important;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+#sec-entra tbody tr.entra-detail-row td {
+  background: var(--color-bg-1);
+  padding: 12px 16px !important;
+  border-bottom: 1px solid var(--color-border);
+}
+#sec-entra .entra-detail-content h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+#sec-entra .entra-detail-kv {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 3px 16px;
+  font-size: 11px;
+  margin: 0;
+}
+#sec-entra .entra-detail-kv dt {
+  color: var(--color-fg-dim);
+  font-weight: 600;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+#sec-entra .entra-detail-kv dd {
+  margin: 0;
+  word-break: break-word;
+  color: var(--color-fg);
+}
+#sec-entra .entra-detail-kv code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--color-bg-2);
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: var(--color-fg-2);
+}
+#sec-entra .entra-detail-meta {
+  margin-top: 10px;
+  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+#sec-entra .entra-detail-meta .entra-badge { margin: 0; }
 
 /* Status line for the Entra page — sits between page-title and the
    summary strip. Was crammed into .page-title alongside title +
