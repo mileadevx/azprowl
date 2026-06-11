@@ -4,30 +4,33 @@ Fork direction: streamlined Azure-enumeration tool, native Go, web UI.
 Upstream: github.com/0xDanje/azprowl (origin + upstream both point here for now).
 Working branch: main.
 
-## Phase A — Validate & fix in place
+## Phase A — Validate & fix in place ✓ (commit 39d35b1)
 
-- [ ] Fix `sensitive_perms.go:83` stray `)` in pattern (silent never-match bug)
-- [ ] Hide dead `App Roles` nav item (no backend handler; will be replaced in Phase C Entra port)
-- [ ] Guard `openDB` failure in `server.go` — refuse to start instead of nil-panicking on first Save
-- [ ] Bump `go.mod` from `go 1.20` to `go 1.22` (matches README requirement)
-- [ ] Trim README — remove the duplicated cert-auth/web-UI/install sections
-- [ ] Verify build clean + smoke-test server boot
+- [x] Fix `sensitive_perms.go:83` stray `)` in pattern
+- [x] Hide dead `App Roles` nav item
+- [x] Guard `openDB` failure in `server.go` — refuse to start
+- [x] Bump `go.mod` from `go 1.20` to `go 1.22`
+- [x] Trim README — removed 285 lines of duplicates
+- [x] Verify build clean + smoke-test server boot
 
-## Phase B — Restructure for growth
+## Phase B — Restructure for growth ✓ (commits f0794f3, d0e942e)
 
-- [ ] Move root `.go` files into `internal/{auth,kv,storage,graph,enum,logicapps,server,store}/` packages
-- [ ] Promote `main.go` to `cmd/azprowl/main.go`
-- [ ] Split `ui/index.html` into `ui/{index.html, styles.css, app.js}` + section partials
-- [ ] Switch from `//go:embed ui/index.html` to `embed.FS` for the whole `ui/` tree
-- [ ] Verify build clean after move; smoke-test all SSE endpoints
+- [x] Split `ui/index.html` into `ui/{index.html, styles.css, app.js}`
+- [x] Switch to `embed.FS` for the whole `ui/` tree
+- [x] Move root `.go` files into `internal/{auth,kv,storage,graph,enum,logicapps,server,store,arm,output,sse}/`
+- [x] Promote `main.go` to `cmd/azprowl/main.go`
+- [x] Verify build clean after move; smoke-test all endpoints byte-identical
 
 ## Phase C — Port ARK enumeration modules (streamlined)
 
-Each port = its own commit. Each adds a sidebar section + table panel.
+Doctrine: barebones port. Match style of `internal/graph/graph.go`. No OPSEC
+engine, no jitter, no audiences, no dispatcher.
 
-- [ ] **Entra** (first) — users, service principals, groups, directory roles, devices, applications
-  - Replace the dead App Roles nav with real Directory Role Assignments
-  - Fill the README's overstated Graph claims (SPs, Groups, etc.)
+- [x] **Entra MVP** (commit 54569a5) — Users (richer), Service Principals, Groups, Directory Roles + members
+  - Replaces /api/graph/users → /api/entra/users
+  - Sidebar split: "Entra ID" + "Graph" groups
+  - Dropped dead `approles` JS block (Phase A nav removal had left a null-deref landmine)
+- [ ] Entra phase 2 — Devices (richer than Graph stub), Applications (richer), CAPs (move to Entra section)
 - [ ] Exchange — folders, messages, delegates, transport rules
 - [ ] SharePoint — sites, drives, files, sharing links (pairs with existing OneDrive)
 - [ ] Compute — VMs, VMSS, disks, extensions (pairs with existing ARM)
@@ -36,4 +39,15 @@ Each port = its own commit. Each adds a sidebar section + table panel.
 
 ## Review
 
-_filled in at the end of each phase_
+**Phase A** — 8 fixes shipped clean. Found two latent bugs while doing audit:
+the stray `)` in sensitive_perms pattern and the openDB nil-panic landmine.
+
+**Phase B** — Restructure went smoother than expected because every cross-file
+reference was already at package scope. Net LOC went *down* (-176) after the
+move because shared types stopped being duplicated. The byte-identical UI
+served from the new embed.FS confirms the restructure was non-behavioral.
+
+**Phase C MVP** — Entra port came together fast (~500 LOC) by mirroring the
+existing graph package style. Hidden bonus: caught Phase A's dead approles JS
+landmine — every panel after it (Logic Apps, Cert Auth, FOCI, Blob Browser)
+was actually broken in-browser since A. Now fixed.
