@@ -2175,6 +2175,43 @@ function renderInteresting() {
     });
   }
 
+  // ── Tenant-wide OAuth grants ────────────────────────────
+  // ARK-style columns: Client / Resource / Scope / Consent
+  // Source: critical OAuth2 grants pushed by runOAuthGrantsEnum (the
+  // AllPrincipals + dangerous-scope set). These are tenant-wide consents
+  // — every user already has the surface — and deserve their own callout
+  // separate from the Shadow Admins composite.
+  var dangerGrants = (gFindings['OAuth2 Grants'] || [])
+    .filter(function(f) { return f.severity === 'critical' || f.severity === 'high'; });
+  if (dangerGrants.length) {
+    sections.push({
+      id: 'oauth-grants',
+      title: 'Tenant-wide OAuth grants',
+      subtitle: 'delegated consents with dangerous scope — every user inherits the surface when consentType = AllPrincipals',
+      headers: ['Client', 'Resource', 'Scope', 'Consent'],
+      rows: dangerGrants.map(function(f) {
+        var raw = f.rawGrant || {};
+        var consent = raw.consentType === 'AllPrincipals'
+          ? '<span class="entra-badge entra-badge-danger">all principals</span>'
+          : '<span class="entra-badge">' + esc(raw.consentType || '—') + '</span>';
+        var clientLabel   = typeof labelOrGuid === 'function' ? labelOrGuid(raw.clientId)   : esc(raw.clientId || '');
+        var resourceLabel = typeof labelOrGuid === 'function' ? labelOrGuid(raw.resourceId) : esc(raw.resourceId || '');
+        var scope = raw.scope || '';
+        var scopeShort = scope.length > 90 ? scope.slice(0, 90) + '…' : scope;
+        return {
+          rowCls: 'risk-' + f.severity,
+          cells: [
+            clientLabel,
+            resourceLabel,
+            '<span class="mono small" title="' + esc(scope) + '">' + esc(scopeShort) + '</span>',
+            consent,
+          ],
+          searchText: (raw.scope || '') + ' ' + (raw.consentType || '') + ' ' + (raw.clientId || '') + ' ' + (raw.resourceId || ''),
+        };
+      }),
+    });
+  }
+
   // ── Shadow admins (composite) ───────────────────────────
   // ARK columns: Kind / Principal / Capability / Why
   // Composite of every non-role privilege path the data surfaces:
@@ -2993,12 +3030,18 @@ async function runOAuthGrantsEnum() {
         var consent = g.consentType === 'AllPrincipals'
           ? '<span class="entra-badge entra-badge-danger">all principals</span>'
           : '<span class="entra-badge">' + esc(g.consentType || '—') + '</span>';
+        // Resolve a readable name for the client so Most Interesting >
+        // Tenant-wide OAuth grants doesn't render a raw GUID as the
+        // "name" key — falls back to the GUID if no name is cached yet.
+        var clientName = (typeof spNameById === 'function' && spNameById(g.clientId)) || g.clientId;
         if (sev === 'critical') {
-          pushFinding('OAuth2 Grants', 'critical', g.clientId,
-            'AllPrincipals grant of ' + (g.scope || '').slice(0, 60) + ' — tenant-wide dangerous scope');
+          pushFinding('OAuth2 Grants', 'critical', clientName,
+            'AllPrincipals grant of ' + (g.scope || '').slice(0, 60) + ' — tenant-wide dangerous scope',
+            { rawGrant: g });
         } else if (sev === 'high') {
-          pushFinding('OAuth2 Grants', 'high', g.clientId,
-            'Dangerous scope: ' + (g.scope || '').slice(0, 60));
+          pushFinding('OAuth2 Grants', 'high', clientName,
+            'Dangerous scope: ' + (g.scope || '').slice(0, 60),
+            { rawGrant: g });
         }
         var scopeShort = (g.scope || '').length > 90 ? (g.scope || '').slice(0, 90) + '…' : (g.scope || '—');
         // Pull readable names out of the SP / Users caches when available
