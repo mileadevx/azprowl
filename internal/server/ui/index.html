@@ -35,9 +35,6 @@
     <div class="nav-item active" data-section="tokens">
       <span class="nav-icon">&#128273;</span><span>Tokens</span><span class="nav-key">1</span>
     </div>
-    <div class="nav-item" data-section="foci">
-      <span class="nav-icon">&#128257;</span><span>FOCI Exchange</span><span class="nav-key">2</span>
-    </div>
 
     <div class="nav-section">Identity</div>
     <div class="nav-item" data-section="entra">
@@ -146,31 +143,106 @@
             <ul class="identity-rows" id="tokenRows"></ul>
           </section>
 
-          <!-- MIDDLE: JWT inspector for the locally-selected row -->
+          <!-- MIDDLE: detail panel for the locally-selected row -->
           <section class="identities-detail">
-            <header class="panel-head"><h2>JWT Inspector</h2></header>
+            <header class="panel-head">
+              <h2>Selected Token</h2>
+              <div class="id-tabs" id="detailTabs" style="display:none">
+                <button class="id-tab id-tab-on" data-detail-tab="info">Info</button>
+                <button class="id-tab" data-detail-tab="jwt">JWT</button>
+                <button class="id-tab" data-detail-tab="foci">FOCI Exchange</button>
+              </div>
+            </header>
             <div class="detail-body">
               <div id="jwtEmptyState" class="empty-detail">Click a token on the left to inspect.</div>
-              <div id="jwtBody" style="display:none">
-                <div class="tabs" id="jwtTabs">
-                  <button class="tab-btn active" data-tab="jwtRaw">Raw</button>
-                  <button class="tab-btn" data-tab="jwtDecoded">Decoded</button>
+              <div id="detailBody" style="display:none">
+
+                <!-- INFO pane: token metadata -->
+                <div class="detail-pane active" data-detail-pane="info">
+                  <div class="kv-grid" id="infoKv"></div>
                 </div>
-                <div class="tab-pane active" id="jwtRaw">
-                  <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
-                    <span style="font-size:12px;color:var(--color-fg-dim)">Access Token</span>
-                    <button class="btn-ghost btn-sm" onclick="copyJWT('access')">&#128203; Copy</button>
+
+                <!-- JWT pane: raw + decoded -->
+                <div class="detail-pane" data-detail-pane="jwt">
+                  <div class="tabs" id="jwtTabs">
+                    <button class="tab-btn active" data-tab="jwtRaw">Raw</button>
+                    <button class="tab-btn" data-tab="jwtDecoded">Decoded</button>
                   </div>
-                  <div class="jwt-box" id="jwtRawAccess"></div>
-                  <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
-                    <span style="font-size:12px;color:var(--color-fg-dim)">Refresh Token</span>
-                    <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">&#128203; Copy</button>
+                  <div class="tab-pane active" id="jwtRaw">
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+                      <span style="font-size:12px;color:var(--color-fg-dim)">Access Token</span>
+                      <button class="btn-ghost btn-sm" onclick="copyJWT('access')">&#128203; Copy</button>
+                    </div>
+                    <div class="jwt-box" id="jwtRawAccess"></div>
+                    <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
+                      <span style="font-size:12px;color:var(--color-fg-dim)">Refresh Token</span>
+                      <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">&#128203; Copy</button>
+                    </div>
+                    <div class="jwt-box" id="jwtRawRefresh"></div>
                   </div>
-                  <div class="jwt-box" id="jwtRawRefresh"></div>
+                  <div class="tab-pane" id="jwtDecoded">
+                    <div class="jwt-box" id="jwtDecodedBox"></div>
+                  </div>
                 </div>
-                <div class="tab-pane" id="jwtDecoded">
-                  <div class="jwt-box" id="jwtDecodedBox"></div>
+
+                <!-- FOCI pane: exchange form, source = currently selected row -->
+                <div class="detail-pane" data-detail-pane="foci">
+                  <p style="font-size:12px;color:var(--color-fg-dim);margin-bottom:12px">
+                    Source = the token selected on the left. Pick a target client ID + scope to
+                    derive a new access token using the family-of-client-IDs trick.
+                  </p>
+                  <form id="fociForm" autocomplete="off">
+                    <div class="form-grid">
+                      <div class="field full">
+                        <label>Target Client ID <em>*</em></label>
+                        <select id="fociClientId">
+                          <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
+                          <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
+                          <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
+                          <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (ab9b8c07)</option>
+                          <option value="57fcbcfa-7cee-4eb1-8b25-12d2030b4ee0">Teams (57fcbcfa)</option>
+                          <option value="custom">Custom&hellip;</option>
+                        </select>
+                      </div>
+                      <div class="field full" id="fociCustomClientIdField" style="display:none">
+                        <label>Custom Client ID <em>*</em></label>
+                        <input type="text" id="fociCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                      </div>
+                      <div class="field full">
+                        <label>Scope <em>*</em></label>
+                        <select id="fociScopePreset" onchange="fociScopePresetChange()">
+                          <option value="https://management.azure.com/.default offline_access">Azure Management</option>
+                          <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph</option>
+                          <option value="https://vault.azure.net/.default offline_access">Key Vault</option>
+                          <option value="https://storage.azure.com/.default offline_access">Azure Storage</option>
+                          <option value="custom">Custom&hellip;</option>
+                        </select>
+                      </div>
+                      <div class="field full" id="fociCustomScopeField" style="display:none">
+                        <label>Custom Scope</label>
+                        <input type="text" id="fociCustomScope" placeholder="https://resource.azure.com/.default" spellcheck="false">
+                      </div>
+                      <div class="field full">
+                        <label>Label (optional)</label>
+                        <input type="text" id="fociLabel" placeholder="e.g. arm-token-from-graph" spellcheck="false">
+                      </div>
+                    </div>
+                    <div class="actions">
+                      <button type="submit" class="btn-primary" id="fociExchangeBtn">&#128257; Exchange Token</button>
+                      <span class="status" id="fociStatus"><span class="spinner"></span><span id="fociStatusText"></span></span>
+                    </div>
+                  </form>
+
+                  <div id="fociResultCard" style="display:none;margin-top:16px;padding:12px;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:6px">
+                    <div style="font-size:12px;font-weight:600;color:var(--color-ok);margin-bottom:8px">&#10003; New Token Saved</div>
+                    <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px;margin-bottom:8px"></div>
+                    <div style="display:flex;gap:8px;align-items:center;font-size:12px">
+                      <span>Expires in <span id="fociExpiresIn"></span></span>
+                      <button class="btn-ghost btn-sm" onclick="fociCopyToken()" style="margin-left:auto">&#128203; Copy Access Token</button>
+                    </div>
+                  </div>
                 </div>
+
               </div>
             </div>
           </section>
@@ -877,78 +949,6 @@
     </div>
 
     <!-- ═══════════════════════════════════ FOCI ═══════════════════════════════════════════ -->
-    <div class="section" id="sec-foci">
-      <div class="page-title">&#128257; FOCI Token Exchange</div>
-      <div class="card">
-        <div class="card-header"><h2>Exchange Refresh Token</h2></div>
-        <div class="card-body">
-          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Use a stored refresh token with a different client ID to obtain a new access token scoped to a different resource (Family of Client IDs).</p>
-          <form id="fociForm" autocomplete="off">
-            <p style="font-size:13px;color:var(--color-fg-dim);margin-bottom:12px">Source refresh token = the currently <strong>active token</strong> (set on the Tokens page).</p>
-            <div class="form-grid">
-              <div class="field">
-                <label>Target Client ID <em>*</em></label>
-                <select id="fociClientId">
-                  <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
-                  <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
-                  <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
-                  <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (ab9b8c07)</option>
-                  <option value="57fcbcfa-7cee-4eb1-8b25-12d2030b4ee0">Teams (57fcbcfa)</option>
-                  <option value="custom">Custom…</option>
-                </select>
-              </div>
-              <div class="field" id="fociCustomClientIdField" style="display:none">
-                <label>Custom Client ID <em>*</em></label>
-                <input type="text" id="fociCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-              </div>
-              <div class="field full">
-                <label>Scope <em>*</em></label>
-                <select id="fociScopePreset" onchange="fociScopePresetChange()">
-                  <option value="https://management.azure.com/.default offline_access">Azure Management</option>
-                  <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph</option>
-                  <option value="https://vault.azure.net/.default offline_access">Key Vault</option>
-                  <option value="https://storage.azure.com/.default offline_access">Azure Storage</option>
-                  <option value="custom">Custom…</option>
-                </select>
-              </div>
-              <div class="field full" id="fociCustomScopeField" style="display:none">
-                <label>Custom Scope</label>
-                <input type="text" id="fociCustomScope" placeholder="https://resource.azure.com/.default" spellcheck="false">
-              </div>
-              <div class="field full">
-                <label>Label (optional)</label>
-                <input type="text" id="fociLabel" placeholder="e.g. arm-token-from-graph" spellcheck="false">
-              </div>
-            </div>
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="fociExchangeBtn">&#128257; Exchange Token</button>
-              <span class="status" id="fociStatus"><span class="spinner"></span><span id="fociStatusText"></span></span>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <!-- Result card (hidden until exchange succeeds) -->
-      <div class="card" id="fociResultCard" style="display:none;margin-top:16px">
-        <div class="card-header"><h2>&#10003; New Token</h2></div>
-        <div class="card-body">
-          <div class="form-grid">
-            <div class="field" style="grid-column:1/-1">
-              <label>Access Token (preview)</label>
-              <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px"></div>
-            </div>
-            <div class="field">
-              <label>Expires In</label>
-              <div id="fociExpiresIn" style="font-size:13px;padding:4px 0"></div>
-            </div>
-          </div>
-          <div class="actions" style="margin-top:8px">
-            <button class="btn-ghost" onclick="fociCopyToken()">&#128203; Copy Access Token</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
   </div><!-- .content -->
 </div><!-- .app -->
 

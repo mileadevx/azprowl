@@ -360,6 +360,19 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
+  // Detail panel inner tabs (Info / JWT / FOCI Exchange) on the Tokens page.
+  document.querySelectorAll('.id-tab[data-detail-tab]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var target = btn.getAttribute('data-detail-tab');
+      document.querySelectorAll('.id-tab[data-detail-tab]').forEach(function(b) {
+        b.classList.toggle('id-tab-on', b === btn);
+      });
+      document.querySelectorAll('.detail-pane').forEach(function(p) {
+        p.classList.toggle('active', p.getAttribute('data-detail-pane') === target);
+      });
+    });
+  });
+
   // Entra ID sub-tabs (mirrors ARK sv-fn-tabs).
   document.querySelectorAll('.sv-ftab[data-entra-tab]').forEach(function(btn) {
     btn.addEventListener('click', function() {
@@ -571,18 +584,42 @@ function decodeJWTPart(b64url) {
 
 window.renderJWT = function() {
   var t = jwtSelectedId ? storedTokens.find(function(x) { return x.id === jwtSelectedId; }) : null;
-  var empty = document.getElementById('jwtEmptyState');
-  var body  = document.getElementById('jwtBody');
+  var empty       = document.getElementById('jwtEmptyState');
+  var body        = document.getElementById('detailBody');
+  var detailTabs  = document.getElementById('detailTabs');
 
   if (!t) {
-    if (empty) empty.style.display = '';
-    if (body)  body.style.display  = 'none';
+    if (empty)      empty.style.display      = '';
+    if (body)       body.style.display       = 'none';
+    if (detailTabs) detailTabs.style.display = 'none';
     return;
   }
 
-  if (empty) empty.style.display = 'none';
-  if (body)  body.style.display  = '';
+  if (empty)      empty.style.display      = 'none';
+  if (body)       body.style.display       = '';
+  if (detailTabs) detailTabs.style.display = '';
 
+  // ── Info pane ────────────────────────────────────────────
+  var info = document.getElementById('infoKv');
+  if (info) {
+    var expStr = '(no expiry)';
+    if (t.expiresAt) {
+      var d = new Date(t.expiresAt);
+      var ms = d.getTime() - Date.now();
+      expStr = d.toLocaleString() + (ms < 0
+        ? ' (EXPIRED)'
+        : ' (' + Math.round(ms/60000) + 'm left)');
+    }
+    info.innerHTML =
+      '<dt>Label</dt><dd>' + esc(t.label || 'unknown') + '</dd>' +
+      '<dt>ID</dt><dd>' + esc(t.id || '') + '</dd>' +
+      '<dt>Tenant ID</dt><dd>' + esc(t.tenantId || '') + '</dd>' +
+      '<dt>Client ID</dt><dd>' + esc(t.clientId || '') + '</dd>' +
+      '<dt>Scopes</dt><dd>' + esc(t.scopes || '') + '</dd>' +
+      '<dt>Expires</dt><dd>' + esc(expStr) + '</dd>';
+  }
+
+  // ── JWT pane ─────────────────────────────────────────────
   var rawAccess  = document.getElementById('jwtRawAccess');
   var rawRefresh = document.getElementById('jwtRawRefresh');
   var decoded    = document.getElementById('jwtDecodedBox');
@@ -1481,8 +1518,8 @@ window.fociCopyToken = function() {
 
 document.getElementById('fociForm').addEventListener('submit', async function(e) {
   e.preventDefault();
-  var tokenId = window.azpToken.getActiveId();
-  if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
+  var tokenId = jwtSelectedId;
+  if (!tokenId) { toast('Pick a token in the list on the left to use as source.', 'warn'); return; }
 
   var clientId = document.getElementById('fociClientId').value === 'custom'
     ? document.getElementById('fociCustomClientId').value.trim()

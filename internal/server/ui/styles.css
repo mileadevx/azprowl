@@ -856,6 +856,71 @@ a.tbl-link:hover { text-decoration: underline; }
   padding: 0.85rem 1rem 1rem;
 }
 
+/* Detail panel header strip — h2 on the left, id-tabs on the right. */
+.identities-detail .panel-head {
+  align-items: center;
+}
+
+/* Inner tab buttons (Info / JWT / FOCI Exchange) — slim chip style. */
+.id-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.id-tab {
+  padding: 3px 10px;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), color var(--trans-fast), border-color var(--trans-fast);
+}
+
+.id-tab:hover {
+  background: var(--color-bg-3);
+  color: var(--color-fg);
+}
+
+.id-tab-on {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: var(--fw-bold);
+}
+
+.detail-pane { display: none; }
+.detail-pane.active { display: block; }
+
+/* Key-value grid used in the Info pane. */
+.kv-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  font-size: 12px;
+}
+
+.kv-grid dt {
+  color: var(--color-fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 600;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+
+.kv-grid dd {
+  color: var(--color-fg);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
 .empty-detail {
   display: flex;
   flex-direction: column;
