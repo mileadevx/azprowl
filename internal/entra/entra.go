@@ -163,7 +163,9 @@ func ListServicePrincipals(accessToken string) ([]ServicePrincipal, error) {
 // ── Groups ────────────────────────────────────────────────────────────────────
 
 // Group is an Entra ID group. GroupTypes containing "Unified" → M365 group,
-// otherwise Security or Distribution per MailEnabled/SecurityEnabled.
+// "DynamicMembership" → dynamic group (rule-driven). MembershipRule is the
+// expression that auto-assigns members and is the high-signal column for
+// privesc analysis.
 type Group struct {
 	ID                    string   `json:"id"`
 	DisplayName           string   `json:"displayName"`
@@ -172,6 +174,7 @@ type Group struct {
 	MailEnabled           *bool    `json:"mailEnabled"`
 	SecurityEnabled       *bool    `json:"securityEnabled"`
 	GroupTypes            []string `json:"groupTypes"`
+	MembershipRule        string   `json:"membershipRule"`
 	Visibility            string   `json:"visibility"`
 	OnPremisesSyncEnabled *bool    `json:"onPremisesSyncEnabled"`
 	CreatedDateTime       string   `json:"createdDateTime"`
@@ -184,7 +187,7 @@ type groupPage struct {
 
 // ListGroups enumerates all groups in the tenant.
 func ListGroups(accessToken string) ([]Group, error) {
-	url := base + "/groups?$select=id,displayName,description,mail,mailEnabled,securityEnabled,groupTypes,visibility,onPremisesSyncEnabled,createdDateTime&$top=999"
+	url := base + "/groups?$select=id,displayName,description,mail,mailEnabled,securityEnabled,groupTypes,membershipRule,visibility,onPremisesSyncEnabled,createdDateTime&$top=999"
 	var all []Group
 	for url != "" {
 		var page groupPage

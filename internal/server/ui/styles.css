@@ -1324,6 +1324,89 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-entra thead th { padding: 4px 8px; font-size: 10px; }
 #sec-entra tbody td { padding: 3px 8px; line-height: 1.3; }
 #sec-entra .badge { font-size: 9px; padding: 1px 5px; }
+
+/* ───── ARK entra-* row tints + badges (ported from ARK frontend) ─────
+   The whole Entra page used to mix .risk-critical / -high (faint bg
+   tint) with no border accent — rows didn't stand out at a glance.
+   ARK uses a coloured rail on the left edge plus a soft bg tint, and
+   the first-cell text shifts to the severity colour. Much sharper. */
+#sec-entra tbody tr.entra-critical {
+  background: var(--color-danger-bg);
+  border-left: 3px solid var(--color-danger);
+  box-shadow: inset 0 0 12px rgba(229, 83, 75, 0.08);
+}
+#sec-entra tbody tr.entra-critical td:first-child {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+#sec-entra tbody tr.entra-high {
+  background: var(--color-warn-bg);
+  border-left: 3px solid var(--color-warn);
+}
+#sec-entra tbody tr.entra-high td:first-child {
+  color: var(--color-warn);
+  font-weight: 500;
+}
+
+/* Same coloured rail for the existing risk-* rows so the older code
+   paths (Users/SPs/Roles/Devices/Apps still using risk-critical etc.)
+   inherit the new look without a rewrite of every renderFn. */
+#sec-entra tbody tr.risk-critical {
+  background: var(--color-danger-bg);
+  border-left: 3px solid var(--color-danger);
+}
+#sec-entra tbody tr.risk-critical td:first-child {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+#sec-entra tbody tr.risk-high {
+  background: var(--color-warn-bg);
+  border-left: 3px solid var(--color-warn);
+}
+#sec-entra tbody tr.risk-high td:first-child {
+  color: var(--color-warn);
+  font-weight: 500;
+}
+#sec-entra tbody tr.risk-disabled td { opacity: 0.55; }
+
+/* ARK-style entra badges. Used by the Groups Flags column and other
+   tables that need compact "this row has property X" pills. Three
+   variants: accent (neutral info), warn (notable), danger (alarm). */
+#sec-entra .entra-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-left: 4px;
+  background: var(--color-bg-3);
+  color: var(--color-fg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-xs);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#sec-entra .entra-badge:first-child { margin-left: 0; }
+#sec-entra .entra-badge-accent {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+#sec-entra .entra-badge-warn {
+  background: var(--color-warn-bg);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+}
+#sec-entra .entra-badge-danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+#sec-entra .entra-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
 .entra-interesting-table tbody tr:last-child td { border-bottom: none; }
 .entra-interesting-table tbody tr.risk-critical { background: rgba(229, 83, 75, 0.08); }
 .entra-interesting-table tbody tr.risk-high     { background: rgba(198, 144, 38, 0.08); }

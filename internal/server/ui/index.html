@@ -968,15 +968,23 @@
         </div>
       </div>
 
-      <!-- GROUPS -->
+      <!-- GROUPS (mirrors ARK GroupsTable: Display name / Type / Flags / Membership rule / Description) -->
       <div class="entra-tab-pane" data-entra-pane="groups">
         <div class="toolbar">
-          <input type="search" id="groupsSearch" placeholder="Filter..." oninput="filterTable('groupsBody',this.value)">
+          <input type="search" id="groupsSearch" placeholder="Filter by name / oid / rule…" oninput="filterTable('groupsBody',this.value)">
           <span class="count-badge" id="groupsCount">0 results</span>
         </div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>Display Name</th><th>Description</th><th>Kind</th><th>Mail</th><th>Visibility</th><th>Synced</th><th>Created</th></tr></thead>
+        <div class="tbl-wrap entra-table-wrap">
+          <table class="entra-users-table">
+            <thead>
+              <tr>
+                <th>Display name</th>
+                <th style="width:90px">Type</th>
+                <th>Flags</th>
+                <th>Membership rule</th>
+                <th>Description</th>
+              </tr>
+            </thead>
             <tbody id="groupsBody"></tbody>
           </table>
         </div>

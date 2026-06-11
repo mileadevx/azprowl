@@ -1756,6 +1756,61 @@ var SEV_BADGE = {
 // finish out-of-order in the parallel allSettled.
 var INTERESTING_ORDER = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Applications', 'Devices', 'Conditional Access'];
 
+// Row-rank helpers used by the per-tab sorters so high-signal rows float
+// to the top. Higher = more interesting. Each tab's sorter calls into
+// the right helper and falls back to alpha on the display field.
+function userRiskRank(u) {
+  var roles = (window.rolesByOid && window.rolesByOid[u.id]) || [];
+  var tier0 = roles.some(function(r) { return r.tier0; });
+  var guest = u.userType === 'Guest';
+  var disabled = u.accountEnabled === false;
+  var last = u.signInActivity && u.signInActivity.lastSignInDateTime;
+  var dormant = last && (Date.now() - new Date(last).getTime()) / 86400000 >= 90;
+  if (tier0 && guest)              return 100;  // critical
+  if (tier0 && u.onPremisesSyncEnabled === true) return 95;
+  if (tier0 && disabled)           return 80;
+  if (tier0 && dormant)            return 70;
+  if (tier0)                       return 50;
+  if (guest && roles.length > 0)   return 40;
+  if (guest)                       return 20;
+  if (disabled)                    return 5;
+  return 0;
+}
+function spRiskRank(s) {
+  var riskyReply = (s.replyUrls || []).some(function(u) {
+    u = String(u).toLowerCase();
+    return u.indexOf('localhost') >= 0 || u.indexOf('*') >= 0 ||
+           u.indexOf('.azurewebsites.net') >= 0 ||
+           (u.indexOf('http://') === 0 && u.indexOf('http://localhost') !== 0);
+  });
+  var enabled = s.accountEnabled !== false;
+  var external = s.appOwnerOrganizationId && s.appOwnerOrganizationId !== 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+  var mt = s.signInAudience === 'AzureADMultipleOrgs' || s.signInAudience === 'AzureADandPersonalMicrosoftAccount';
+  if (riskyReply && enabled)         return 100;
+  if (mt && external && enabled)     return 80;
+  if (s.servicePrincipalType === 'Legacy' && enabled) return 30;
+  if (!enabled)                       return 0;
+  return 10;
+}
+function appRiskRank(a) {
+  if (a.signInAudience === 'AzureADandPersonalMicrosoftAccount') return 100;
+  if (a.signInAudience === 'AzureADMultipleOrgs') return 50;
+  return 0;
+}
+function deviceRiskRank(d) {
+  if (d.isCompliant === false) return 50;
+  if (d.isManaged === false)   return 5;
+  return 0;
+}
+function roleRiskRank(r) {
+  var tier0 = !!TIER0_ROLE_TEMPLATES[r.roleTemplateId];
+  var memberCount = (r.members || []).length;
+  if (tier0 && memberCount > 0) return 100 - Math.min(memberCount, 20);
+  if (tier0)                    return 60;
+  if (memberCount > 0)          return 20 + Math.min(memberCount, 20);
+  return 0;
+}
+
 var __interestingFilter = '';
 
 window.filterInteresting = function(q) {
@@ -1986,6 +2041,16 @@ async function runUsersEnum() {
     renderFn: function(rows) {
       gUsersData = rows;
       clearFindings('Users');
+
+      // Default sort: highest-risk users float to top so the operator's eye
+      // lands on tier-0 holders / guests / disabled accounts first, then
+      // alphabetical UPN within the same rank.
+      rows = rows.slice().sort(function(a, b) {
+        var ar = userRiskRank(a), br = userRiskRank(b);
+        if (ar !== br) return br - ar;
+        return (a.userPrincipalName || a.displayName || '').localeCompare(b.userPrincipalName || b.displayName || '');
+      });
+
       var html = '';
       rows.forEach(function(u) {
         var t = u.userType || 'Member';
@@ -2072,6 +2137,11 @@ async function runSpsEnum() {
     renderFn: function(rows) {
       clearFindings('Service Principals');
       var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+      rows = rows.slice().sort(function(a, b) {
+        var ar = spRiskRank(a), br = spRiskRank(b);
+        if (ar !== br) return br - ar;
+        return (a.displayName || '').localeCompare(b.displayName || '');
+      });
       var html = '';
       rows.forEach(function(s) {
         var replyCount = (s.replyUrls && s.replyUrls.length) || 0;
@@ -2137,29 +2207,55 @@ async function runGroupsEnum() {
     renderFn: function(rows) {
       clearFindings('Groups');
       var ADMIN_RE = /admin|owner|root|global|priv/i;
+
+      // Default sort: critical/dynamic/admin-pattern groups float to the top
+      // (ARK behavior), then everything else alphabetically. Operators stop
+      // scrolling at the dangerous groups.
+      var sorted = rows.slice().sort(function(a, b) {
+        var aDyn = Array.isArray(a.groupTypes) && a.groupTypes.indexOf('DynamicMembership') >= 0 ? 1 : 0;
+        var bDyn = Array.isArray(b.groupTypes) && b.groupTypes.indexOf('DynamicMembership') >= 0 ? 1 : 0;
+        var aAdm = ADMIN_RE.test(a.displayName || '') || ADMIN_RE.test(a.description || '') ? 1 : 0;
+        var bAdm = ADMIN_RE.test(b.displayName || '') || ADMIN_RE.test(b.description || '') ? 1 : 0;
+        var aHi = aDyn + aAdm * 2; // admin-pattern weighs heaviest
+        var bHi = bDyn + bAdm * 2;
+        if (aHi !== bHi) return bHi - aHi;
+        return (a.displayName || '').localeCompare(b.displayName || '');
+      });
+
       var html = '';
-      rows.forEach(function(g) {
-        var kind;
-        if (g.groupTypes && g.groupTypes.indexOf('Unified') >= 0) kind = 'M365';
-        else if (g.securityEnabled && g.mailEnabled) kind = 'Mail-enabled Security';
-        else if (g.securityEnabled) kind = 'Security';
-        else if (g.mailEnabled) kind = 'Distribution';
-        else kind = 'Other';
+      sorted.forEach(function(g) {
         var hasAdminName = ADMIN_RE.test(g.displayName || '') || ADMIN_RE.test(g.description || '');
-        var isPublicM365 = kind === 'M365' && g.visibility === 'Public';
-        // Dynamic groups carry a membershipRule that auto-resolves members
-        // based on attribute predicates (e.g. department = "IT" → join).
-        // High-value attack surface: control any source attribute → join the
-        // group → inherit its role grants / app assignments.
         var isDynamic = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('DynamicMembership') >= 0;
-        var rowCls = (hasAdminName && isDynamic) ? 'risk-critical'
-                    : hasAdminName ? 'risk-critical'
-                    : isDynamic ? 'risk-high'
-                    : isPublicM365 ? 'risk-high'
+        var isUnified = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('Unified') >= 0;
+        var isPublicM365 = isUnified && g.visibility === 'Public';
+
+        // ARK row tints: critical = danger red rail, high = warn amber rail.
+        var rowCls = hasAdminName ? 'entra-critical'
+                    : (isDynamic || isPublicM365) ? 'entra-high'
                     : '';
-        var kindBadge = (kind === 'M365' ? 'badge-blue'
-                       : kind === 'Security' ? 'badge-yellow'
-                       : 'badge-gray');
+
+        // ARK Type column: "Dynamic" or "Assigned" — single keyword, all the
+        // detail goes into Flags + Membership rule.
+        var typeLabel = isDynamic ? 'Dynamic' : 'Assigned';
+
+        // ARK Flags column — pill badges, only show set flags so the row
+        // reads like a checklist instead of a wall of empty cells.
+        var flagsHtml = '';
+        if (g.securityEnabled === true) flagsHtml += '<span class="entra-badge entra-badge-accent">security</span>';
+        if (g.mailEnabled === true)     flagsHtml += '<span class="entra-badge entra-badge-accent">mail</span>';
+        if (isUnified)                  flagsHtml += '<span class="entra-badge entra-badge-accent">m365</span>';
+        if (isDynamic)                  flagsHtml += '<span class="entra-badge entra-badge-warn">dynamic</span>';
+        if (g.visibility === 'Public')  flagsHtml += '<span class="entra-badge entra-badge-warn">public</span>';
+        if (g.onPremisesSyncEnabled === true) flagsHtml += '<span class="entra-badge">synced</span>';
+        if (!flagsHtml) flagsHtml = '<span class="dim small">—</span>';
+
+        var ruleShort = g.membershipRule
+          ? (g.membershipRule.length > 60 ? g.membershipRule.slice(0, 60) + '…' : g.membershipRule)
+          : '<span class="dim small">—</span>';
+        var ruleHtml = g.membershipRule
+          ? '<span class="mono small" title="' + esc(g.membershipRule) + '">' + esc(ruleShort) + '</span>'
+          : ruleShort;
+
         if (hasAdminName && isDynamic) {
           pushFinding('Groups', 'critical', g.displayName, 'Dynamic group with admin-pattern name — membership rule could be abused to join → inherit role grants');
         } else if (hasAdminName) {
@@ -2168,16 +2264,15 @@ async function runGroupsEnum() {
           pushFinding('Groups', 'high', g.displayName, 'Dynamic group — membership auto-resolves from attributes; control a source attribute → join the group');
         }
         if (isPublicM365) pushFinding('Groups', 'high', g.displayName, 'Public M365 group — joinable without approval');
+
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
-          '<td>' + fmt(g.displayName) + '</td>' +
-          '<td>' + fmt(g.description) + '</td>' +
-          '<td><span class="badge ' + kindBadge + '">' + esc(kind) + '</span></td>' +
-          '<td>' + fmt(g.mail) + '</td>' +
-          '<td>' + fmt(g.visibility) + '</td>' +
-          '<td>' + boolBadge(g.onPremisesSyncEnabled) + '</td>' +
-          '<td>' + fmtDate(g.createdDateTime) + '</td></tr>';
+          '<td><b>' + fmt(g.displayName) + '</b></td>' +
+          '<td class="dim">' + esc(typeLabel) + '</td>' +
+          '<td><span class="entra-badge-row">' + flagsHtml + '</span></td>' +
+          '<td>' + ruleHtml + '</td>' +
+          '<td class="dim small" title="' + esc(g.description || '') + '">' + (g.description ? esc(g.description.slice(0, 80)) + (g.description.length > 80 ? '…' : '') : '<span class="dim small">—</span>') + '</td></tr>';
       });
-      document.getElementById('groupsBody').innerHTML = html || emptyRow(7, 'No groups returned.');
+      document.getElementById('groupsBody').innerHTML = html || emptyRow(5, 'No groups returned.');
       renderInteresting();
     }
   });
@@ -2203,6 +2298,11 @@ async function runRolesEnum() {
         });
       });
       clearFindings('Directory Roles');
+      rows = rows.slice().sort(function(a, b) {
+        var ar = roleRiskRank(a), br = roleRiskRank(b);
+        if (ar !== br) return br - ar;
+        return (a.displayName || '').localeCompare(b.displayName || '');
+      });
       var html = '';
       rows.forEach(function(r) {
         var memberCount = (r.members || []).length;
@@ -2264,6 +2364,11 @@ async function runDevicesEnum() {
     bodyId:        'devicesBody',
     renderFn: function(rows) {
       clearFindings('Devices');
+      rows = rows.slice().sort(function(a, b) {
+        var ar = deviceRiskRank(a), br = deviceRiskRank(b);
+        if (ar !== br) return br - ar;
+        return (a.displayName || '').localeCompare(b.displayName || '');
+      });
       var html = '';
       rows.forEach(function(d) {
         var nonCompliant = d.isCompliant === false;
@@ -2295,6 +2400,11 @@ async function runAppsEnum() {
     bodyId:        'appsBody',
     renderFn: function(rows) {
       clearFindings('Applications');
+      rows = rows.slice().sort(function(a, b) {
+        var ar = appRiskRank(a), br = appRiskRank(b);
+        if (ar !== br) return br - ar;
+        return (a.displayName || '').localeCompare(b.displayName || '');
+      });
       var html = '';
       rows.forEach(function(a) {
         var aud = a.signInAudience || '';
