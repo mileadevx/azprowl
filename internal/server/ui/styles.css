@@ -1381,6 +1381,54 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-entra tbody tr.entra-low { opacity: 0.65; }
 #sec-entra tbody tr.entra-low td:first-child { color: var(--color-fg-dim); }
 
+/* ───── ARK-style summary strip ───── */
+.entra-summary {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-5);
+  margin: var(--sp-3) 0 var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  flex-wrap: wrap;
+}
+.entra-summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding-right: var(--sp-5);
+  border-right: 1px solid var(--color-border);
+  min-width: 90px;
+}
+.entra-summary-item:last-of-type { border-right: none; }
+.entra-summary-item .count {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-fg);
+}
+.entra-summary-item .count.count-zero {
+  color: var(--color-fg-dim);
+}
+.entra-summary-item .label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-fg-dim);
+  white-space: nowrap;
+}
+.entra-summary-meta {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11px;
+  color: var(--color-fg-dim);
+  font-style: italic;
+}
+
 /* ───── Uniform cell typography inside every Entra table ─────
    Before: some renderFns wrapped first cells in <b>, others left them
    plain. Some used .dim small, others .dim. Cells holding raw 36-char

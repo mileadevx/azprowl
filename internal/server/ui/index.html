@@ -902,6 +902,18 @@
         <span class="status" id="entraStatus"><span class="spinner"></span><span id="entraStatusText"></span></span>
       </div>
 
+      <!-- ARK-style category summary strip — counts + last-activity stamp -->
+      <div class="entra-summary" id="entraSummary">
+        <div class="entra-summary-item"><div class="count" data-cat="users">—</div><div class="label">Users</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="sps">—</div><div class="label">Service Principals</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="groups">—</div><div class="label">Groups</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="applications">—</div><div class="label">Applications</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="roles">—</div><div class="label">Directory Roles</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="devices">—</div><div class="label">Devices</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="caps">—</div><div class="label">Conditional Access</div></div>
+        <div class="entra-summary-meta" id="entraSummaryMeta">Last activity: —</div>
+      </div>
+
       <div class="sv-fn-tabs" id="entraTabs">
         <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">&#9733; Most Interesting <span class="sv-ftab-count" id="interestingCount">0</span></button>
         <button class="sv-ftab" data-entra-tab="users">Users</button>
@@ -939,7 +951,6 @@
       <div class="entra-tab-pane" data-entra-pane="users">
         <div class="toolbar">
           <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
-          <span class="count-badge" id="usersCount">0 results</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">
           <table class="entra-users-table">
@@ -963,7 +974,6 @@
       <div class="entra-tab-pane" data-entra-pane="sps">
         <div class="toolbar">
           <input type="search" id="spsSearch" placeholder="Filter..." oninput="filterTable('spsBody',this.value)">
-          <span class="count-badge" id="spsCount">0 results</span>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -977,7 +987,6 @@
       <div class="entra-tab-pane" data-entra-pane="groups">
         <div class="toolbar">
           <input type="search" id="groupsSearch" placeholder="Filter by name / oid / rule…" oninput="filterTable('groupsBody',this.value)">
-          <span class="count-badge" id="groupsCount">0 results</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">
           <table class="entra-users-table">
@@ -999,7 +1008,6 @@
       <div class="entra-tab-pane" data-entra-pane="roles">
         <div class="toolbar">
           <input type="search" id="rolesSearch" placeholder="Filter..." oninput="filterTable('rolesBody',this.value)">
-          <span class="count-badge" id="rolesCount">0 results</span>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1013,7 +1021,6 @@
       <div class="entra-tab-pane" data-entra-pane="applications">
         <div class="toolbar">
           <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
-          <span class="count-badge" id="appsCount">0 results</span>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1027,7 +1034,6 @@
       <div class="entra-tab-pane" data-entra-pane="devices">
         <div class="toolbar">
           <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
-          <span class="count-badge" id="devicesCount">0 results</span>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1041,7 +1047,6 @@
       <div class="entra-tab-pane" data-entra-pane="caps">
         <div class="toolbar">
           <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
-          <span class="count-badge" id="capsCount">0 results</span>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1055,7 +1060,6 @@
       <div class="entra-tab-pane" data-entra-pane="adminunits">
         <div class="toolbar">
           <input type="search" id="adminunitsSearch" placeholder="Filter by name / rule…" oninput="filterTable('adminunitsBody',this.value)">
-          <span class="count-badge" id="adminunitsResults">0 results</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">
           <table>
@@ -1069,7 +1073,6 @@
       <div class="entra-tab-pane" data-entra-pane="groupowners">
         <div class="toolbar">
           <input type="search" id="groupownersSearch" placeholder="Filter by group / owner…" oninput="filterTable('groupownersBody',this.value)">
-          <span class="count-badge" id="groupownersResults">0 results</span>
           <span class="dim small" style="margin-left:auto">Bounded to ≤60 high-signal groups (admin-pattern, dynamic, public M365)</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">
@@ -1084,7 +1087,6 @@
       <div class="entra-tab-pane" data-entra-pane="oauthgrants">
         <div class="toolbar">
           <input type="search" id="oauthgrantsSearch" placeholder="Filter by scope / client / resource…" oninput="filterTable('oauthgrantsBody',this.value)">
-          <span class="count-badge" id="oauthgrantsResults">0 results</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">
           <table>
@@ -1098,7 +1100,6 @@
       <div class="entra-tab-pane" data-entra-pane="externalapps">
         <div class="toolbar">
           <input type="search" id="externalappsSearch" placeholder="Filter…" oninput="filterTable('externalappsBody',this.value)">
-          <span class="count-badge" id="externalappsResults">0 results</span>
           <span class="dim small" style="margin-left:auto">Filtered view of Service Principals where the publisher tenant ≠ this tenant</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">
@@ -1113,7 +1114,6 @@
       <div class="entra-tab-pane" data-entra-pane="shadowadmins">
         <div class="toolbar">
           <input type="search" id="shadowadminsSearch" placeholder="Filter…" oninput="filterTable('shadowadminsBody',this.value)">
-          <span class="count-badge" id="shadowadminsResults">0 results</span>
           <span class="dim small" style="margin-left:auto">Composite — dynamic groups w/ admin rules, owners of admin-pattern groups, SPs in tier-0 roles</span>
         </div>
         <div class="tbl-wrap entra-table-wrap">

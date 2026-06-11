@@ -384,9 +384,32 @@ window.filterTable = function(tbodyId, q) {
   if (cntEl) cntEl.textContent = count + ' result' + (count !== 1 ? 's' : '');
 };
 
+// Per-tab N-results badges were dropped from the toolbar — counts now
+// live in the summary strip. setCount still exists as a no-op shim so
+// the runGraphSection contract stays unchanged for non-Entra panels
+// that may add their own count cells later, plus it pumps the strip for
+// the Entra prefixes the strip knows about.
 function setCount(prefix, n) {
   var el = document.getElementById(prefix + 'Count');
-  if (el) el.textContent = n + ' result' + (n !== 1 ? 's' : '');
+  if (el && /\bresults?\b/.test(el.textContent || '')) {
+    // Legacy "N results" label still in place — overwrite it. Sub-tab
+    // count badges (interestingCount / adminunitsCount / …) use plain
+    // integers and stay untouched.
+    el.textContent = n + ' result' + (n !== 1 ? 's' : '');
+  } else if (el) {
+    el.textContent = String(n);
+  }
+  // Map the runGraphSection prefixes to the seven summary-strip slots.
+  var SUMMARY_MAP = {
+    users:        'users',
+    sps:          'sps',
+    groups:       'groups',
+    roles:        'roles',
+    apps:         'applications',
+    devices:      'devices',
+    caps:         'caps',
+  };
+  if (SUMMARY_MAP[prefix]) setEntraCount(SUMMARY_MAP[prefix], n);
 }
 
 function emptyRow(cols, msg) {
@@ -1920,6 +1943,25 @@ function appDangerousPerms(a) {
   return hits;
 }
 
+// ARK-style summary strip. Each renderFn pumps its count in here; the
+// strip + last-activity stamp updates as categories complete during a
+// parallel Enumerate All.
+function setEntraCount(cat, n) {
+  var el = document.querySelector('#entraSummary .count[data-cat="' + cat + '"]');
+  if (!el) return;
+  el.textContent = (n == null) ? '—' : String(n);
+  el.classList.toggle('count-zero', n === 0);
+}
+function stampEntraActivity() {
+  var meta = document.getElementById('entraSummaryMeta');
+  if (!meta) return;
+  var d = new Date();
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  meta.textContent = 'Last activity: ' +
+    d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+    pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+
 // Bucket-based sort: severity high → low, then alpha on labelKey.
 function sortBySeverity(rows, sevFn, labelKey) {
   return rows.slice().sort(function(a, b) {
@@ -2320,6 +2362,8 @@ async function doEnumerateAll() {
     var raw = (r.reason && r.reason.message) ? r.reason.message : String(r.reason);
     return labels[idx] + ': \u2717 ' + parseGraphErr(raw);
   }).join(' \u00b7 ');
+
+  stampEntraActivity();
 
   if (btn) btn.disabled = false;
   if (fails.length === 0) {
