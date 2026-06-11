@@ -21,6 +21,12 @@ Working branch: main.
 - [x] Promote `main.go` to `cmd/azprowl/main.go`
 - [x] Verify build clean after move; smoke-test all endpoints byte-identical
 
+## Phase F — Branding + risk view ✓ (commits 6d99349, 3eaf718, b16353b)
+
+- [x] **F1** — brand: "AZ Prowl" → "AZProwl"; gradient flips to crimson (#ef4444 → #b91c1c); drop tagline + identity-strip "Pick one" hint
+- [x] **F2** — collapse FOCI sidebar entry into the Tokens detail panel as the third inner tab (Info / JWT / FOCI Exchange). Source token = locally-selected row
+- [x] **F3** — Entra ★ Most Interesting first sub-tab + per-row risk colorization across Users/SPs/Groups/Roles/Apps/Devices/CAPs. Tier-0 directory roles get a TIER 0 badge
+
 ## Phase E — Mirror ARK UI ✓ (commits b2e5132, 17054d0, 3960a99, 8fac92c, 8ce3929)
 
 - [x] **E1** — meta-strip header. "AZ Prowl" with linear-gradient text + 4s ark-breathe glow. Drop logo + Red Team pill + theme toggle. Exit button → POST /api/shutdown
