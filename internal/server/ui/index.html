@@ -15,6 +15,14 @@
   <span class="pill">Red Team</span>
 </header>
 
+<div class="identity-strip" id="identityStrip">
+  <span class="identity-label">Active</span>
+  <div class="identity-card empty" id="identityCard" title="Click to manage tokens">
+    <span>— no active token —</span>
+  </div>
+  <span class="identity-meta" id="identityMeta"></span>
+</div>
+
 <div class="app">
   <!-- Sidebar Navigation -->
   <nav id="nav">
@@ -215,6 +223,7 @@
             <table id="tokenTable">
               <thead>
                 <tr>
+                  <th style="width:36px"></th>
                   <th>Label</th>
                   <th>ID</th>
                   <th>Tenant</th>

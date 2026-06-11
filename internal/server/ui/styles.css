@@ -64,12 +64,94 @@ header h1 {
   text-transform: uppercase;
 }
 
+/* ───── Identity strip ───── */
+.identity-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 var(--sp-7);
+  height: var(--layout-identity-bar);
+  flex-shrink: 0;
+}
+
+.identity-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--color-fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.identity-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-5);
+  background: var(--color-accent-bg);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  color: var(--color-accent);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background var(--trans-fast), border-color var(--trans-fast);
+}
+
+.identity-card:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent-hover);
+}
+
+.identity-card.empty {
+  background: var(--color-bg-2);
+  border-color: var(--color-border);
+  color: var(--color-fg-dim);
+  font-weight: var(--fw-normal);
+}
+
+.identity-card.expiring {
+  background: var(--color-warn-bg);
+  border-color: var(--color-warn);
+  color: var(--color-warn);
+}
+
+.identity-card.expired {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.identity-meta {
+  font-size: var(--fs-xs);
+  color: var(--color-fg-dim);
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+
+.identity-active-star {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--color-fg-dim);
+  cursor: pointer;
+  font-size: var(--fs-md);
+  user-select: none;
+  transition: color var(--trans-fast);
+}
+
+.identity-active-star:hover { color: var(--color-accent); }
+.identity-active-star.active { color: var(--color-accent); }
+
 /* ───── App shell ───── */
 .app {
   display: flex;
   flex: 1;
   overflow: hidden;
-  height: calc(100vh - var(--layout-page-header));
+  height: calc(100vh - var(--layout-page-header) - var(--layout-identity-bar));
 }
 
 /* ───── Sidebar ───── */
@@ -503,3 +585,7 @@ a.tbl-link:hover { text-decoration: underline; }
 }
 
 .token-sel { width: 100%; }
+
+.token-row-active td { background: var(--color-accent-bg); }
+.token-row-active td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
+

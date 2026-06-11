@@ -274,6 +274,97 @@ function emptyRow(cols, msg) {
    ════════════════════════════════════════════════════════════════════ */
 var storedTokens = [];
 
+/* ── azpToken: global active token engine ────────────────── */
+window.azpToken = (function() {
+  var STORAGE_KEY = 'azp.activeTokenId';
+  function getActiveId() { return localStorage.getItem(STORAGE_KEY) || ''; }
+  function getActive() {
+    var id = getActiveId();
+    if (!id) return null;
+    return (storedTokens || []).find(function(t) { return t.id === id; }) || null;
+  }
+  function setActive(id) {
+    if (id) localStorage.setItem(STORAGE_KEY, id);
+    else localStorage.removeItem(STORAGE_KEY);
+    document.dispatchEvent(new CustomEvent('azp:token-change'));
+  }
+  function clearActive() { setActive(''); }
+  return { getActiveId: getActiveId, getActive: getActive, setActive: setActive, clearActive: clearActive };
+})();
+
+/* ── Identity strip render ───────────────────────────────── */
+function renderIdentityStrip() {
+  var card = document.getElementById('identityCard');
+  var meta = document.getElementById('identityMeta');
+  if (!card) return;
+  card.classList.remove('expiring', 'expired');
+
+  var t = window.azpToken.getActive();
+  if (!t) {
+    card.classList.add('empty');
+    card.innerHTML = '<span>— no active token —</span>';
+    if (meta) meta.textContent = 'Pick one on the Tokens page';
+    return;
+  }
+  card.classList.remove('empty');
+
+  var label = t.label || 'unknown';
+  var idShort = (t.id || '').substring(0, 8);
+  card.innerHTML =
+    '<span>' + esc(label) + '</span>' +
+    '<span class="token-id">' + esc(idShort) + '</span>';
+
+  var msLeft = null;
+  if (t.expiresAt) {
+    msLeft = new Date(t.expiresAt).getTime() - Date.now();
+    if (msLeft < 0) {
+      card.classList.add('expired');
+    } else if (msLeft < 10 * 60 * 1000) {
+      card.classList.add('expiring');
+    }
+  }
+
+  if (meta) {
+    var scope = (t.scopes || '').split(' ')[0] || '';
+    var expStr = '';
+    if (msLeft !== null) {
+      if (msLeft < 0) {
+        expStr = 'EXPIRED';
+      } else {
+        var mins = Math.round(msLeft / 60000);
+        expStr = mins + ' min remaining';
+      }
+    }
+    meta.textContent = scope + (scope && expStr ? '   •   ' : '') + expStr;
+  }
+}
+
+document.addEventListener('azp:token-change', function() {
+  renderIdentityStrip();
+  renderTokenTable();
+});
+
+window.addEventListener('storage', function(e) {
+  if (e.key === 'azp.activeTokenId') {
+    renderIdentityStrip();
+    renderTokenTable();
+  }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+  var card = document.getElementById('identityCard');
+  if (card) {
+    card.addEventListener('click', function() {
+      var navItem = document.querySelector('.nav-item[data-section="tokens"]');
+      if (navItem) navItem.click();
+    });
+  }
+});
+
+window.doSetActive = function(id) {
+  window.azpToken.setActive(id);
+};
+
 async function loadTokens() {
   try {
     var r = await fetch('/api/tokens');
@@ -283,15 +374,23 @@ async function loadTokens() {
     storedTokens = [];
     console.error('loadTokens:', e);
   }
+  // If active token id no longer exists in storedTokens, clear it.
+  var activeId = window.azpToken.getActiveId();
+  if (activeId && !storedTokens.find(function(t) { return t.id === activeId; })) {
+    window.azpToken.clearActive();
+  }
   renderTokenTable();
+  renderIdentityStrip();
 }
 
 function renderTokenTable() {
   var tbody = document.getElementById('tokenTbody');
+  if (!tbody) return;
   if (!storedTokens || storedTokens.length === 0) {
-    tbody.innerHTML = emptyRow(6, 'No tokens stored yet. Add one above.');
+    tbody.innerHTML = emptyRow(7, 'No tokens stored yet. Add one above.');
     return;
   }
+  var activeId = window.azpToken.getActiveId();
   var html = '';
   storedTokens.forEach(function(t) {
     var exp = '';
@@ -302,15 +401,21 @@ function renderTokenTable() {
       var label = ms < 0 ? 'Expired' : 'Expires ' + new Date(t.expiresAt).toLocaleTimeString();
       exp = '<span class="' + cls + '">' + esc(label) + '</span>';
     }
-    html += '<tr>' +
+    var isActive = t.id === activeId;
+    var star = '<span class="identity-active-star' + (isActive ? ' active' : '') + '"' +
+               ' title="' + (isActive ? 'Active token' : 'Set as active') + '"' +
+               ' onclick="doSetActive(' + JSON.stringify(isActive ? '' : t.id) + ')">' +
+               (isActive ? '★' : '☆') + '</span>';
+    html += '<tr' + (isActive ? ' class="token-row-active"' : '') + '>' +
+      '<td>' + star + '</td>' +
       '<td><strong>' + esc(t.label || 'unknown') + '</strong></td>' +
       '<td><span class="token-id">' + esc((t.id||'').substring(0,8)) + '…</span></td>' +
       '<td>' + fmt(t.tenantId) + '</td>' +
       '<td>' + fmt(t.scopes) + '</td>' +
       '<td>' + (exp || '—') + '</td>' +
       '<td style="white-space:nowrap">' +
-        '<button class="btn-ghost btn-sm" onclick="doRefreshToken(' + JSON.stringify(t.id) + ')">&#8635;</button> ' +
-        '<button class="btn-danger btn-sm" onclick="doDeleteToken(' + JSON.stringify(t.id) + ')">&#128465;</button>' +
+        '<button class="btn-ghost btn-sm" onclick="doRefreshToken(' + JSON.stringify(t.id) + ')" title="Refresh">&#8635;</button> ' +
+        '<button class="btn-danger btn-sm" onclick="doDeleteToken(' + JSON.stringify(t.id) + ')" title="Delete">&#128465;</button>' +
       '</td></tr>';
   });
   tbody.innerHTML = html;
