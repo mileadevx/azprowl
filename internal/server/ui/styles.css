@@ -284,11 +284,13 @@ body {
   height: calc(100vh - var(--layout-meta-height) - var(--layout-identity-bar));
 }
 
-/* ───── Sidebar (mirrors ARK .shell-nav + .nav-link) ───── */
+/* ───── Sidebar (mirrors ARK .shell-nav + .nav-link), crimson undertone
+   to match AZProwl's #ef4444 → #b91c1c brand gradient. ARK uses cyan
+   here; we re-tint to keep the nav coherent with the meta-strip mark. */
 .shell-nav {
   width: var(--layout-rail-width);
   background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
-  border-right: 1px solid rgba(59, 130, 246, 0.1);
+  border-right: 1px solid rgba(239, 68, 68, 0.1);
   padding: var(--sp-5) var(--sp-3);
   display: flex;
   flex-direction: column;
@@ -336,19 +338,19 @@ body {
 }
 
 .nav-link:hover {
-  background: rgba(59, 130, 246, 0.1);
+  background: rgba(239, 68, 68, 0.10);
   color: #fff;
   border-radius: 6px;
-  border-left: 3px solid rgba(59, 130, 246, 0.3);
+  border-left: 3px solid rgba(239, 68, 68, 0.35);
 }
 
 .nav-link.active {
-  background: linear-gradient(90deg, rgba(59, 130, 246, 0.2), transparent);
-  color: #5cc8ff;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.22), transparent);
+  color: #fca5a5;
   border-radius: 6px;
-  border-left: 3px solid #3b82f6;
+  border-left: 3px solid #dc2626;
   font-weight: 600;
-  box-shadow: inset 0 0 12px rgba(59, 130, 246, 0.08);
+  box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.10);
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */
@@ -357,18 +359,17 @@ body {
   color: rgba(255, 255, 255, 0.5);
   transition: color 0.15s ease;
 }
-.nav-link:hover svg { color: rgba(92, 200, 255, 0.8); }
-.nav-link.active svg { color: #5cc8ff; }
+.nav-link:hover svg { color: rgba(252, 165, 165, 0.85); }
+.nav-link.active svg { color: #fca5a5; }
 
-/* Section separators (mirrors ARK .nav-divider). Single bright line + soft
-   accent glow so groups are visibly distinct without competing with the
-   active-link highlight. */
+/* Section separators — solid crimson hairline + soft glow so groups are
+   visibly distinct without competing with the active-link highlight. */
 .nav-divider {
   height: 0;
   border: none;
-  border-top: 1px solid rgba(92, 200, 255, 0.4);
+  border-top: 1px solid rgba(239, 68, 68, 0.4);
   margin: var(--sp-5) var(--sp-3);
-  box-shadow: 0 0 6px rgba(92, 200, 255, 0.2);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.2);
 }
 
 /* ───── Content area ───── */
