@@ -1504,7 +1504,20 @@ func handleFOCIExchange(w http.ResponseWriter, r *http.Request) {
 
 	at, rt, exp, err := auth.Exchange(src.TenantID, req.ClientID, src.RefreshToken, req.Scope)
 	if err != nil {
-		jsonError(w, "token exchange failed: "+err.Error(), http.StatusBadGateway)
+		msg := err.Error()
+		// AADSTS70000 / invalid_grant on a FOCI exchange almost always means
+		// the source identity never consented to the target resource on any
+		// FOCI app in this session. FOCI can swap *clients* freely, but the
+		// user must have at least one prior consent for the target scope
+		// (e.g. an Outlook-only token can't be swapped to a Graph token
+		// unless the user has consented to Graph at some earlier point).
+		if strings.Contains(msg, "AADSTS70000") || strings.Contains(msg, "invalid_grant") {
+			hint := "The source token's identity hasn't consented to the requested resource. " +
+				"FOCI can swap clients but not add new resource consents — re-acquire the source token with the target scope (e.g. add Graph .default to your device code request), then retry the exchange."
+			jsonError(w, "token exchange failed: "+hint+" (underlying: "+msg+")", http.StatusBadGateway)
+			return
+		}
+		jsonError(w, "token exchange failed: "+msg, http.StatusBadGateway)
 		return
 	}
 
