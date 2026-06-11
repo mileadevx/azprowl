@@ -47,39 +47,6 @@ func get(accessToken, url string, out interface{}) (nextLink string, err error) 
 	return paging.NextLink, nil
 }
 
-// User is a Graph user account.
-type User struct {
-	ID                string `json:"id"`
-	DisplayName       string `json:"displayName"`
-	UserPrincipalName string `json:"userPrincipalName"`
-	JobTitle          string `json:"jobTitle"`
-	Department        string `json:"department"`
-	Mail              string `json:"mail"`
-	AccountEnabled    *bool  `json:"accountEnabled"`
-	CreatedDateTime   string `json:"createdDateTime"`
-}
-
-type userPage struct {
-	Value    []User `json:"value"`
-	NextLink string `json:"@odata.nextLink"`
-}
-
-// ListUsers enumerates all users via Graph.
-func ListUsers(accessToken string) ([]User, error) {
-	url := base + "/users?$select=id,displayName,userPrincipalName,jobTitle,department,mail,accountEnabled,createdDateTime&$top=999"
-	var all []User
-	for url != "" {
-		var page userPage
-		next, err := get(accessToken, url, &page)
-		if err != nil {
-			return all, err
-		}
-		all = append(all, page.Value...)
-		url = next
-	}
-	return all, nil
-}
-
 // Device is a Graph device record.
 type Device struct {
 	ID                     string `json:"id"`

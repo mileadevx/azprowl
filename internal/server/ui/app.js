@@ -990,10 +990,10 @@ async function runGraphSection(cfg) {
   btn.disabled = false;
 }
 
-/* ── Users ──────────────────────────────────────────────── */
+/* ── Users (Entra) ──────────────────────────────────────── */
 document.getElementById('usersRunBtn').addEventListener('click', function() {
   runGraphSection({
-    endpoint:      '/api/graph/users',
+    endpoint:      '/api/entra/users',
     selId:         'usersTokenSel',
     btnId:         'usersRunBtn',
     statusPrefix:  'users',
@@ -1001,16 +1001,113 @@ document.getElementById('usersRunBtn').addEventListener('click', function() {
     renderFn: function(rows) {
       var html = '';
       rows.forEach(function(u) {
+        var t = u.userType || 'Member';
+        var typeBadge = (t === 'Guest')
+          ? '<span class="badge badge-yellow">Guest</span>'
+          : '<span class="badge badge-gray">' + esc(t) + '</span>';
         html += '<tr>' +
           '<td>' + fmt(u.displayName) + '</td>' +
           '<td>' + fmt(u.userPrincipalName) + '</td>' +
+          '<td>' + typeBadge + '</td>' +
           '<td>' + fmt(u.jobTitle) + '</td>' +
           '<td>' + fmt(u.department) + '</td>' +
           '<td>' + fmt(u.mail) + '</td>' +
           '<td>' + boolBadge(u.accountEnabled) + '</td>' +
           '<td>' + fmtDate(u.createdDateTime) + '</td></tr>';
       });
-      document.getElementById('usersBody').innerHTML = html || emptyRow(7, 'No users returned.');
+      document.getElementById('usersBody').innerHTML = html || emptyRow(8, 'No users returned.');
+    }
+  });
+});
+
+/* ── Service Principals (Entra) ────────────────────────── */
+document.getElementById('spsRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/entra/serviceprincipals',
+    selId:         'spsTokenSel',
+    btnId:         'spsRunBtn',
+    statusPrefix:  'sps',
+    bodyId:        'spsBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(s) {
+        var replyCount = (s.replyUrls && s.replyUrls.length) || 0;
+        var replies = replyCount
+          ? replyCount + ' URL' + (replyCount === 1 ? '' : 's')
+          : '<span style="color:#484f58">—</span>';
+        html += '<tr>' +
+          '<td>' + fmt(s.displayName) + '</td>' +
+          '<td><span class="token-id">' + esc(s.appId||'') + '</span></td>' +
+          '<td>' + fmt(s.servicePrincipalType) + '</td>' +
+          '<td>' + boolBadge(s.accountEnabled) + '</td>' +
+          '<td>' + fmt(s.signInAudience) + '</td>' +
+          '<td>' + replies + '</td>' +
+          '<td>' + fmtDate(s.createdDateTime) + '</td></tr>';
+      });
+      document.getElementById('spsBody').innerHTML = html || emptyRow(7, 'No service principals returned.');
+    }
+  });
+});
+
+/* ── Groups (Entra) ─────────────────────────────────────── */
+document.getElementById('groupsRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/entra/groups',
+    selId:         'groupsTokenSel',
+    btnId:         'groupsRunBtn',
+    statusPrefix:  'groups',
+    bodyId:        'groupsBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(g) {
+        var kind;
+        if (g.groupTypes && g.groupTypes.indexOf('Unified') >= 0) kind = 'M365';
+        else if (g.securityEnabled && g.mailEnabled) kind = 'Mail-enabled Security';
+        else if (g.securityEnabled) kind = 'Security';
+        else if (g.mailEnabled) kind = 'Distribution';
+        else kind = 'Other';
+        html += '<tr>' +
+          '<td>' + fmt(g.displayName) + '</td>' +
+          '<td>' + fmt(g.description) + '</td>' +
+          '<td><span class="badge badge-gray">' + esc(kind) + '</span></td>' +
+          '<td>' + fmt(g.mail) + '</td>' +
+          '<td>' + fmt(g.visibility) + '</td>' +
+          '<td>' + boolBadge(g.onPremisesSyncEnabled) + '</td>' +
+          '<td>' + fmtDate(g.createdDateTime) + '</td></tr>';
+      });
+      document.getElementById('groupsBody').innerHTML = html || emptyRow(7, 'No groups returned.');
+    }
+  });
+});
+
+/* ── Directory Roles (Entra) ────────────────────────────── */
+document.getElementById('rolesRunBtn').addEventListener('click', function() {
+  runGraphSection({
+    endpoint:      '/api/entra/roles',
+    selId:         'rolesTokenSel',
+    btnId:         'rolesRunBtn',
+    statusPrefix:  'roles',
+    bodyId:        'rolesBody',
+    renderFn: function(rows) {
+      var html = '';
+      rows.forEach(function(r) {
+        var members = (r.members || []).map(function(m) {
+          var name = m.displayName || m.userPrincipalName || m.appId || m.id;
+          var t = (m['@odata.type'] || '').split('.').pop();
+          var kind = t === 'user' ? 'User'
+            : t === 'servicePrincipal' ? 'SP'
+            : t === 'group' ? 'Group'
+            : t || '?';
+          return '<div>' + esc(name) +
+            ' <span class="badge badge-gray" style="font-size:10px">' + esc(kind) + '</span></div>';
+        }).join('');
+        if (!members) members = '<span style="color:#484f58">no members</span>';
+        html += '<tr>' +
+          '<td><b>' + fmt(r.displayName) + '</b></td>' +
+          '<td>' + fmt(r.description) + '</td>' +
+          '<td style="white-space:normal">' + members + '</td></tr>';
+      });
+      document.getElementById('rolesBody').innerHTML = html || emptyRow(3, 'No activated directory roles returned.');
     }
   });
 });
@@ -1059,29 +1156,6 @@ document.getElementById('appsRunBtn').addEventListener('click', function() {
           '<td>' + fmtDate(a.createdDateTime) + '</td></tr>';
       });
       document.getElementById('appsBody').innerHTML = html || emptyRow(5, 'No applications returned.');
-    }
-  });
-});
-
-/* ── App Roles ──────────────────────────────────────────── */
-document.getElementById('approlesRunBtn').addEventListener('click', function() {
-  runGraphSection({
-    endpoint:      '/api/graph/approles',
-    selId:         'approlesTokenSel',
-    btnId:         'approlesRunBtn',
-    statusPrefix:  'approles',
-    bodyId:        'approlesBody',
-    renderFn: function(rows) {
-      var html = '';
-      rows.forEach(function(r) {
-        html += '<tr>' +
-          '<td>' + fmt(r.principalDisplayName) + '</td>' +
-          '<td>' + fmt(r.principalType) + '</td>' +
-          '<td>' + fmt(r.resourceDisplayName) + '</td>' +
-          '<td><span class="token-id">' + esc(r.appRoleId||'') + '</span></td>' +
-          '<td>' + fmtDate(r.createdDateTime) + '</td></tr>';
-      });
-      document.getElementById('approlesBody').innerHTML = html || emptyRow(5, 'No role assignments returned.');
     }
   });
 });

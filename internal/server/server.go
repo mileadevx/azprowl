@@ -19,6 +19,7 @@ import (
 
 	"azprowl/internal/arm"
 	"azprowl/internal/auth"
+	"azprowl/internal/entra"
 	"azprowl/internal/enum"
 	"azprowl/internal/graph"
 	"azprowl/internal/kv"
@@ -74,7 +75,11 @@ func Start(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/api/devicecode/start", handleDeviceCodeStart)
 	mux.HandleFunc("/api/devicecode/stream/", handleDeviceCodeStream)
 
-	mux.HandleFunc("/api/graph/users", handleGraphUsers)
+	mux.HandleFunc("/api/entra/users", handleEntraUsers)
+	mux.HandleFunc("/api/entra/serviceprincipals", handleEntraServicePrincipals)
+	mux.HandleFunc("/api/entra/groups", handleEntraGroups)
+	mux.HandleFunc("/api/entra/roles", handleEntraRoles)
+
 	mux.HandleFunc("/api/graph/devices", handleGraphDevices)
 	mux.HandleFunc("/api/graph/applications", handleGraphApplications)
 	mux.HandleFunc("/api/graph/caps", handleGraphCAPs)
@@ -493,7 +498,9 @@ func resolveToken(r *http.Request) (store.TokenEntry, error) {
 	return store.Get(req.TokenID)
 }
 
-func handleGraphUsers(w http.ResponseWriter, r *http.Request) {
+// ── Entra ID (directory objects via Graph) ────────────────────────────────────
+
+func handleEntraUsers(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -503,7 +510,61 @@ func handleGraphUsers(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := graph.ListUsers(t.AccessToken)
+	results, err := entra.ListUsers(t.AccessToken)
+	if err != nil {
+		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraServicePrincipals(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	results, err := entra.ListServicePrincipals(t.AccessToken)
+	if err != nil {
+		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraGroups(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	results, err := entra.ListGroups(t.AccessToken)
+	if err != nil {
+		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraRoles(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	results, err := entra.ListDirectoryRoles(t.AccessToken)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
