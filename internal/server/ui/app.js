@@ -240,18 +240,59 @@ window.renderDevLog = function() {
     body.innerHTML = '<div class="dim" style="padding:24px">No entries match this filter.</div>';
     return;
   }
-  var html = '';
-  for (var i = entries.length - 1; i >= 0; i--) {
+
+  // Group consecutive entries with the same type + label so a flood of
+  // identical fetches collapses into one row with a ×N badge. The group
+  // breaks as soon as a different entry intervenes, so the timeline is
+  // preserved.
+  var groups = [];
+  for (var i = 0; i < entries.length; i++) {
     var e = entries[i];
-    var time = '';
-    try { time = new Date(e.ts).toLocaleTimeString(); } catch(_) { time = e.ts; }
-    html += '<div class="dlog-row dlog-row-' + esc(e.type) + '">' +
-      '<span class="dlog-time">' + esc(time) + '</span>' +
-      '<span class="dlog-badge dlog-badge-' + esc(e.type) + '">' + esc(e.type) + '</span>' +
-      '<span class="dlog-msg">' + esc(e.label) + '</span>' +
-      '<button class="dlog-copy" title="Copy this entry" onclick="copyDevLogRow(' + i + ')">copy</button>';
-    if (e.detail) {
-      html += '<details class="dlog-detail"><summary>detail</summary><pre>' + esc(e.detail) + '</pre></details>';
+    var key = e.type + '|' + e.label;
+    var last = groups.length ? groups[groups.length - 1] : null;
+    if (last && last.key === key) {
+      last.entries.push(e);
+      last.indices.push(i);
+    } else {
+      groups.push({ key: key, entries: [e], indices: [i] });
+    }
+  }
+
+  var html = '';
+  // Newest groups on top — match the existing reverse-render shape.
+  for (var g = groups.length - 1; g >= 0; g--) {
+    var grp     = groups[g];
+    var newest  = grp.entries[grp.entries.length - 1];
+    var newestI = grp.indices[grp.indices.length - 1];
+    var count   = grp.entries.length;
+    var newestTime = '';
+    try { newestTime = new Date(newest.ts).toLocaleTimeString(); } catch(_) { newestTime = newest.ts; }
+    var rowClass = 'dlog-row dlog-row-' + esc(newest.type) + (count > 1 ? ' dlog-row-grouped' : '');
+
+    html += '<div class="' + rowClass + '">' +
+      '<span class="dlog-time">' + esc(newestTime) + '</span>' +
+      '<span class="dlog-badge dlog-badge-' + esc(newest.type) + '">' + esc(newest.type) + '</span>' +
+      '<span class="dlog-msg">' + esc(newest.label) +
+        (count > 1 ? ' <span class="dlog-count">×' + count + '</span>' : '') +
+      '</span>' +
+      '<button class="dlog-copy" title="Copy newest entry" onclick="copyDevLogRow(' + newestI + ')">copy</button>';
+
+    if (count > 1) {
+      // Group expansion: list every occurrence's timestamp + (truncated)
+      // detail, newest first.
+      var expand = '<details class="dlog-detail dlog-group-list"><summary>' + count + ' occurrences</summary><pre>';
+      for (var k = grp.entries.length - 1; k >= 0; k--) {
+        var ge = grp.entries[k];
+        var gtime = '';
+        try { gtime = new Date(ge.ts).toLocaleTimeString(); } catch(_) { gtime = ge.ts; }
+        expand += esc(gtime);
+        if (ge.detail) expand += '  ' + esc(ge.detail).slice(0, 200);
+        expand += '\n';
+      }
+      expand += '</pre></details>';
+      html += expand;
+    } else if (newest.detail) {
+      html += '<details class="dlog-detail"><summary>detail</summary><pre>' + esc(newest.detail) + '</pre></details>';
     }
     html += '</div>';
   }
@@ -526,9 +567,27 @@ window.azpToken = (function() {
 })();
 
 /* ── Identity strip render ───────────────────────────────── */
+
+// Plain-text countdown with a deliberate cadence: seconds visible inside
+// the last 10 minutes so the operator sees the timer actually ticking,
+// minutes-only above that to keep the chip narrow.
+function formatCountdown(msLeft) {
+  if (msLeft < 0) return 'EXPIRED';
+  var sec = Math.floor(msLeft / 1000);
+  var hr  = Math.floor(sec / 3600);
+  var min = Math.floor((sec % 3600) / 60);
+  var s   = sec % 60;
+  if (hr > 0)     return hr + 'h ' + min + 'm';
+  if (sec >= 600) return min + 'm';
+  if (sec >= 60)  return min + ':' + (s < 10 ? '0' : '') + s;
+  return sec + 's';
+}
+
 function renderIdentityStrip() {
-  var card = document.getElementById('identityCard');
-  var meta = document.getElementById('identityMeta');
+  var card     = document.getElementById('identityCard');
+  var meta     = document.getElementById('identityMeta');
+  var countdown = document.getElementById('identityCountdown');
+  var refreshBtn = document.getElementById('identityRefreshBtn');
   if (!card) return;
   card.classList.remove('expiring', 'expired');
 
@@ -536,7 +595,9 @@ function renderIdentityStrip() {
   if (!t) {
     card.classList.add('empty');
     card.innerHTML = '<span>— no active token —</span>';
-    if (meta) meta.textContent = '';
+    if (meta)      meta.textContent = '';
+    if (countdown) countdown.style.display = 'none';
+    if (refreshBtn) refreshBtn.style.display = 'none';
     return;
   }
   card.classList.remove('empty');
@@ -557,20 +618,73 @@ function renderIdentityStrip() {
     }
   }
 
+  if (countdown) {
+    if (msLeft !== null) {
+      countdown.style.display = '';
+      countdown.textContent = formatCountdown(msLeft);
+      countdown.classList.toggle('expired',  msLeft < 0);
+      countdown.classList.toggle('expiring', msLeft >= 0 && msLeft < 10 * 60 * 1000);
+    } else {
+      countdown.style.display = 'none';
+    }
+  }
+  if (refreshBtn) {
+    refreshBtn.style.display = t.refreshToken ? '' : 'none';
+  }
+
   if (meta) {
     var scope = (t.scopes || '').split(' ')[0] || '';
-    var expStr = '';
-    if (msLeft !== null) {
-      if (msLeft < 0) {
-        expStr = 'EXPIRED';
-      } else {
-        var mins = Math.round(msLeft / 60000);
-        expStr = mins + ' min remaining';
-      }
-    }
-    meta.textContent = scope + (scope && expStr ? '   •   ' : '') + expStr;
+    meta.textContent = scope;
   }
 }
+
+// Tick the countdown chip every second so the operator sees the live
+// drain instead of a static "47 min remaining". The renderIdentityStrip
+// itself only fires on token-change, so we update text + classes in place.
+(function startIdentityCountdownTicker() {
+  setInterval(function() {
+    var t = window.azpToken && window.azpToken.getActive && window.azpToken.getActive();
+    var countdown = document.getElementById('identityCountdown');
+    var card      = document.getElementById('identityCard');
+    if (!t || !countdown || !card || !t.expiresAt) return;
+    var msLeft = new Date(t.expiresAt).getTime() - Date.now();
+    countdown.textContent = formatCountdown(msLeft);
+    countdown.classList.toggle('expired',  msLeft < 0);
+    countdown.classList.toggle('expiring', msLeft >= 0 && msLeft < 10 * 60 * 1000);
+    card.classList.toggle('expired',  msLeft < 0);
+    card.classList.toggle('expiring', msLeft >= 0 && msLeft < 10 * 60 * 1000);
+  }, 1000);
+})();
+
+// Wire the strip's Refresh button to /api/tokens/{id}/refresh. The
+// existing doRefreshToken already handles the request + loadTokens
+// roundtrip; we wrap it for an inline status affordance.
+document.addEventListener('DOMContentLoaded', function() {
+  var btn = document.getElementById('identityRefreshBtn');
+  if (!btn) return;
+  btn.addEventListener('click', async function() {
+    var t = window.azpToken && window.azpToken.getActive && window.azpToken.getActive();
+    if (!t || !t.id) return;
+    var labelEl = document.getElementById('identityRefreshLabel');
+    var orig = labelEl ? labelEl.textContent : 'Refresh';
+    btn.disabled = true;
+    if (labelEl) labelEl.textContent = 'Refreshing…';
+    try {
+      var r = await fetch('/api/tokens/' + encodeURIComponent(t.id) + '/refresh', { method: 'POST' });
+      if (!r.ok) throw new Error(await r.text());
+      await loadTokens();
+      refreshTokenSelectors();
+      if (labelEl) labelEl.textContent = '✓ Refreshed';
+    } catch(err) {
+      if (labelEl) labelEl.textContent = '✗ ' + (err.message || 'failed').slice(0, 30);
+      toast('Refresh failed: ' + (err.message || err), 'error');
+    }
+    setTimeout(function() {
+      if (labelEl) labelEl.textContent = orig;
+      btn.disabled = false;
+    }, 1800);
+  });
+});
 
 document.addEventListener('azp:token-change', function() {
   renderIdentityStrip();
