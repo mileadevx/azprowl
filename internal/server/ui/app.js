@@ -582,6 +582,57 @@ function decodeJWTPart(b64url) {
   } catch(_) { return null; }
 }
 
+// Friendly names for well-known first-party client IDs. Mirrored from
+// ARK's IdentityBar CLIENT_SHORT map.
+var FOCI_CLIENTS = {
+  '1950a258-227b-4e31-a9cf-717495945fc2': 'Azure PowerShell',
+  '04b07795-8ddb-461a-bbee-02f9e1bf7b46': 'Azure CLI',
+  '1fec8e78-bce4-4aaf-ab1b-5451cc387264': 'Teams',
+  'd3590ed6-52b3-4102-aeff-aad2292ab01c': 'Microsoft Office',
+  '9ba1a5c7-f17a-4de9-a1f1-6178c8d51223': 'Edge',
+  'ab9b8c07-8f02-4f72-87fa-80105867a763': 'OneDrive Sync',
+  '4813382a-8fa7-425e-ab75-3b753aab3abb': 'Authenticator',
+  'ecd6b820-32c2-49b6-98a6-444530e5a77a': 'Outlook Desktop',
+  '872cd9fa-d31f-45e0-9eab-6e460a02d1f1': 'Visual Studio',
+  'af124e86-4e96-495a-b70a-90f90ab96707': 'OneDrive iOS',
+  '14d82eec-204b-4c2f-b7e8-296a70dab67e': 'Microsoft Graph PowerShell',
+};
+
+// Well-known directory role template IDs → friendly name. Extends
+// TIER0_ROLE_TEMPLATES to cover non-tier-0 roles that still show in wids.
+var ROLE_TEMPLATES = {
+  '62e90394-69f5-4237-9190-012177145e10': 'Global Administrator',
+  'e8611ab8-c189-46e8-94e1-60213ab1f814': 'Privileged Role Administrator',
+  'fe930be7-5e62-47db-91af-98c3a49a38b1': 'User Administrator',
+  '194ae4cb-b126-40b2-bd5b-6091b380977d': 'Security Administrator',
+  '729827e3-9c14-49f7-bb1b-9608f156bbb8': 'Helpdesk Administrator',
+  '7be44c8a-adaf-4e2a-84d6-ab2649e08a13': 'Privileged Authentication Administrator',
+  '158c047a-c907-4556-b7ef-446551a6b5f7': 'Cloud Application Administrator',
+  '9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3': 'Application Administrator',
+  '29232cdf-9323-42fd-ade2-1d097af3e4de': 'Exchange Administrator',
+  'f28a1f50-f6e7-4571-818b-6a12f2af6b6c': 'SharePoint Administrator',
+  '69091246-20e8-4a56-aa4d-066075b2a7a8': 'Teams Administrator',
+  'b0f54661-2d74-4c50-afa3-1ec803f12efe': 'Billing Administrator',
+  '17315797-102d-40b4-93e0-432062caca18': 'Compliance Administrator',
+  'b1be1c3e-b65d-4f19-8427-f6fa0d97feb9': 'Conditional Access Administrator',
+  '966707d0-3269-4727-9be2-8c3a10f19b9d': 'Password Administrator',
+  '4a5d8f65-41da-4de4-8968-e035b65339cf': 'Reports Reader',
+  '88d8e3e3-8f55-4a1e-953a-9b9898b8876b': 'Directory Readers',
+  'f023fd81-a637-4b56-95fd-791ac0226033': 'Service Support Administrator',
+  '5d6b6bb7-de71-4623-b4af-96380a352509': 'Security Reader',
+};
+
+function rowsKv(payload, fields) {
+  var html = '';
+  fields.forEach(function(f) {
+    var raw = payload[f.key];
+    if (raw === undefined || raw === null || raw === '') return;
+    var val = f.fmt ? f.fmt(raw, payload) : esc(String(raw));
+    html += '<dt title="' + esc(f.key) + '">' + esc(f.label) + '</dt><dd>' + val + '</dd>';
+  });
+  return html;
+}
+
 window.renderJWT = function() {
   var t = jwtSelectedId ? storedTokens.find(function(x) { return x.id === jwtSelectedId; }) : null;
   var empty       = document.getElementById('jwtEmptyState');
@@ -610,16 +661,144 @@ window.renderJWT = function() {
         ? ' (EXPIRED)'
         : ' (' + Math.round(ms/60000) + 'm left)');
     }
+    var clientName = FOCI_CLIENTS[t.clientId] ? ' <span class="badge badge-blue">' + esc(FOCI_CLIENTS[t.clientId]) + '</span>' : '';
     info.innerHTML =
       '<dt>Label</dt><dd>' + esc(t.label || 'unknown') + '</dd>' +
       '<dt>ID</dt><dd>' + esc(t.id || '') + '</dd>' +
       '<dt>Tenant ID</dt><dd>' + esc(t.tenantId || '') + '</dd>' +
-      '<dt>Client ID</dt><dd>' + esc(t.clientId || '') + '</dd>' +
+      '<dt>Client ID</dt><dd>' + esc(t.clientId || '') + clientName + '</dd>' +
       '<dt>Scopes</dt><dd>' + esc(t.scopes || '') + '</dd>' +
       '<dt>Expires</dt><dd>' + esc(expStr) + '</dd>';
   }
 
-  // ── JWT pane ─────────────────────────────────────────────
+  // ── Decode access token once for the three panes below ──
+  var parts = (t.accessToken || '').split('.');
+  var header  = parts.length >= 2 ? decodeJWTPart(parts[0])  : null;
+  var payload = parts.length >= 2 ? decodeJWTPart(parts[1])  : null;
+  var hasClaims = !!(payload && typeof payload === 'object');
+
+  // ── Identity pane ────────────────────────────────────────
+  var idEmpty = document.getElementById('identityEmptyClaims');
+  var idBody  = document.getElementById('identityBody');
+  if (!hasClaims) {
+    if (idEmpty) idEmpty.style.display = '';
+    if (idBody)  idBody.style.display  = 'none';
+  } else {
+    if (idEmpty) idEmpty.style.display = 'none';
+    if (idBody)  idBody.style.display  = '';
+    var idKv = document.getElementById('identityKv');
+    if (idKv) {
+      idKv.innerHTML = rowsKv(payload, [
+        { label: 'UPN',              key: 'upn' },
+        { label: 'Preferred Name',   key: 'preferred_username' },
+        { label: 'Display Name',     key: 'name' },
+        { label: 'Given Name',       key: 'given_name' },
+        { label: 'Family Name',      key: 'family_name' },
+        { label: 'Email',            key: 'email' },
+        { label: 'Object ID',        key: 'oid' },
+        { label: 'Tenant ID',        key: 'tid' },
+        { label: 'Tenant Region',    key: 'tenant_region_scope' },
+        { label: 'Identity Type',    key: 'idtyp',
+          fmt: function(v) { return '<span class="badge badge-gray">' + esc(String(v)) + '</span>'; } },
+        { label: 'On-prem SID',      key: 'onprem_sid',
+          fmt: function(v) { return '<span class="mono">' + esc(String(v)) + '</span> <span class="badge badge-yellow" style="font-size:9px">HYBRID</span>'; } },
+        { label: 'Job Title',        key: 'jobtitle' },
+        { label: 'Department',       key: 'dept' },
+        { label: 'IP Address',       key: 'ipaddr' },
+        { label: 'Auth Methods',     key: 'amr',
+          fmt: function(v) { return Array.isArray(v)
+            ? v.map(function(a) { return '<span class="badge badge-gray" style="font-size:10px">' + esc(a) + '</span>'; }).join(' ')
+            : esc(String(v)); } },
+        { label: 'MFA',              key: 'mfa',
+          fmt: function() { return '<span class="badge badge-green">verified</span>'; } },
+        { label: 'Issued At',        key: 'iat',
+          fmt: function(v) { return new Date(v * 1000).toLocaleString(); } },
+        { label: 'Not Before',       key: 'nbf',
+          fmt: function(v) { return new Date(v * 1000).toLocaleString(); } },
+        { label: 'Token Expiry',     key: 'exp',
+          fmt: function(v) {
+            var ms = (v * 1000) - Date.now();
+            var when = new Date(v * 1000).toLocaleString();
+            if (ms < 0) return when + ' <span class="badge badge-red">EXPIRED</span>';
+            if (ms < 600000) return when + ' <span class="badge badge-yellow">' + Math.round(ms/60000) + 'm left</span>';
+            return when + ' <span class="badge badge-green">' + Math.round(ms/60000) + 'm left</span>';
+          } },
+      ]);
+    }
+  }
+
+  // ── Capabilities pane ───────────────────────────────────
+  var capEmpty = document.getElementById('capabilitiesEmpty');
+  var capBody  = document.getElementById('capabilitiesBody');
+  if (!hasClaims) {
+    if (capEmpty) capEmpty.style.display = '';
+    if (capBody)  capBody.style.display  = 'none';
+  } else {
+    if (capEmpty) capEmpty.style.display = 'none';
+    if (capBody)  capBody.style.display  = '';
+    var capKv = document.getElementById('capabilitiesKv');
+    if (capKv) {
+      var azp = payload.azp || payload.appid;
+      var azpName = azp ? FOCI_CLIENTS[azp] : '';
+      capKv.innerHTML = rowsKv(payload, [
+        { label: 'Audience',      key: 'aud',
+          fmt: function(v) { return '<span class="badge badge-blue">' + esc(String(v)) + '</span>'; } },
+        { label: 'Issuer',        key: 'iss' },
+        { label: 'App ID',        key: 'appid',
+          fmt: function(v) { return esc(String(v)) + (FOCI_CLIENTS[v] ? ' <span class="badge badge-blue">' + esc(FOCI_CLIENTS[v]) + '</span> <span class="badge badge-yellow" style="font-size:9px">FOCI</span>' : ''); } },
+        { label: 'Authorized Party', key: 'azp',
+          fmt: function(v) { return esc(String(v)) + (FOCI_CLIENTS[v] ? ' <span class="badge badge-blue">' + esc(FOCI_CLIENTS[v]) + '</span> <span class="badge badge-yellow" style="font-size:9px">FOCI</span>' : ''); } },
+        { label: 'App ID Acronym', key: 'app_displayname' },
+        { label: 'Auth Class',    key: 'acr' },
+        { label: 'Token Version', key: 'ver' },
+      ]) || '<dt>—</dt><dd><span class="dim">no aud/iss/azp on this token</span></dd>';
+    }
+
+    // Scopes — split scp string into chips.
+    var scopesEl = document.getElementById('capabilitiesScopes');
+    if (scopesEl) {
+      var scp = payload.scp || payload.scope || '';
+      if (scp) {
+        var chips = String(scp).split(/\s+/).filter(Boolean).map(function(s) {
+          return '<span class="badge badge-gray" style="font-size:11px;margin:2px">' + esc(s) + '</span>';
+        }).join('');
+        scopesEl.innerHTML =
+          '<div class="kv-grid"><dt>Delegated Scopes</dt><dd>' + (chips || '<span class="dim">none</span>') + '</dd></div>';
+      } else if (payload.roles) {
+        // App-only token uses roles instead of scp.
+        var appRoles = (payload.roles || []).map(function(r) {
+          return '<span class="badge badge-blue" style="font-size:11px;margin:2px">' + esc(r) + '</span>';
+        }).join('');
+        scopesEl.innerHTML =
+          '<div class="kv-grid"><dt>App Permissions</dt><dd>' + (appRoles || '<span class="dim">none</span>') + '</dd></div>';
+      } else {
+        scopesEl.innerHTML = '';
+      }
+    }
+
+    // wids — well-known directory role template IDs the principal holds.
+    var rolesEl = document.getElementById('capabilitiesRoles');
+    if (rolesEl) {
+      var wids = payload.wids || [];
+      if (wids && wids.length) {
+        var rolesHtml = wids.map(function(w) {
+          var name = ROLE_TEMPLATES[w];
+          var isTier0 = !!TIER0_ROLE_TEMPLATES[w];
+          var badge = isTier0 ? 'badge-red' : name ? 'badge-yellow' : 'badge-gray';
+          var label = name ? esc(name) + ' <span class="mono dim" style="font-size:10px">' + esc(w.substring(0,8)) + '</span>'
+                            : '<span class="mono">' + esc(w) + '</span>';
+          var tier0Mark = isTier0 ? ' <span class="badge badge-red" style="font-size:9px">TIER 0</span>' : '';
+          return '<div style="margin:3px 0"><span class="badge ' + badge + '">' + label + '</span>' + tier0Mark + '</div>';
+        }).join('');
+        rolesEl.innerHTML =
+          '<div class="kv-grid"><dt>Directory Roles (wids)</dt><dd>' + rolesHtml + '</dd></div>';
+      } else {
+        rolesEl.innerHTML = '';
+      }
+    }
+  }
+
+  // ── JWT pane (raw + decoded) ─────────────────────────────
   var rawAccess  = document.getElementById('jwtRawAccess');
   var rawRefresh = document.getElementById('jwtRawRefresh');
   var decoded    = document.getElementById('jwtDecodedBox');
@@ -627,21 +806,18 @@ window.renderJWT = function() {
   rawAccess.textContent  = t.accessToken  || '(none)';
   rawRefresh.textContent = t.refreshToken || '(none)';
 
-  var parts = (t.accessToken || '').split('.');
-  if (parts.length < 2) {
+  if (!hasClaims) {
     decoded.innerHTML = '<span style="color:var(--color-fg-dim)">Access token is not a JWT.</span>';
     return;
   }
-  var header  = decodeJWTPart(parts[0]);
-  var payload = decodeJWTPart(parts[1]);
-  var html = '';
-  html += '<div class="jwt-section-label">Header</div>';
-  html += '<span class="jwt-header-color">' + esc(JSON.stringify(header, null, 2)) + '</span>';
-  html += '\n<div class="jwt-section-label" style="margin-top:12px">Payload</div>';
-  html += '<span class="jwt-payload-color">' + esc(JSON.stringify(payload, null, 2)) + '</span>';
-  html += '\n<div class="jwt-section-label" style="margin-top:12px">Signature</div>';
-  html += '<span class="jwt-sig-color">' + esc(parts[2] || '') + '</span>';
-  decoded.innerHTML = html;
+  var jwtHtml = '';
+  jwtHtml += '<div class="jwt-section-label">Header</div>';
+  jwtHtml += '<span class="jwt-header-color">' + esc(JSON.stringify(header, null, 2)) + '</span>';
+  jwtHtml += '\n<div class="jwt-section-label" style="margin-top:12px">Payload</div>';
+  jwtHtml += '<span class="jwt-payload-color">' + esc(JSON.stringify(payload, null, 2)) + '</span>';
+  jwtHtml += '\n<div class="jwt-section-label" style="margin-top:12px">Signature</div>';
+  jwtHtml += '<span class="jwt-sig-color">' + esc(parts[2] || '') + '</span>';
+  decoded.innerHTML = jwtHtml;
 };
 
 window.copyJWT = function(which) {

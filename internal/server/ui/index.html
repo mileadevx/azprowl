@@ -149,6 +149,8 @@
               <h2>Selected Token</h2>
               <div class="id-tabs" id="detailTabs" style="display:none">
                 <button class="id-tab id-tab-on" data-detail-tab="info">Info</button>
+                <button class="id-tab" data-detail-tab="identity">Identity</button>
+                <button class="id-tab" data-detail-tab="capabilities">Capabilities</button>
                 <button class="id-tab" data-detail-tab="jwt">JWT</button>
                 <button class="id-tab" data-detail-tab="foci">FOCI Exchange</button>
               </div>
@@ -160,6 +162,28 @@
                 <!-- INFO pane: token metadata -->
                 <div class="detail-pane active" data-detail-pane="info">
                   <div class="kv-grid" id="infoKv"></div>
+                </div>
+
+                <!-- IDENTITY pane: derived from JWT claims (mirrors ARK Mission Control Identity tile) -->
+                <div class="detail-pane" data-detail-pane="identity">
+                  <div id="identityEmptyClaims" class="empty-detail" style="display:none">
+                    Access token has no decodable claims (opaque token or non-JWT).
+                  </div>
+                  <div id="identityBody">
+                    <div class="kv-grid" id="identityKv"></div>
+                  </div>
+                </div>
+
+                <!-- CAPABILITIES pane: what this token can do -->
+                <div class="detail-pane" data-detail-pane="capabilities">
+                  <div id="capabilitiesEmpty" class="empty-detail" style="display:none">
+                    Access token has no decodable claims (opaque token or non-JWT).
+                  </div>
+                  <div id="capabilitiesBody">
+                    <div class="kv-grid" id="capabilitiesKv"></div>
+                    <div id="capabilitiesScopes" style="margin-top:16px"></div>
+                    <div id="capabilitiesRoles" style="margin-top:16px"></div>
+                  </div>
                 </div>
 
                 <!-- JWT pane: raw + decoded -->
