@@ -24,38 +24,6 @@ window.toast = function(message, type) {
 };
 
 /* ════════════════════════════════════════════════════════════════════
-   COLLAPSIBLE CARDS
-   ════════════════════════════════════════════════════════════════════ */
-(function initCollapsibleCards() {
-  document.querySelectorAll('.card-header').forEach(function(header) {
-    var chevron = document.createElement('span');
-    chevron.className = 'chevron';
-    chevron.innerHTML = '&#9660;';
-    header.appendChild(chevron);
-  });
-
-  var collapsed = {};
-  try { collapsed = JSON.parse(sessionStorage.getItem('azprowl-collapsed') || '{}'); } catch(_) {}
-  document.querySelectorAll('.card').forEach(function(card, i) {
-    card.dataset.cardIdx = i;
-    if (collapsed[i]) card.classList.add('collapsed');
-  });
-
-  document.addEventListener('click', function(e) {
-    var header = e.target.closest('.card-header');
-    if (!header) return;
-    if (e.target.closest('button, input, select, a')) return;
-    var card = header.closest('.card');
-    card.classList.toggle('collapsed');
-    var state = {};
-    document.querySelectorAll('.card').forEach(function(c) {
-      if (c.classList.contains('collapsed')) state[c.dataset.cardIdx] = true;
-    });
-    sessionStorage.setItem('azprowl-collapsed', JSON.stringify(state));
-  });
-})();
-
-/* ════════════════════════════════════════════════════════════════════
    KEYBOARD NAVIGATION (1-9, 0 for sidebar sections)
    ════════════════════════════════════════════════════════════════════ */
 (function initKeyboardNav() {
@@ -232,39 +200,78 @@ function emptyRow(cols, msg) {
     link.textContent = startResp.verificationUri;
     document.getElementById('dcMessage').textContent = startResp.message || '';
     document.getElementById('dcCodeBox').style.display = 'block';
-    showStatus('dc', 'running', 'Waiting for authentication…');
+    showStatus('dc', 'running', 'Waiting for authentication...');
+
+    // Wire copy URL / copy code / cancel buttons fresh per run.
+    var copyUrlBtn  = document.getElementById('dcCopyUrlBtn');
+    var copyCodeBtn = document.getElementById('dcCopyCodeBtn');
+    var cancelBtn   = document.getElementById('dcCancelBtn');
+    var verifyURI   = startResp.verificationUri || '';
+    var userCode    = startResp.userCode || '';
+    if (copyUrlBtn)  copyUrlBtn.onclick  = function() { copyWithFeedback(verifyURI, 'URL'); };
+    if (copyCodeBtn) copyCodeBtn.onclick = function() { copyWithFeedback(userCode, 'Device code'); };
+
+    // Expiry countdown (mm:ss).
+    var expiresIn = parseInt(startResp.expiresIn || '900', 10);
+    var endsAt    = Date.now() + expiresIn * 1000;
+    var timerEl   = document.getElementById('dcExpiryTimer');
+    var pollBadge = document.getElementById('dcPollingBadge');
+    function tickTimer() {
+      var msLeft = endsAt - Date.now();
+      if (msLeft <= 0) {
+        if (timerEl) timerEl.textContent = 'expired';
+        return false;
+      }
+      var s  = Math.floor(msLeft / 1000);
+      var mm = String(Math.floor(s / 60)).padStart(2, '0');
+      var ss = String(s % 60).padStart(2, '0');
+      if (timerEl) timerEl.textContent = mm + ':' + ss;
+      if (timerEl && msLeft < 60 * 1000) timerEl.style.color = '#fca5a5';
+      return true;
+    }
+    tickTimer();
+    var timerIv = setInterval(function() { if (!tickTimer()) clearInterval(timerIv); }, 1000);
 
     // Stream result via SSE.
     var es = new EventSource('/api/devicecode/stream/' + startResp.sessionId);
 
-    es.addEventListener('done', async function(ev) {
+    function cleanup() {
+      clearInterval(timerIv);
       es.close();
+      btn.disabled = false;
+    }
+
+    if (cancelBtn) cancelBtn.onclick = function() {
+      cleanup();
+      showStatus('dc', 'error', '\u2717 Cancelled');
+      document.getElementById('dcCodeBox').style.display = 'none';
+    };
+
+    es.addEventListener('done', async function(ev) {
+      cleanup();
       var token;
       try { token = JSON.parse(ev.data); } catch(_) {}
       document.getElementById('dcCodeBox').style.display = 'none';
       showStatus('dc', 'done', '\u2713 Token saved' + (token && token.label ? ' — ' + token.label : ''));
       document.getElementById('dcForm').reset();
       customField.style.display = 'none';
-      btn.disabled = false;
       await loadTokens();
       refreshTokenSelectors();
     });
 
     es.addEventListener('error', function(ev) {
-      es.close();
+      cleanup();
       var msg = 'Authentication failed';
       try { msg = JSON.parse(ev.data).error || msg; } catch(_) {}
       showStatus('dc', 'error', '\u2717 ' + msg);
       document.getElementById('dcCodeBox').style.display = 'none';
-      btn.disabled = false;
+      if (pollBadge) { pollBadge.textContent = 'failed'; pollBadge.className = 'badge badge-red'; }
     });
 
     es.onerror = function() {
-      // Only treat as error if stream hasn't completed normally.
       if (es.readyState === EventSource.CLOSED) return;
-      es.close();
+      cleanup();
       showStatus('dc', 'error', '\u2717 Stream disconnected');
-      btn.disabled = false;
     };
   });
 })();

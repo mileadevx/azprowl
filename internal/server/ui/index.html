@@ -90,9 +90,16 @@
                   <div class="field">
                     <label>Client ID</label>
                     <select id="dcClientId">
-                      <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
-                      <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
-                      <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
+                      <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (FOCI)</option>
+                      <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (FOCI)</option>
+                      <option value="14d82eec-204b-4c2f-b7e8-296a70dab67e">Microsoft Graph PowerShell (FOCI)</option>
+                      <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (FOCI)</option>
+                      <option value="1fec8e78-bce4-4aaf-ab1b-5451cc387264">Teams (FOCI)</option>
+                      <option value="9ba1a5c7-f17a-4de9-a1f1-6178c8d51223">Edge (FOCI)</option>
+                      <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (FOCI)</option>
+                      <option value="4813382a-8fa7-425e-ab75-3b753aab3abb">Authenticator (FOCI)</option>
+                      <option value="ecd6b820-32c2-49b6-98a6-444530e5a77a">Outlook Desktop (FOCI)</option>
+                      <option value="872cd9fa-d31f-45e0-9eab-6e460a02d1f1">Visual Studio (FOCI)</option>
                       <option value="custom">Custom&hellip;</option>
                     </select>
                   </div>
@@ -113,18 +120,30 @@
 
               <div id="dcCodeBox" style="display:none;margin-top:16px">
                 <div style="background:var(--color-bg-0);border:1px solid var(--color-border);border-radius:8px;padding:16px">
-                  <div style="font-size:12px;color:var(--color-fg-dim);margin-bottom:8px">1. Open this URL in any browser (even on another device):</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                    <div style="font-size:11px;font-weight:600;color:var(--color-fg-dim);letter-spacing:0.06em;text-transform:uppercase">Pending authorization</div>
+                    <div style="display:flex;gap:10px;align-items:center;font-size:11px">
+                      <span class="badge badge-blue" id="dcPollingBadge">polling…</span>
+                      <span style="color:var(--color-fg-dim)">expires in <span id="dcExpiryTimer" class="mono" style="color:var(--color-warn);font-weight:600">--</span></span>
+                    </div>
+                  </div>
+
+                  <div style="font-size:12px;color:var(--color-fg-dim);margin-bottom:6px">1. Open this URL on any device:</div>
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
                     <a id="dcVerifyLink" href="" target="_blank" rel="noopener noreferrer"
-                       style="color:var(--color-accent);font-size:13px;word-break:break-all"></a>
+                       class="mono" style="color:var(--color-accent);font-size:13px;word-break:break-all;flex:1"></a>
+                    <button class="btn-ghost btn-sm" id="dcCopyUrlBtn" title="Copy URL">&#128203; URL</button>
                   </div>
+
                   <div style="font-size:12px;color:var(--color-fg-dim);margin-bottom:6px">2. Enter this code when prompted:</div>
-                  <div style="display:flex;align-items:center;gap:12px">
-                    <span id="dcUserCode"
-                      style="font-family:var(--font-mono);font-size:28px;font-weight:700;letter-spacing:4px;color:var(--color-info)"></span>
-                    <button class="btn-ghost btn-sm" onclick="copyWithFeedback(document.getElementById('dcUserCode').textContent, 'Device code')">&#128203; Copy</button>
+                  <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+                    <span id="dcUserCode" class="mono"
+                      style="font-size:28px;font-weight:700;letter-spacing:6px;color:#ef4444;text-shadow:0 0 8px rgba(239,68,68,0.4)"></span>
+                    <button class="btn-ghost btn-sm" id="dcCopyCodeBtn" title="Copy device code">&#128203; Code</button>
+                    <button class="btn-danger btn-sm" id="dcCancelBtn" style="margin-left:auto" title="Abort the device code flow">Cancel</button>
                   </div>
-                  <div id="dcMessage" style="font-size:12px;color:var(--color-fg-dim);margin-top:10px"></div>
+
+                  <div id="dcMessage" style="font-size:12px;color:var(--color-fg-dim);margin-top:6px;font-style:italic"></div>
                 </div>
               </div>
             </div>
@@ -220,11 +239,16 @@
                       <div class="field full">
                         <label>Target Client ID <em>*</em></label>
                         <select id="fociClientId">
-                          <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (04b07795)</option>
-                          <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (1950a258)</option>
-                          <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (d3590ed6)</option>
-                          <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (ab9b8c07)</option>
-                          <option value="57fcbcfa-7cee-4eb1-8b25-12d2030b4ee0">Teams (57fcbcfa)</option>
+                          <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (FOCI)</option>
+                          <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (FOCI)</option>
+                          <option value="14d82eec-204b-4c2f-b7e8-296a70dab67e">Microsoft Graph PowerShell (FOCI)</option>
+                          <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (FOCI)</option>
+                          <option value="1fec8e78-bce4-4aaf-ab1b-5451cc387264">Teams (FOCI)</option>
+                          <option value="9ba1a5c7-f17a-4de9-a1f1-6178c8d51223">Edge (FOCI)</option>
+                          <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (FOCI)</option>
+                          <option value="4813382a-8fa7-425e-ab75-3b753aab3abb">Authenticator (FOCI)</option>
+                          <option value="ecd6b820-32c2-49b6-98a6-444530e5a77a">Outlook Desktop (FOCI)</option>
+                          <option value="872cd9fa-d31f-45e0-9eab-6e460a02d1f1">Visual Studio (FOCI)</option>
                           <option value="custom">Custom&hellip;</option>
                         </select>
                       </div>
@@ -304,31 +328,6 @@
         </div>
       </div>
 
-      <!-- Token table -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Stored Tokens</h2>
-          <button class="btn-ghost btn-sm" id="refreshTokenListBtn">&#8635; Refresh</button>
-        </div>
-        <div class="card-body">
-          <div class="tbl-wrap">
-            <table id="tokenTable">
-              <thead>
-                <tr>
-                  <th style="width:36px"></th>
-                  <th>Label</th>
-                  <th>ID</th>
-                  <th>Tenant</th>
-                  <th>Scopes</th>
-                  <th>Expires</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="tokenTbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- ═══════════════════════════════════ AZURE ENUM ═══════════════════════════════ -->
