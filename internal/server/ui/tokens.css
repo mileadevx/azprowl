@@ -178,4 +178,18 @@
   --danger:        var(--color-danger);
   --ok:            var(--color-ok);
   --purple:        #c084fc;
+
+  /* ── azprowl-specific compat (old crimson palette names) ─────
+     Existing inline styles in index.html / app.js still resolve to
+     the unified token system via these aliases. New code should use
+     the --color-* names directly. */
+  --bg:      var(--color-bg-0);
+  --surface: var(--color-bg-1);
+  --overlay: var(--color-bg-2);
+  --text:    var(--color-fg);
+  --muted:   var(--color-fg-dim);
+  --red:     var(--color-danger);
+  --yellow:  var(--color-warn);
+  --cyan:    var(--color-info);
+  --green:   var(--color-ok);
 }
