@@ -1851,8 +1851,9 @@ async function doEnumerateAll() {
 }
 
 // Extract a friendly message out of a Graph error string of the form
-// "graph error 403: { error: { code: ..., message: ... } }". Falls back
-// to the raw string truncated to 100 chars if the shape doesn't match.
+// "graph error 403: { error: { code: ..., message: ... } }". Adds a
+// short hint for common Graph error codes whose root cause is usually
+// elsewhere than the literal message (scope vs role vs tenant policy).
 function parseGraphErr(raw) {
   if (!raw) return '(no message)';
   var m = raw.match(/(\d{3})[:\s]+(\{[\s\S]+\})/);
@@ -1865,13 +1866,38 @@ function parseGraphErr(raw) {
         var msg  = inner.message || '';
         var firstSentence = msg.split('. ')[0] || msg;
         if (firstSentence.length > 110) firstSentence = firstSentence.slice(0, 110) + '\u2026';
-        return code + (firstSentence ? ' — ' + firstSentence : '');
+        var hint = GRAPH_ERR_HINTS[code];
+        return code + (firstSentence ? ' — ' + firstSentence : '') + (hint ? ' [hint: ' + hint + ']' : '');
       }
     } catch(_) {}
     return 'HTTP ' + m[1];
   }
   return raw.length > 100 ? raw.slice(0, 100) + '\u2026' : raw;
 }
+
+// Per-code hints for Graph errors. Keep each one short — the master
+// status line is already crowded once it lists every failed category.
+var GRAPH_ERR_HINTS = {
+  // 403 — tenant restriction (NOT a scope problem). The signed-in user
+  // doesn't hold a directory role this tenant requires, OR the token's scp
+  // claim doesn't actually include the scope you requested (Office .default
+  // never grants User.Read.All / Directory.Read.All even if you typed those
+  // scopes — check the Capabilities tab on the active token).
+  'Authentication_RequestFromUnsupportedUserRole':
+    "tenant-restricted call. Check the active token's scp claim in the Capabilities tab — Office .default may not include User.Read.All / Directory.Read.All even if you typed those scopes. Also confirm the signed-in account holds Directory Readers (or higher) in this tenant",
+  // 403 — needs a privileged role on top of Policy.Read.All.
+  'AccessDenied':
+    "permission-gated endpoint. Conditional Access / Audit data requires a role like Security Reader, Conditional Access Administrator, or Global Reader — Directory.Read.All alone isn't enough",
+  // 403 — scope missing entirely.
+  'Authorization_RequestDenied':
+    "the requested scope isn't on the token. Re-acquire with the correct delegated permission (e.g. Directory.Read.All instead of .default)",
+  // 401 — token expired or signed with the wrong key.
+  'InvalidAuthenticationToken':
+    "click Refresh in the top bar to mint a fresh access token via the refresh token",
+  // 429 — productivity-app FOCI quota.
+  'TooManyRequests':
+    "client is on the productivity-app Graph quota (Office/Teams/OneDrive Sync). Use Microsoft Graph PowerShell or Azure CLI for bulk recon",
+};
 
 function rerenderUsers() {
   // Walk through cached users + rolesByOid to rebuild the table without a
