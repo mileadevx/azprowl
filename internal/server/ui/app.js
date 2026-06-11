@@ -1818,34 +1818,59 @@ async function doEnumerateAll() {
   ]);
   if (gUsersData && gUsersData.length) rerenderUsers();
 
-  // Surface each failure to the console so the operator can inspect the
-  // actual Graph error in DevTools instead of guessing from the count.
+  // Each rejection still hits the console for DevTools-side inspection;
+  // the Dev Log already has the full reason via runGraphSection's catch.
   results.forEach(function(r, idx) {
     if (r.status === 'rejected') {
       console.error('[entra] ' + labels[idx] + ' failed:', r.reason && r.reason.message ? r.reason.message : r.reason);
     }
   });
 
-  var ok     = results.filter(function(r) { return r.status === 'fulfilled'; }).length;
-  var failed = results.length - ok;
-  // Pull the first failure's message into the status text so the operator
-  // sees the real reason without opening DevTools. Truncated to 90 chars.
-  var firstFailMsg = '';
-  for (var i = 0; i < results.length; i++) {
-    if (results[i].status === 'rejected') {
-      var msg = (results[i].reason && results[i].reason.message) ? results[i].reason.message : String(results[i].reason);
-      firstFailMsg = ' \u2014 ' + (msg.length > 90 ? msg.slice(0, 90) + '\u2026' : msg);
-      break;
+  var ok = 0;
+  var fails = [];
+  results.forEach(function(r, idx) {
+    if (r.status === 'fulfilled') ok++;
+    else {
+      var raw = (r.reason && r.reason.message) ? r.reason.message : String(r.reason);
+      fails.push({ label: labels[idx], msg: parseGraphErr(raw) });
     }
-  }
+  });
+
   if (btn) btn.disabled = false;
-  if (ok === results.length) {
+  if (fails.length === 0) {
     showStatus('entra', 'done', '\u2713 All ' + ok + ' categories enumerated');
   } else if (ok === 0) {
-    showStatus('entra', 'error', '\u2717 All ' + failed + ' calls failed — open the Capabilities tab to check token scopes' + firstFailMsg);
+    // Total failure — show the first error verbatim.
+    showStatus('entra', 'error', '\u2717 All ' + fails.length + ' failed — ' + fails[0].label + ': ' + fails[0].msg);
   } else {
-    showStatus('entra', 'error', '\u2717 ' + failed + ' of ' + results.length + ' failed' + firstFailMsg);
+    // Partial success — name the failed categories with their friendly
+    // error so the operator knows exactly what's permission-gated.
+    var failList = fails.map(function(f) { return f.label + ' (' + f.msg + ')'; }).join('; ');
+    showStatus('entra', 'done', '\u2713 ' + ok + '/' + results.length + ' OK — skipped: ' + failList);
   }
+}
+
+// Extract a friendly message out of a Graph error string of the form
+// "graph error 403: { error: { code: ..., message: ... } }". Falls back
+// to the raw string truncated to 100 chars if the shape doesn't match.
+function parseGraphErr(raw) {
+  if (!raw) return '(no message)';
+  var m = raw.match(/(\d{3})[:\s]+(\{[\s\S]+\})/);
+  if (m) {
+    try {
+      var obj = JSON.parse(m[2]);
+      var inner = obj && obj.error;
+      if (inner) {
+        var code = inner.code || ('HTTP ' + m[1]);
+        var msg  = inner.message || '';
+        var firstSentence = msg.split('. ')[0] || msg;
+        if (firstSentence.length > 110) firstSentence = firstSentence.slice(0, 110) + '\u2026';
+        return code + (firstSentence ? ' — ' + firstSentence : '');
+      }
+    } catch(_) {}
+    return 'HTTP ' + m[1];
+  }
+  return raw.length > 100 ? raw.slice(0, 100) + '\u2026' : raw;
 }
 
 function rerenderUsers() {

@@ -647,7 +647,7 @@ func handleEntraUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := entra.ListUsers(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -670,7 +670,7 @@ func handleEntraServicePrincipals(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := entra.ListServicePrincipals(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -693,7 +693,7 @@ func handleEntraGroups(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := entra.ListGroups(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -716,7 +716,7 @@ func handleEntraRoles(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := entra.ListDirectoryRoles(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -739,7 +739,7 @@ func handleGraphDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := graph.ListDevices(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -762,7 +762,7 @@ func handleGraphApplications(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := graph.ListApplications(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -785,7 +785,7 @@ func handleGraphCAPs(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := graph.ListCAPs(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
@@ -808,7 +808,7 @@ func handleGraphOneDrive(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := graph.ListOwnDrive(at)
 	if err != nil {
-		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
+		jsonError(w, err.Error(), http.StatusBadGateway)
 		return
 	}
 	respondJSON(w, results)
