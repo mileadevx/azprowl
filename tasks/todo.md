@@ -21,6 +21,14 @@ Working branch: main.
 - [x] Promote `main.go` to `cmd/azprowl/main.go`
 - [x] Verify build clean after move; smoke-test all endpoints byte-identical
 
+## Phase D — UI overhaul ✓ (commits 1ec670b, 5b51207, 7766a7e, 783b375, e27dc04)
+
+- [x] **D1** — port ARK tokens.css; rewrite styles.css to consume tokens; drop crimson
+- [x] **D2** — 40px identity strip + `window.azpToken` global active-token engine; star indicator in Tokens table
+- [x] **D3** — backend accepts tokenId for /run, /storage-run, /enum-run; strip per-panel `<select class="token-sel">` from every recon panel; delete dead auto-fill helpers
+- [x] **D4** — sidebar by kill chain: Access → Identity → Data → Azure → Lateral
+- [x] **D5** — moon/sun theme toggle (data-theme attr + localStorage); legacy var compat aliases in tokens.css
+
 ## Phase C — Port ARK enumeration modules (streamlined)
 
 Doctrine: barebones port. Match style of `internal/graph/graph.go`. No OPSEC
