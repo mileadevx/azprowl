@@ -1609,10 +1609,9 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   align-items: center;
 }
 .entra-interesting-table tbody tr:last-child td { border-bottom: none; }
-.entra-interesting-table tbody tr.risk-critical { background: rgba(229, 83, 75, 0.08); }
-.entra-interesting-table tbody tr.risk-high     { background: rgba(198, 144, 38, 0.08); }
-.entra-interesting-table tbody tr.risk-medium   { background: rgba(108, 182, 255, 0.05); }
-.entra-interesting-table tbody tr.risk-low      { background: rgba(148, 158, 168, 0.05); }
+/* Row background tints removed — severity badges in the cells carry
+   the signal, matches the rest of the Entra page after the
+   "remove all the back end highlighting on rows" pass. */
 
 /* ───── Dev Log (Meta > Dev Log) ───── */
 .dev-log-body {

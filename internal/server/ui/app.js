@@ -2205,6 +2205,7 @@ function persistEntra() {
       bodies: {},
       data: {},
       findings: gFindings || {},
+      rolesByOid: window.rolesByOid || {},
     };
     document.querySelectorAll('#entraSummary .count').forEach(function(el) {
       snapshot.summary[el.getAttribute('data-cat')] = el.textContent;
@@ -2240,6 +2241,10 @@ function hydrateEntra() {
     try { window[g] = snap.data[g]; } catch (_) {}
   });
   if (snap.findings) gFindings = snap.findings;
+  // Persist rolesByOid too — the Users table's Risk + Roles columns
+  // depend on it, and it lives on window (not in a gXxxx global) so
+  // the regular data restore loop above misses it.
+  if (snap.rolesByOid) window.rolesByOid = snap.rolesByOid;
 
   // Restore each tbody's HTML — instant visual restoration without
   // re-rendering. Inline onclick handlers survive serialization.
@@ -2269,6 +2274,13 @@ function hydrateEntra() {
   try { renderInteresting(); } catch (_) {}
   try { renderShadowAdmins(); } catch (_) {}
   try { renderExternalApps(); } catch (_) {}
+  // Re-render the Users table now that rolesByOid is back — the cached
+  // HTML may have been generated when Roles hadn't landed yet, so the
+  // Risk + Roles columns could be empty. Replaying renderUsersTable
+  // with the restored rolesByOid populates them correctly.
+  if (gUsersData && gUsersData.length && typeof renderUsersTable === 'function') {
+    try { renderUsersTable(gUsersData); } catch (_) {}
+  }
   return true;
 }
 
