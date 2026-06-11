@@ -675,6 +675,52 @@ a.tbl-link:hover { text-decoration: underline; }
   color: var(--color-fg);
 }
 
+/* ───── Service function tabs (mirrors ARK .sv-fn-tabs) ───── */
+.sv-fn-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 16px;
+  flex-wrap: wrap;
+}
+
+.sv-ftab {
+  padding: 4px 10px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  font-size: var(--fs-xs);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+
+.sv-ftab:hover {
+  background: var(--color-bg-3);
+  color: var(--color-fg);
+}
+
+.sv-ftab-on {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: var(--fw-bold);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.15);
+}
+
+.sv-ftab-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  background: var(--color-bg-1);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--color-fg-dim);
+}
+
+.entra-tab-pane { display: none; }
+.entra-tab-pane.active { display: block; }
+
 /* ───── Run bar (token select + action button, used in panels) ───── */
 .run-bar {
   display: flex;

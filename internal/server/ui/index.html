@@ -39,26 +39,8 @@
     </div>
 
     <div class="nav-section">Identity</div>
-    <div class="nav-item" data-section="users">
-      <span class="nav-icon">&#128100;</span><span>Users</span><span class="nav-key">3</span>
-    </div>
-    <div class="nav-item" data-section="sps">
-      <span class="nav-icon">&#129331;</span><span>Service Principals</span><span class="nav-key">4</span>
-    </div>
-    <div class="nav-item" data-section="groups">
-      <span class="nav-icon">&#128101;</span><span>Groups</span><span class="nav-key">5</span>
-    </div>
-    <div class="nav-item" data-section="roles">
-      <span class="nav-icon">&#128081;</span><span>Directory Roles</span><span class="nav-key">6</span>
-    </div>
-    <div class="nav-item" data-section="applications">
-      <span class="nav-icon">&#128196;</span><span>Applications</span><span class="nav-key">7</span>
-    </div>
-    <div class="nav-item" data-section="devices">
-      <span class="nav-icon">&#128187;</span><span>Devices</span><span class="nav-key">8</span>
-    </div>
-    <div class="nav-item" data-section="caps">
-      <span class="nav-icon">&#128737;</span><span>Cond. Access</span><span class="nav-key">9</span>
+    <div class="nav-item" data-section="entra">
+      <span class="nav-icon">&#128737;</span><span>Entra ID</span><span class="nav-key">3</span>
     </div>
 
     <div class="nav-section">Data</div>
@@ -717,150 +699,158 @@
       </div>
     </div>
 
-    <!-- ═══════════════════════════════════ USERS ════════════════════════════════════ -->
-    <div class="section" id="sec-users">
-      <div class="page-title">&#128100; Users</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="usersRunBtn">&#9654; Enumerate</button>
-        </div>
-        <span class="status" id="usersStatus"><span class="spinner"></span><span id="usersStatusText"></span></span>
-      </div>
-      <div class="toolbar">
-        <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
-        <span class="count-badge" id="usersCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Display Name</th><th>UPN</th><th>Type</th><th>Job Title</th><th>Department</th><th>Mail</th><th>Enabled</th><th>Created</th></tr></thead>
-          <tbody id="usersBody"></tbody>
-        </table>
-      </div>
-    </div>
+    <!-- ═══════════════════════════════════ ENTRA ID (tabbed) ═══════════════════════ -->
+    <div class="section" id="sec-entra">
+      <div class="page-title">&#128737; Entra ID</div>
 
-    <!-- ═══════════════════════════════════ SERVICE PRINCIPALS ═══════════════════ -->
-    <div class="section" id="sec-sps">
-      <div class="page-title">&#129331; Service Principals</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="spsRunBtn">&#9654; Enumerate</button>
-        </div>
-        <span class="status" id="spsStatus"><span class="spinner"></span><span id="spsStatusText"></span></span>
+      <div class="sv-fn-tabs" id="entraTabs">
+        <button class="sv-ftab sv-ftab-on" data-entra-tab="users">Users</button>
+        <button class="sv-ftab" data-entra-tab="sps">Service Principals</button>
+        <button class="sv-ftab" data-entra-tab="groups">Groups</button>
+        <button class="sv-ftab" data-entra-tab="roles">Directory Roles</button>
+        <button class="sv-ftab" data-entra-tab="applications">Applications</button>
+        <button class="sv-ftab" data-entra-tab="devices">Devices</button>
+        <button class="sv-ftab" data-entra-tab="caps">Conditional Access</button>
       </div>
-      <div class="toolbar">
-        <input type="search" id="spsSearch" placeholder="Filter..." oninput="filterTable('spsBody',this.value)">
-        <span class="count-badge" id="spsCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Display Name</th><th>App ID</th><th>Type</th><th>Enabled</th><th>Audience</th><th>Reply URLs</th><th>Created</th></tr></thead>
-          <tbody id="spsBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <!-- ═══════════════════════════════════ GROUPS ════════════════════════════════ -->
-    <div class="section" id="sec-groups">
-      <div class="page-title">&#128101; Groups</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="groupsRunBtn">&#9654; Enumerate</button>
+      <!-- USERS -->
+      <div class="entra-tab-pane active" data-entra-pane="users">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="usersRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="usersStatus"><span class="spinner"></span><span id="usersStatusText"></span></span>
         </div>
-        <span class="status" id="groupsStatus"><span class="spinner"></span><span id="groupsStatusText"></span></span>
+        <div class="toolbar">
+          <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
+          <span class="count-badge" id="usersCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>UPN</th><th>Type</th><th>Job Title</th><th>Department</th><th>Mail</th><th>Enabled</th><th>Created</th></tr></thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="toolbar">
-        <input type="search" id="groupsSearch" placeholder="Filter..." oninput="filterTable('groupsBody',this.value)">
-        <span class="count-badge" id="groupsCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Display Name</th><th>Description</th><th>Kind</th><th>Mail</th><th>Visibility</th><th>Synced</th><th>Created</th></tr></thead>
-          <tbody id="groupsBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <!-- ═══════════════════════════════════ DIRECTORY ROLES ═════════════════════ -->
-    <div class="section" id="sec-roles">
-      <div class="page-title">&#128081; Directory Roles</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="rolesRunBtn">&#9654; Enumerate</button>
+      <!-- SERVICE PRINCIPALS -->
+      <div class="entra-tab-pane" data-entra-pane="sps">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="spsRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="spsStatus"><span class="spinner"></span><span id="spsStatusText"></span></span>
         </div>
-        <span class="status" id="rolesStatus"><span class="spinner"></span><span id="rolesStatusText"></span></span>
+        <div class="toolbar">
+          <input type="search" id="spsSearch" placeholder="Filter..." oninput="filterTable('spsBody',this.value)">
+          <span class="count-badge" id="spsCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>App ID</th><th>Type</th><th>Enabled</th><th>Audience</th><th>Reply URLs</th><th>Created</th></tr></thead>
+            <tbody id="spsBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="toolbar">
-        <input type="search" id="rolesSearch" placeholder="Filter..." oninput="filterTable('rolesBody',this.value)">
-        <span class="count-badge" id="rolesCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Role</th><th>Description</th><th>Members</th></tr></thead>
-          <tbody id="rolesBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <!-- ═══════════════════════════════════ DEVICES ══════════════════════════════════ -->
-    <div class="section" id="sec-devices">
-      <div class="page-title">&#128187; Devices</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="devicesRunBtn">&#9654; Enumerate</button>
+      <!-- GROUPS -->
+      <div class="entra-tab-pane" data-entra-pane="groups">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="groupsRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="groupsStatus"><span class="spinner"></span><span id="groupsStatusText"></span></span>
         </div>
-        <span class="status" id="devicesStatus"><span class="spinner"></span><span id="devicesStatusText"></span></span>
+        <div class="toolbar">
+          <input type="search" id="groupsSearch" placeholder="Filter..." oninput="filterTable('groupsBody',this.value)">
+          <span class="count-badge" id="groupsCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>Description</th><th>Kind</th><th>Mail</th><th>Visibility</th><th>Synced</th><th>Created</th></tr></thead>
+            <tbody id="groupsBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="toolbar">
-        <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
-        <span class="count-badge" id="devicesCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Display Name</th><th>OS</th><th>Version</th><th>Compliant</th><th>Managed</th><th>Trust Type</th><th>Last Sign-in</th></tr></thead>
-          <tbody id="devicesBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <!-- ═══════════════════════════════════ APPLICATIONS ═════════════════════════════ -->
-    <div class="section" id="sec-applications">
-      <div class="page-title">&#128196; Applications</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="appsRunBtn">&#9654; Enumerate</button>
+      <!-- DIRECTORY ROLES -->
+      <div class="entra-tab-pane" data-entra-pane="roles">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="rolesRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="rolesStatus"><span class="spinner"></span><span id="rolesStatusText"></span></span>
         </div>
-        <span class="status" id="appsStatus"><span class="spinner"></span><span id="appsStatusText"></span></span>
+        <div class="toolbar">
+          <input type="search" id="rolesSearch" placeholder="Filter..." oninput="filterTable('rolesBody',this.value)">
+          <span class="count-badge" id="rolesCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Role</th><th>Description</th><th>Members</th></tr></thead>
+            <tbody id="rolesBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="toolbar">
-        <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
-        <span class="count-badge" id="appsCount">0 results</span>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Display Name</th><th>App ID</th><th>Sign-in Audience</th><th>Publisher Domain</th><th>Created</th></tr></thead>
-          <tbody id="appsBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <!-- ═══════════════════════════════════ CAPs ═════════════════════════════════════ -->
-    <div class="section" id="sec-caps">
-      <div class="page-title">&#128737; Conditional Access Policies</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="capsRunBtn">&#9654; Enumerate</button>
+      <!-- APPLICATIONS -->
+      <div class="entra-tab-pane" data-entra-pane="applications">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="appsRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="appsStatus"><span class="spinner"></span><span id="appsStatusText"></span></span>
         </div>
-        <span class="status" id="capsStatus"><span class="spinner"></span><span id="capsStatusText"></span></span>
+        <div class="toolbar">
+          <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
+          <span class="count-badge" id="appsCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>App ID</th><th>Sign-in Audience</th><th>Publisher Domain</th><th>Created</th></tr></thead>
+            <tbody id="appsBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="toolbar">
-        <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
-        <span class="count-badge" id="capsCount">0 results</span>
+
+      <!-- DEVICES -->
+      <div class="entra-tab-pane" data-entra-pane="devices">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="devicesRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="devicesStatus"><span class="spinner"></span><span id="devicesStatusText"></span></span>
+        </div>
+        <div class="toolbar">
+          <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
+          <span class="count-badge" id="devicesCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>OS</th><th>Version</th><th>Compliant</th><th>Managed</th><th>Trust Type</th><th>Last Sign-in</th></tr></thead>
+            <tbody id="devicesBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Display Name</th><th>State</th><th>Include Users</th><th>Include Apps</th><th>Grant Controls</th><th>Created</th></tr></thead>
-          <tbody id="capsBody"></tbody>
-        </table>
+
+      <!-- CONDITIONAL ACCESS -->
+      <div class="entra-tab-pane" data-entra-pane="caps">
+        <div class="run-bar">
+          <div class="actions">
+            <button class="btn-primary" id="capsRunBtn">&#9654; Enumerate (uses active token)</button>
+          </div>
+          <span class="status" id="capsStatus"><span class="spinner"></span><span id="capsStatusText"></span></span>
+        </div>
+        <div class="toolbar">
+          <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
+          <span class="count-badge" id="capsCount">0 results</span>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>State</th><th>Include Users</th><th>Include Apps</th><th>Grant Controls</th><th>Created</th></tr></thead>
+            <tbody id="capsBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 

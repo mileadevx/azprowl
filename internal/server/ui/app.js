@@ -360,6 +360,19 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
+  // Entra ID sub-tabs (mirrors ARK sv-fn-tabs).
+  document.querySelectorAll('.sv-ftab[data-entra-tab]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var target = btn.getAttribute('data-entra-tab');
+      document.querySelectorAll('.sv-ftab[data-entra-tab]').forEach(function(b) {
+        b.classList.toggle('sv-ftab-on', b === btn);
+      });
+      document.querySelectorAll('.entra-tab-pane').forEach(function(p) {
+        p.classList.toggle('active', p.getAttribute('data-entra-pane') === target);
+      });
+    });
+  });
+
   // Exit button — POST /api/shutdown then show gravestone.
   var exitBtn = document.getElementById('exitBtn');
   if (exitBtn) {
