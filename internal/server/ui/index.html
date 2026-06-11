@@ -29,26 +29,63 @@
 <!-- placeholder removed: "Pick one on the Tokens page" -->
 
 <div class="app">
-  <!-- Sidebar Navigation (mirrors ARK .shell-nav) -->
+  <!-- Sidebar Navigation (mirrors ARK .shell-nav). Icons are inline SVG —
+       lucide stroke-style to match ARK's icon language without pulling a
+       React component library. -->
   <nav class="shell-nav" id="nav">
     <div class="nav-group-head">Access</div>
-    <button class="nav-link active" data-section="tokens">Tokens</button>
+    <button class="nav-link active" data-section="tokens">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+      <span>Tokens</span>
+    </button>
+
+    <hr class="nav-divider">
 
     <div class="nav-group-head">Identity</div>
-    <button class="nav-link" data-section="entra">Entra ID</button>
+    <button class="nav-link" data-section="entra">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Entra ID</span>
+    </button>
+
+    <hr class="nav-divider">
 
     <div class="nav-group-head">Data</div>
-    <button class="nav-link" data-section="onedrive">OneDrive</button>
-    <button class="nav-link" data-section="blobbrowser">Storage Explorer</button>
+    <button class="nav-link" data-section="onedrive">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+      <span>OneDrive</span>
+    </button>
+    <button class="nav-link" data-section="blobbrowser">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+      <span>Storage Explorer</span>
+    </button>
+
+    <hr class="nav-divider">
 
     <div class="nav-group-head">Azure</div>
-    <button class="nav-link" data-section="azureenum">Azure Enum</button>
-    <button class="nav-link" data-section="kvrecon">KV Recon</button>
-    <button class="nav-link" data-section="storagerecon">Storage Recon</button>
-    <button class="nav-link" data-section="logicapps">Logic Apps</button>
+    <button class="nav-link" data-section="azureenum">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Azure Enum</span>
+    </button>
+    <button class="nav-link" data-section="kvrecon">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a4 4 0 0 1 4-4h7a4 4 0 0 1 0 8H6a4 4 0 0 1-4-4Z"/><circle cx="16" cy="12" r="2"/><path d="M18 11V3"/><path d="M22 8h-4"/></svg>
+      <span>KV Recon</span>
+    </button>
+    <button class="nav-link" data-section="storagerecon">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1"/><rect x="2" y="14" width="20" height="6" rx="1"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+      <span>Storage Recon</span>
+    </button>
+    <button class="nav-link" data-section="logicapps">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Logic Apps</span>
+    </button>
+
+    <hr class="nav-divider">
 
     <div class="nav-group-head">Lateral</div>
-    <button class="nav-link" data-section="certauth">Cert Auth (PFX)</button>
+    <button class="nav-link" data-section="certauth">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      <span>Cert Auth (PFX)</span>
+    </button>
   </nav>
 
   <!-- Main Content -->

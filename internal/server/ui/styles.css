@@ -334,6 +334,26 @@ body {
   box-shadow: inset 0 0 12px rgba(59, 130, 246, 0.08);
 }
 
+/* Inline lucide-style icons inside nav-links — color follows nav state. */
+.nav-link svg {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.5);
+  transition: color 0.15s ease;
+}
+.nav-link:hover svg { color: rgba(92, 200, 255, 0.8); }
+.nav-link.active svg { color: #5cc8ff; }
+
+/* Section separators (mirrors ARK .nav-divider). Single bright line + soft
+   accent glow so groups are visibly distinct without competing with the
+   active-link highlight. */
+.nav-divider {
+  height: 0;
+  border: none;
+  border-top: 1px solid rgba(92, 200, 255, 0.4);
+  margin: var(--sp-5) var(--sp-3);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.2);
+}
+
 /* ───── Content area ───── */
 .content { flex: 1; overflow-y: auto; padding: var(--sp-7); display: flex; flex-direction: column; }
 .section { display: none; flex: 1; min-height: 0; }
