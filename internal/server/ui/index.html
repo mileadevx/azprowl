@@ -223,9 +223,22 @@
               <div id="jwtEmptyState" class="empty-detail">Click a token on the left to inspect.</div>
               <div id="detailBody" style="display:none">
 
-                <!-- INFO pane: token metadata -->
+                <!-- INFO pane: token metadata + operator-authored notes -->
                 <div class="detail-pane active" data-detail-pane="info">
                   <div class="kv-grid" id="infoKv"></div>
+
+                  <div id="infoNotes" style="display:none;margin-top:18px">
+                    <div style="font-size:10px;font-weight:700;color:var(--color-fg-dim);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:6px">
+                      Operator Notes
+                    </div>
+                    <textarea id="tokenNotesField" rows="5"
+                      placeholder="Free-text — who minted this, what it was for, scope quirks, refresh deadlines. Saved per-token."
+                      style="width:100%;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:var(--r-md);color:var(--color-fg);font-size:13px;line-height:1.5;padding:8px 10px;font-family:inherit;resize:vertical"></textarea>
+                    <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+                      <button type="button" class="btn-primary btn-sm" id="tokenNotesSaveBtn">Save Notes</button>
+                      <span id="tokenNotesStatus" style="font-size:11px;color:var(--color-fg-dim);font-style:italic"></span>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- IDENTITY pane: derived from JWT claims (mirrors ARK Mission Control Identity tile) -->

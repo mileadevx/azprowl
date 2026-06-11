@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -413,6 +414,12 @@ func handleTokens(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, "failed to list tokens: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
+		// Newest-first by CreatedAt — old records (CreatedAt zero, from
+		// before that field existed) sort to the bottom by virtue of
+		// time.Time's zero value being older than any real timestamp.
+		sort.SliceStable(entries, func(i, j int) bool {
+			return entries[i].CreatedAt.After(entries[j].CreatedAt)
+		})
 		respondJSON(w, entries)
 
 	case http.MethodPost:
@@ -460,6 +467,36 @@ func handleTokens(w http.ResponseWriter, r *http.Request) {
 	default:
 		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// freshGraphToken returns a Graph-scoped access token for t, refreshing via
+// the refresh token if the cached access token is missing or close to
+// expiring. Refresh results are persisted so subsequent calls see the new
+// state (fixes the "stale cached AccessToken" bug — the original handlers
+// were using whatever access token was minted at device-code-flow time,
+// which expires after ~1 hour while the refresh token stays good for days).
+func freshGraphToken(t store.TokenEntry) (string, error) {
+	if t.AccessToken != "" && time.Until(t.ExpiresAt) > 5*time.Minute {
+		return t.AccessToken, nil
+	}
+	if t.RefreshToken == "" {
+		return "", fmt.Errorf("cached access token expired and no refresh token to renew it")
+	}
+	scope := t.Scopes
+	if scope == "" {
+		scope = "https://graph.microsoft.com/.default offline_access"
+	}
+	freshAT, newRT, expiresIn, err := auth.Exchange(t.TenantID, t.ClientID, t.RefreshToken, scope)
+	if err != nil {
+		return "", fmt.Errorf("token refresh failed (scope=%q): %w", scope, err)
+	}
+	t.AccessToken = freshAT
+	if newRT != "" {
+		t.RefreshToken = newRT
+	}
+	t.ExpiresAt = time.Now().Add(time.Duration(expiresIn) * time.Second)
+	_ = store.Save(t)
+	return freshAT, nil
 }
 
 func handleTokenByID(w http.ResponseWriter, r *http.Request) {
@@ -514,6 +551,30 @@ func handleTokenByID(w http.ResponseWriter, r *http.Request) {
 		}
 		respondJSON(w, entry)
 
+	case "notes":
+		if r.Method != http.MethodPost {
+			jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var body struct {
+			Notes string `json:"notes"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			jsonError(w, "invalid JSON body", http.StatusBadRequest)
+			return
+		}
+		entry, err := store.Get(id)
+		if err != nil {
+			jsonError(w, "token not found: "+err.Error(), http.StatusNotFound)
+			return
+		}
+		entry.Notes = body.Notes
+		if err := store.Save(entry); err != nil {
+			jsonError(w, "failed to save notes: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		respondJSON(w, map[string]string{"status": "saved"})
+
 	default:
 		jsonError(w, "not found", http.StatusNotFound)
 	}
@@ -546,7 +607,12 @@ func handleEntraUsers(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := entra.ListUsers(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListUsers(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -564,7 +630,12 @@ func handleEntraServicePrincipals(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := entra.ListServicePrincipals(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListServicePrincipals(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -582,7 +653,12 @@ func handleEntraGroups(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := entra.ListGroups(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListGroups(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -600,7 +676,12 @@ func handleEntraRoles(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := entra.ListDirectoryRoles(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListDirectoryRoles(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -618,7 +699,12 @@ func handleGraphDevices(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := graph.ListDevices(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := graph.ListDevices(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -636,7 +722,12 @@ func handleGraphApplications(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := graph.ListApplications(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := graph.ListApplications(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -654,7 +745,12 @@ func handleGraphCAPs(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := graph.ListCAPs(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := graph.ListCAPs(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -672,7 +768,12 @@ func handleGraphOneDrive(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	results, err := graph.ListOwnDrive(t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := graph.ListOwnDrive(at)
 	if err != nil {
 		jsonError(w, "graph error: "+err.Error(), http.StatusBadGateway)
 		return
@@ -1043,7 +1144,12 @@ func handleOneDriveDownload(w http.ResponseWriter, r *http.Request) {
 
 	graphURL := fmt.Sprintf("https://graph.microsoft.com/v1.0/me/drive/items/%s", itemID)
 	req, _ := http.NewRequest(http.MethodGet, graphURL, nil)
-	req.Header.Set("Authorization", "Bearer "+t.AccessToken)
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+at)
 	req.Header.Set("Accept", "application/json")
 
 	client := &http.Client{

@@ -690,22 +690,41 @@ function rowsKv(payload, fields) {
   return html;
 }
 
+// Tracks which token id last drove a notes-textarea load so re-renders
+// from azp:token-change don't wipe in-progress edits.
+var __lastNotesTokenId = null;
+
 window.renderJWT = function() {
   var t = jwtSelectedId ? storedTokens.find(function(x) { return x.id === jwtSelectedId; }) : null;
   var empty       = document.getElementById('jwtEmptyState');
   var body        = document.getElementById('detailBody');
   var detailTabs  = document.getElementById('detailTabs');
+  var notesBox    = document.getElementById('infoNotes');
+  var notesField  = document.getElementById('tokenNotesField');
+  var notesStatus = document.getElementById('tokenNotesStatus');
 
   if (!t) {
     if (empty)      empty.style.display      = '';
     if (body)       body.style.display       = 'none';
     if (detailTabs) detailTabs.style.display = 'none';
+    if (notesBox)   notesBox.style.display   = 'none';
+    __lastNotesTokenId = null;
     return;
   }
 
   if (empty)      empty.style.display      = 'none';
   if (body)       body.style.display       = '';
   if (detailTabs) detailTabs.style.display = '';
+  if (notesBox)   notesBox.style.display   = '';
+
+  // Only reload the textarea when the *selected* token id actually changes —
+  // this keeps in-progress edits intact when something else (Set Active,
+  // token-change event, etc.) triggers a re-render.
+  if (notesField && t.id !== __lastNotesTokenId) {
+    notesField.value = t.notes || '';
+    if (notesStatus) notesStatus.textContent = '';
+    __lastNotesTokenId = t.id;
+  }
 
   // ── Info pane ────────────────────────────────────────────
   var info = document.getElementById('infoKv');
@@ -1454,6 +1473,7 @@ async function doEnumerateAll() {
   if (btn) btn.disabled = true;
   showStatus('entra', 'running', 'Enumerating Entra ID...');
 
+  var labels = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Devices', 'Applications', 'Conditional Access'];
   var results = await Promise.allSettled([
     runUsersEnum(),
     runSpsEnum(),
@@ -1465,15 +1485,33 @@ async function doEnumerateAll() {
   ]);
   if (gUsersData && gUsersData.length) rerenderUsers();
 
+  // Surface each failure to the console so the operator can inspect the
+  // actual Graph error in DevTools instead of guessing from the count.
+  results.forEach(function(r, idx) {
+    if (r.status === 'rejected') {
+      console.error('[entra] ' + labels[idx] + ' failed:', r.reason && r.reason.message ? r.reason.message : r.reason);
+    }
+  });
+
   var ok     = results.filter(function(r) { return r.status === 'fulfilled'; }).length;
   var failed = results.length - ok;
+  // Pull the first failure's message into the status text so the operator
+  // sees the real reason without opening DevTools. Truncated to 90 chars.
+  var firstFailMsg = '';
+  for (var i = 0; i < results.length; i++) {
+    if (results[i].status === 'rejected') {
+      var msg = (results[i].reason && results[i].reason.message) ? results[i].reason.message : String(results[i].reason);
+      firstFailMsg = ' \u2014 ' + (msg.length > 90 ? msg.slice(0, 90) + '\u2026' : msg);
+      break;
+    }
+  }
   if (btn) btn.disabled = false;
   if (ok === results.length) {
     showStatus('entra', 'done', '\u2713 All ' + ok + ' categories enumerated');
   } else if (ok === 0) {
-    showStatus('entra', 'error', '\u2717 All ' + failed + ' calls failed — check the active token scope');
+    showStatus('entra', 'error', '\u2717 All ' + failed + ' calls failed — open the Capabilities tab to check token scopes' + firstFailMsg);
   } else {
-    showStatus('entra', 'error', '\u2717 ' + failed + ' of ' + results.length + ' failed');
+    showStatus('entra', 'error', '\u2717 ' + failed + ' of ' + results.length + ' failed' + firstFailMsg);
   }
 }
 
@@ -2055,6 +2093,41 @@ document.addEventListener('DOMContentLoaded', function() {
       doSetActive(_fociTokenId);
       doSelectTokenRow(_fociTokenId);
       document.getElementById('fociResultCard').style.display = 'none';
+    });
+  }
+
+  /* ── Save Operator Notes (Info pane) ─────────────────── */
+  var notesSaveBtn = document.getElementById('tokenNotesSaveBtn');
+  if (notesSaveBtn) {
+    notesSaveBtn.addEventListener('click', async function() {
+      if (!jwtSelectedId) return;
+      var field  = document.getElementById('tokenNotesField');
+      var status = document.getElementById('tokenNotesStatus');
+      var notes  = field ? field.value : '';
+      var id = jwtSelectedId;
+      notesSaveBtn.disabled = true;
+      if (status) status.textContent = 'saving…';
+      try {
+        var r = await fetch('/api/tokens/' + encodeURIComponent(id) + '/notes', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ notes: notes }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        // Update local cache so subsequent renders see the fresh value
+        // without a roundtrip through loadTokens.
+        var cached = storedTokens.find(function(x) { return x.id === id; });
+        if (cached) cached.notes = notes;
+        if (status) {
+          status.textContent = '✓ saved';
+          setTimeout(function() {
+            if (status.textContent === '✓ saved') status.textContent = '';
+          }, 2200);
+        }
+      } catch (err) {
+        if (status) status.textContent = '✗ ' + (err.message || 'save failed');
+      }
+      notesSaveBtn.disabled = false;
     });
   }
 });

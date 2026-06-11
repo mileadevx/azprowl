@@ -28,6 +28,15 @@ type TokenEntry struct {
 	RefreshToken string    `json:"refreshToken"`
 	ExpiresAt    time.Time `json:"expiresAt"`
 	Scopes       string    `json:"scopes"`
+
+	// CreatedAt drives the Tokens list ordering (newest first). Set on Save
+	// if zero; older bbolt records without it sort to the bottom.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Notes is operator-authored free text shown in the Info pane on the
+	// Tokens page. Persisted alongside the token so the UI can edit it
+	// without juggling a separate sidecar store.
+	Notes string `json:"notes,omitempty"`
 }
 
 var db *bolt.DB
@@ -53,6 +62,7 @@ func Open() error {
 
 // Save writes (or overwrites) a TokenEntry keyed by its ID.
 // If t.ID is empty a random 8-byte hex ID is generated automatically.
+// If t.CreatedAt is zero it's stamped with the current time.
 func Save(t TokenEntry) error {
 	if t.ID == "" {
 		b := make([]byte, 8)
@@ -60,6 +70,9 @@ func Save(t TokenEntry) error {
 			return fmt.Errorf("generate id: %w", err)
 		}
 		t.ID = hex.EncodeToString(b)
+	}
+	if t.CreatedAt.IsZero() {
+		t.CreatedAt = time.Now()
 	}
 	data, err := json.Marshal(t)
 	if err != nil {
