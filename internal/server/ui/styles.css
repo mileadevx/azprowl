@@ -235,28 +235,45 @@ body {
   font-family: var(--font-mono);
 }
 
-/* Active-token star indicator on Tokens table rows. */
-.identity-active-star {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  line-height: 18px;
-  text-align: center;
-  color: var(--color-fg-dim);
+/* "Set Active" / "Active" text button on Tokens list rows. Replaced the
+   earlier ☆/★ star — the icon read as ambiguous. The button now states
+   intent in plain text: ghost-styled until clicked, accent-colored once
+   the token is the global active (click again to clear). */
+.token-active-btn {
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-2);
+  border-radius: var(--r-sm);
   cursor: pointer;
-  font-size: var(--fs-md);
-  user-select: none;
-  transition: color var(--trans-fast), text-shadow var(--trans-fast);
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast), box-shadow var(--trans-fast);
+  white-space: nowrap;
 }
 
-.identity-active-star:hover {
-  color: #5cc8ff;
-  text-shadow: 0 0 6px rgba(92, 200, 255, 0.5);
+.token-active-btn:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.2);
 }
 
-.identity-active-star.active {
-  color: #5cc8ff;
-  text-shadow: 0 0 8px rgba(92, 200, 255, 0.6);
+.token-active-btn-on {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.25);
+}
+
+.token-active-btn-on:hover {
+  background: var(--color-bg-3);
+  border-color: var(--color-fg-dim);
+  color: var(--color-fg-dim);
+  box-shadow: none;
 }
 
 /* ───── App shell ───── */

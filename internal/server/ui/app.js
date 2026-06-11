@@ -482,10 +482,9 @@ function renderTokenRows() {
     if (isSelected) classes.push('identity-row-on');
     if (isActive) classes.push('identity-row-active');
 
-    var star = "<span class='identity-active-star" + (isActive ? ' active' : '') + "'" +
-               " title='" + (isActive ? 'Click to clear active' : 'Set as active') + "'" +
-               " onclick='event.stopPropagation();doSetActive(" + JSON.stringify(isActive ? '' : t.id) + ")'>" +
-               (isActive ? '★' : '☆') + '</span>';
+    var activeBtn = isActive
+      ? "<button class='token-active-btn token-active-btn-on' title='Click to clear active' onclick='event.stopPropagation();doSetActive(\"\")'>Active</button>"
+      : "<button class='token-active-btn' title='Use this token for every recon panel' onclick='event.stopPropagation();doSetActive(" + JSON.stringify(t.id) + ")'>Set Active</button>";
 
     var exp = '';
     if (t.expiresAt) {
@@ -502,7 +501,7 @@ function renderTokenRows() {
       " onclick='doSelectTokenRow(" + JSON.stringify(t.id) + ")'>" +
       '<div class="identity-row-head">' +
         '<span class="identity-row-label">' + esc(t.label || 'unknown') + '</span>' +
-        star +
+        activeBtn +
       '</div>' +
       '<div class="identity-row-meta">' +
         '<span class="dim">' + esc((t.id||'').substring(0,8)) + '</span>' +
