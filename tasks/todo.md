@@ -21,6 +21,13 @@ Working branch: main.
 - [x] Promote `main.go` to `cmd/azprowl/main.go`
 - [x] Verify build clean after move; smoke-test all endpoints byte-identical
 
+## Phase E — Mirror ARK UI ✓ (commits b2e5132, 17054d0, 3960a99, 8fac92c, 8ce3929)
+
+- [x] **E1** — meta-strip header. "AZ Prowl" with linear-gradient text + 4s ark-breathe glow. Drop logo + Red Team pill + theme toggle. Exit button → POST /api/shutdown
+- [x] **E2** — identity bar restyled to ARK's identity-tab-on look: 1.5px blue border + 16px outer glow + inset 12px tint; expired = pulse-urgent animation
+- [x] **E3** — Tokens page is now a 3-col ARK IdentitiesView grid (22rem  •  1fr  •  24rem): device code strip on top, then Stored Tokens list + JWT Inspector + Add Token. Row click drives the detail panel; star ★ sets the global active token
+- [x] **E4** — Entra ID page consolidates 7 separate panels into one tabbed view (sv-fn-tabs strip mirroring ARK's services/entra layout). Sidebar Identity group collapses to a single entry
+
 ## Phase D — UI overhaul ✓ (commits 1ec670b, 5b51207, 7766a7e, 783b375, e27dc04)
 
 - [x] **D1** — port ARK tokens.css; rewrite styles.css to consume tokens; drop crimson
