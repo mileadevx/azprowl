@@ -360,25 +360,19 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Theme toggle (dark ↔ light, persisted to localStorage)
-  var THEME_KEY = 'azp.theme';
-  var saved = localStorage.getItem(THEME_KEY);
-  if (saved === 'light' || saved === 'dark') {
-    document.documentElement.setAttribute('data-theme', saved);
-  }
-  var themeBtn = document.getElementById('themeToggleBtn');
-  function updateThemeBtnIcon() {
-    var cur = document.documentElement.getAttribute('data-theme') || 'dark';
-    if (themeBtn) themeBtn.innerHTML = cur === 'dark' ? '☽' : '☀';
-  }
-  updateThemeBtnIcon();
-  if (themeBtn) {
-    themeBtn.addEventListener('click', function() {
-      var cur = document.documentElement.getAttribute('data-theme') || 'dark';
-      var next = cur === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem(THEME_KEY, next);
-      updateThemeBtnIcon();
+  // Exit button — POST /api/shutdown then show gravestone.
+  var exitBtn = document.getElementById('exitBtn');
+  if (exitBtn) {
+    exitBtn.addEventListener('click', async function() {
+      if (!confirm('Stop the azprowl server? Stored tokens stay on disk.')) return;
+      try {
+        await fetch('/api/shutdown', { method: 'POST' });
+      } catch (_) { /* server tears down the connection — expected */ }
+      setTimeout(function() {
+        document.body.innerHTML =
+          '<div style="padding:48px;font-family:sans-serif;color:#adbac7;background:#1c2128;height:100vh">' +
+          '<h1>AZ Prowl stopped</h1><p>Server process exited. Close this tab or restart azprowl.exe.</p></div>';
+      }, 300);
     });
   }
 });

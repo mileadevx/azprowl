@@ -65,6 +65,7 @@ func Start(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/tokens.css", serveTokensCSS)
 	mux.HandleFunc("/styles.css", serveStyles)
 	mux.HandleFunc("/app.js", serveApp)
+	mux.HandleFunc("/api/shutdown", handleShutdown)
 	mux.HandleFunc("/run", handleRun)
 	mux.HandleFunc("/stream/", handleStream)
 	mux.HandleFunc("/storage-run", handleStorageRun)
@@ -157,6 +158,23 @@ func serveApp(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(uiFile("app.js")) //nolint:errcheck
+}
+
+// handleShutdown lets the UI's Exit button stop the server process.
+// Fires acknowledgement back, then os.Exit after a short delay so the
+// HTTP response makes it to the browser before the connection tears down.
+func handleShutdown(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"status":"shutting down"}`)) //nolint:errcheck
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		fmt.Fprintln(os.Stderr, "[*] /api/shutdown received — exiting.")
+		os.Exit(0)
+	}()
 }
 
 // ── KV recon ─────────────────────────────────────────────────────────────────
