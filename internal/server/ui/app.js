@@ -1128,6 +1128,72 @@ async function runGraphSection(cfg) {
   btn.disabled = false;
 }
 
+/* ════════════════════════════════════════════════════════════════════
+   ENTRA RISK / MOST INTERESTING
+   ──────────────────────────────────────────────────────────────────
+   gFindings is keyed by category so re-running a category replaces its
+   findings instead of duplicating them. renderInteresting flattens
+   every category into a single sortable table.
+   ════════════════════════════════════════════════════════════════════ */
+var gFindings = {};
+
+function pushFinding(category, severity, name, why) {
+  if (!gFindings[category]) gFindings[category] = [];
+  gFindings[category].push({ severity: severity, name: name, why: why });
+}
+
+function clearFindings(category) {
+  delete gFindings[category];
+}
+
+var SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+var SEV_BADGE = {
+  critical: '<span class="badge badge-red">CRITICAL</span>',
+  high:     '<span class="badge badge-yellow">HIGH</span>',
+  medium:   '<span class="badge badge-blue">MEDIUM</span>',
+  low:      '<span class="badge badge-gray">LOW</span>',
+};
+
+function renderInteresting() {
+  var rows = [];
+  Object.keys(gFindings).forEach(function(cat) {
+    gFindings[cat].forEach(function(f) {
+      rows.push({ category: cat, severity: f.severity, name: f.name, why: f.why });
+    });
+  });
+  rows.sort(function(a, b) { return SEV_RANK[a.severity] - SEV_RANK[b.severity]; });
+
+  var countBadge = document.getElementById('interestingCount');
+  if (countBadge) countBadge.textContent = rows.length;
+
+  var tbody = document.getElementById('interestingBody');
+  if (!tbody) return;
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">No findings yet — enumerate Users / SPs / Groups / Roles / Apps / Devices / CAPs to populate.</td></tr>';
+    return;
+  }
+  var html = '';
+  rows.forEach(function(r) {
+    html += '<tr>' +
+      '<td>' + SEV_BADGE[r.severity] + '</td>' +
+      '<td><span class="badge badge-gray">' + esc(r.category) + '</span></td>' +
+      '<td><b>' + esc(r.name) + '</b></td>' +
+      '<td style="white-space:normal">' + esc(r.why) + '</td>' +
+    '</tr>';
+  });
+  tbody.innerHTML = html;
+}
+
+// GA + other tier-0 directory roles — show as critical regardless of count.
+var TIER0_ROLE_TEMPLATES = {
+  '62e90394-69f5-4237-9190-012177145e10': 'Global Administrator',
+  'e8611ab8-c189-46e8-94e1-60213ab1f814': 'Privileged Role Administrator',
+  'fe930be7-5e62-47db-91af-98c3a49a38b1': 'User Administrator',
+  '194ae4cb-b126-40b2-bd5b-6091b380977d': 'Security Administrator',
+  '729827e3-9c14-49f7-bb1b-9608f156bbb8': 'Helpdesk Administrator',
+  '7be44c8a-adaf-4e2a-84d6-ab2649e08a13': 'Privileged Authentication Administrator',
+};
+
 /* ── Users (Entra) ──────────────────────────────────────── */
 document.getElementById('usersRunBtn').addEventListener('click', function() {
   runGraphSection({
@@ -1137,13 +1203,20 @@ document.getElementById('usersRunBtn').addEventListener('click', function() {
     statusPrefix:  'users',
     bodyId:        'usersBody',
     renderFn: function(rows) {
+      clearFindings('Users');
       var html = '';
       rows.forEach(function(u) {
         var t = u.userType || 'Member';
-        var typeBadge = (t === 'Guest')
+        var isGuest    = t === 'Guest';
+        var isDisabled = u.accountEnabled === false;
+        var rowCls = isDisabled ? 'risk-disabled' : isGuest ? 'risk-high' : '';
+        var typeBadge = isGuest
           ? '<span class="badge badge-yellow">Guest</span>'
           : '<span class="badge badge-gray">' + esc(t) + '</span>';
-        html += '<tr>' +
+        if (isGuest) {
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest user — external identity with directory access');
+        }
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(u.displayName) + '</td>' +
           '<td>' + fmt(u.userPrincipalName) + '</td>' +
           '<td>' + typeBadge + '</td>' +
@@ -1154,6 +1227,7 @@ document.getElementById('usersRunBtn').addEventListener('click', function() {
           '<td>' + fmtDate(u.createdDateTime) + '</td></tr>';
       });
       document.getElementById('usersBody').innerHTML = html || emptyRow(8, 'No users returned.');
+      renderInteresting();
     }
   });
 });
@@ -1167,13 +1241,26 @@ document.getElementById('spsRunBtn').addEventListener('click', function() {
     statusPrefix:  'sps',
     bodyId:        'spsBody',
     renderFn: function(rows) {
+      clearFindings('Service Principals');
+      var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
       var html = '';
       rows.forEach(function(s) {
         var replyCount = (s.replyUrls && s.replyUrls.length) || 0;
         var replies = replyCount
           ? replyCount + ' URL' + (replyCount === 1 ? '' : 's')
-          : '<span style="color:#484f58">—</span>';
-        html += '<tr>' +
+          : '<span style="color:var(--color-fg-dim)">—</span>';
+        var isLegacy   = s.servicePrincipalType === 'Legacy';
+        var isExternal = s.appOwnerOrganizationId && s.appOwnerOrganizationId !== MS_TENANT;
+        var isDisabled = s.accountEnabled === false;
+        var multiTenant = s.signInAudience === 'AzureADMultipleOrgs' || s.signInAudience === 'AzureADandPersonalMicrosoftAccount';
+        var rowCls = isDisabled ? 'risk-disabled'
+                   : isLegacy ? 'risk-high'
+                   : multiTenant ? 'risk-medium'
+                   : '';
+        if (isLegacy) pushFinding('Service Principals', 'high', s.displayName, 'Legacy SP — pre-Graph credentials, often skipped by modern auditing');
+        if (isExternal && !isDisabled) pushFinding('Service Principals', 'medium', s.displayName, 'External SP — appOwnerOrganizationId ≠ tenant (' + (s.appOwnerOrganizationId||'').substring(0,8) + ')');
+        if (multiTenant && !isDisabled) pushFinding('Service Principals', 'medium', s.displayName, 'Multi-tenant SP (signInAudience = ' + (s.signInAudience||'') + ')');
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(s.displayName) + '</td>' +
           '<td><span class="token-id">' + esc(s.appId||'') + '</span></td>' +
           '<td>' + fmt(s.servicePrincipalType) + '</td>' +
@@ -1183,6 +1270,7 @@ document.getElementById('spsRunBtn').addEventListener('click', function() {
           '<td>' + fmtDate(s.createdDateTime) + '</td></tr>';
       });
       document.getElementById('spsBody').innerHTML = html || emptyRow(7, 'No service principals returned.');
+      renderInteresting();
     }
   });
 });
@@ -1196,6 +1284,8 @@ document.getElementById('groupsRunBtn').addEventListener('click', function() {
     statusPrefix:  'groups',
     bodyId:        'groupsBody',
     renderFn: function(rows) {
+      clearFindings('Groups');
+      var ADMIN_RE = /admin|owner|root|global|priv/i;
       var html = '';
       rows.forEach(function(g) {
         var kind;
@@ -1204,16 +1294,25 @@ document.getElementById('groupsRunBtn').addEventListener('click', function() {
         else if (g.securityEnabled) kind = 'Security';
         else if (g.mailEnabled) kind = 'Distribution';
         else kind = 'Other';
-        html += '<tr>' +
+        var hasAdminName = ADMIN_RE.test(g.displayName || '') || ADMIN_RE.test(g.description || '');
+        var isPublicM365 = kind === 'M365' && g.visibility === 'Public';
+        var rowCls = hasAdminName ? 'risk-critical' : isPublicM365 ? 'risk-high' : '';
+        var kindBadge = (kind === 'M365' ? 'badge-blue'
+                       : kind === 'Security' ? 'badge-yellow'
+                       : 'badge-gray');
+        if (hasAdminName) pushFinding('Groups', 'critical', g.displayName, 'Name/description matches admin pattern — likely high-privilege group');
+        if (isPublicM365) pushFinding('Groups', 'high', g.displayName, 'Public M365 group — joinable without approval');
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(g.displayName) + '</td>' +
           '<td>' + fmt(g.description) + '</td>' +
-          '<td><span class="badge badge-gray">' + esc(kind) + '</span></td>' +
+          '<td><span class="badge ' + kindBadge + '">' + esc(kind) + '</span></td>' +
           '<td>' + fmt(g.mail) + '</td>' +
           '<td>' + fmt(g.visibility) + '</td>' +
           '<td>' + boolBadge(g.onPremisesSyncEnabled) + '</td>' +
           '<td>' + fmtDate(g.createdDateTime) + '</td></tr>';
       });
       document.getElementById('groupsBody').innerHTML = html || emptyRow(7, 'No groups returned.');
+      renderInteresting();
     }
   });
 });
@@ -1227,8 +1326,19 @@ document.getElementById('rolesRunBtn').addEventListener('click', function() {
     statusPrefix:  'roles',
     bodyId:        'rolesBody',
     renderFn: function(rows) {
+      clearFindings('Directory Roles');
       var html = '';
       rows.forEach(function(r) {
+        var memberCount = (r.members || []).length;
+        var isTier0 = !!TIER0_ROLE_TEMPLATES[r.roleTemplateId];
+        var rowCls = isTier0 ? 'risk-critical' : (memberCount > 0 ? 'risk-high' : '');
+        if (memberCount > 0) {
+          (r.members || []).forEach(function(m) {
+            var name = m.displayName || m.userPrincipalName || m.appId || m.id;
+            var sev = isTier0 ? 'critical' : 'high';
+            pushFinding('Directory Roles', sev, name, 'Holds "' + (r.displayName || '?') + '" directory role');
+          });
+        }
         var members = (r.members || []).map(function(m) {
           var name = m.displayName || m.userPrincipalName || m.appId || m.id;
           var t = (m['@odata.type'] || '').split('.').pop();
@@ -1239,13 +1349,17 @@ document.getElementById('rolesRunBtn').addEventListener('click', function() {
           return '<div>' + esc(name) +
             ' <span class="badge badge-gray" style="font-size:10px">' + esc(kind) + '</span></div>';
         }).join('');
-        if (!members) members = '<span style="color:#484f58">no members</span>';
-        html += '<tr>' +
-          '<td><b>' + fmt(r.displayName) + '</b></td>' +
+        if (!members) members = '<span style="color:var(--color-fg-dim)">no members</span>';
+        var roleBadge = isTier0
+          ? ' <span class="badge badge-red" style="font-size:9px">TIER 0</span>'
+          : '';
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+          '<td><b>' + fmt(r.displayName) + '</b>' + roleBadge + '</td>' +
           '<td>' + fmt(r.description) + '</td>' +
           '<td style="white-space:normal">' + members + '</td></tr>';
       });
       document.getElementById('rolesBody').innerHTML = html || emptyRow(3, 'No activated directory roles returned.');
+      renderInteresting();
     }
   });
 });
@@ -1259,9 +1373,15 @@ document.getElementById('devicesRunBtn').addEventListener('click', function() {
     statusPrefix:  'devices',
     bodyId:        'devicesBody',
     renderFn: function(rows) {
+      clearFindings('Devices');
       var html = '';
       rows.forEach(function(d) {
-        html += '<tr>' +
+        var nonCompliant = d.isCompliant === false;
+        var unmanaged    = d.isManaged === false;
+        var rowCls = nonCompliant ? 'risk-high' : unmanaged ? 'risk-medium' : '';
+        if (nonCompliant) pushFinding('Devices', 'high', d.displayName, 'Non-compliant device with active directory presence');
+        else if (unmanaged) pushFinding('Devices', 'medium', d.displayName, 'Device exists in directory but is not Intune-managed');
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(d.displayName) + '</td>' +
           '<td>' + fmt(d.operatingSystem) + '</td>' +
           '<td>' + fmt(d.operatingSystemVersion) + '</td>' +
@@ -1271,6 +1391,7 @@ document.getElementById('devicesRunBtn').addEventListener('click', function() {
           '<td>' + fmtDate(d.approximateLastSignInDateTime) + '</td></tr>';
       });
       document.getElementById('devicesBody').innerHTML = html || emptyRow(7, 'No devices returned.');
+      renderInteresting();
     }
   });
 });
@@ -1284,16 +1405,29 @@ document.getElementById('appsRunBtn').addEventListener('click', function() {
     statusPrefix:  'apps',
     bodyId:        'appsBody',
     renderFn: function(rows) {
+      clearFindings('Applications');
       var html = '';
       rows.forEach(function(a) {
-        html += '<tr>' +
+        var aud = a.signInAudience || '';
+        var multi  = aud === 'AzureADMultipleOrgs';
+        var msAcct = aud === 'AzureADandPersonalMicrosoftAccount';
+        var rowCls = msAcct ? 'risk-critical' : multi ? 'risk-high' : '';
+        if (msAcct) pushFinding('Applications', 'critical', a.displayName, 'App accepts personal Microsoft accounts (signInAudience = AzureADandPersonalMicrosoftAccount)');
+        else if (multi) pushFinding('Applications', 'high', a.displayName, 'Multi-tenant app registration — usable from any tenant');
+        var audBadge = msAcct
+          ? '<span class="badge badge-red">' + esc(aud) + '</span>'
+          : multi
+            ? '<span class="badge badge-yellow">' + esc(aud) + '</span>'
+            : fmt(aud);
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(a.displayName) + '</td>' +
           '<td><span class="token-id">' + esc(a.appId||'') + '</span></td>' +
-          '<td>' + fmt(a.signInAudience) + '</td>' +
+          '<td>' + audBadge + '</td>' +
           '<td>' + fmt(a.publisherDomain) + '</td>' +
           '<td>' + fmtDate(a.createdDateTime) + '</td></tr>';
       });
       document.getElementById('appsBody').innerHTML = html || emptyRow(5, 'No applications returned.');
+      renderInteresting();
     }
   });
 });
@@ -1307,20 +1441,26 @@ document.getElementById('capsRunBtn').addEventListener('click', function() {
     statusPrefix:  'caps',
     bodyId:        'capsBody',
     renderFn: function(rows) {
+      clearFindings('Conditional Access');
       var html = '';
       rows.forEach(function(p) {
+        var disabled  = p.state === 'disabled';
+        var reportOnly = p.state === 'enabledForReportingButNotEnforced';
+        var rowCls = disabled ? 'risk-critical' : reportOnly ? 'risk-high' : '';
+        if (disabled) pushFinding('Conditional Access', 'critical', p.displayName, 'CAP is disabled — no enforcement, attacker bypasses the control entirely');
+        else if (reportOnly) pushFinding('Conditional Access', 'high', p.displayName, 'CAP is report-only — logs but does not block');
         var state = p.state === 'enabled'
           ? '<span class="badge badge-green">Enabled</span>'
-          : p.state === 'enabledForReportingButNotEnforced'
+          : reportOnly
             ? '<span class="badge badge-yellow">Report-only</span>'
-            : '<span class="badge badge-gray">' + esc(p.state||'disabled') + '</span>';
+            : '<span class="badge badge-red">' + esc(p.state||'disabled') + '</span>';
         var incUsers = (p.conditions && p.conditions.users && p.conditions.users.includeUsers)
           ? p.conditions.users.includeUsers.join(', ') : '—';
         var incApps = (p.conditions && p.conditions.applications && p.conditions.applications.includeApplications)
           ? p.conditions.applications.includeApplications.join(', ') : '—';
         var grant = (p.grantControls && p.grantControls.builtInControls)
           ? p.grantControls.builtInControls.join(', ') : '—';
-        html += '<tr>' +
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(p.displayName) + '</td>' +
           '<td>' + state + '</td>' +
           '<td style="max-width:160px">' + esc(incUsers.substring(0,80)) + '</td>' +
@@ -1329,6 +1469,7 @@ document.getElementById('capsRunBtn').addEventListener('click', function() {
           '<td>' + fmtDate(p.createdDateTime) + '</td></tr>';
       });
       document.getElementById('capsBody').innerHTML = html || emptyRow(6, 'No policies returned.');
+      renderInteresting();
     }
   });
 });

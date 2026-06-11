@@ -777,7 +777,8 @@
       <div class="page-title">&#128737; Entra ID</div>
 
       <div class="sv-fn-tabs" id="entraTabs">
-        <button class="sv-ftab sv-ftab-on" data-entra-tab="users">Users</button>
+        <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">&#9733; Most Interesting <span class="sv-ftab-count" id="interestingCount">0</span></button>
+        <button class="sv-ftab" data-entra-tab="users">Users</button>
         <button class="sv-ftab" data-entra-tab="sps">Service Principals</button>
         <button class="sv-ftab" data-entra-tab="groups">Groups</button>
         <button class="sv-ftab" data-entra-tab="roles">Directory Roles</button>
@@ -786,8 +787,27 @@
         <button class="sv-ftab" data-entra-tab="caps">Conditional Access</button>
       </div>
 
+      <!-- MOST INTERESTING -->
+      <div class="entra-tab-pane active" data-entra-pane="interesting">
+        <div class="toolbar">
+          <span style="font-size:12px;color:var(--color-fg-dim)">
+            Aggregated high-signal findings across every Entra category you've enumerated.
+            Run any of the other tabs to populate this list.
+          </span>
+          <input type="search" id="interestingSearch" placeholder="Filter..." oninput="filterTable('interestingBody',this.value)">
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th style="width:80px">Severity</th><th>Category</th><th>Name</th><th>Why</th></tr></thead>
+            <tbody id="interestingBody">
+              <tr class="empty-row"><td colspan="4">No findings yet — enumerate Users / SPs / Groups / Roles / Apps / Devices / CAPs to populate.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- USERS -->
-      <div class="entra-tab-pane active" data-entra-pane="users">
+      <div class="entra-tab-pane" data-entra-pane="users">
         <div class="run-bar">
           <div class="actions">
             <button class="btn-primary" id="usersRunBtn">&#9654; Enumerate (uses active token)</button>

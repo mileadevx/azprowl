@@ -721,6 +721,15 @@ a.tbl-link:hover { text-decoration: underline; }
 .entra-tab-pane { display: none; }
 .entra-tab-pane.active { display: block; }
 
+/* Risk tints on Entra table rows. Subtle background only — don't fight
+   the column-level badges that carry the actual signal. */
+tr.risk-critical td { background: rgba(248, 113, 113, 0.08); }
+tr.risk-critical:hover td { background: rgba(248, 113, 113, 0.14); }
+tr.risk-high td     { background: rgba(245, 158, 11, 0.06); }
+tr.risk-high:hover td { background: rgba(245, 158, 11, 0.12); }
+tr.risk-medium td   { background: rgba(92, 200, 255, 0.04); }
+tr.risk-disabled td { opacity: 0.55; font-style: italic; }
+
 /* ───── Run bar (token select + action button, used in panels) ───── */
 .run-bar {
   display: flex;
