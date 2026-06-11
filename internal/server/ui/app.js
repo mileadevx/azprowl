@@ -46,11 +46,38 @@ window.toast = function(message, type) {
 })();
 
 /* ════════════════════════════════════════════════════════════════════
-   COPY HELPER
+   COPY HELPER + MOUSE-ANCHORED CONFIRMATION BUBBLE
+   The toast in the corner was too easy to miss when the click was
+   nowhere near it. A small bubble that pops next to the cursor and
+   drifts up confirms the copy in the same eye-line as the action.
    ════════════════════════════════════════════════════════════════════ */
+var __lastMouse = { x: 0, y: 0 };
+document.addEventListener('mousemove', function(e) {
+  __lastMouse.x = e.clientX;
+  __lastMouse.y = e.clientY;
+});
+// Click also primes position in case the user hits Enter on a focused
+// button without moving the mouse first.
+document.addEventListener('click', function(e) {
+  __lastMouse.x = e.clientX;
+  __lastMouse.y = e.clientY;
+}, true);
+
+function showCopyBubble(message) {
+  var bubble = document.createElement('div');
+  bubble.className = 'copy-bubble';
+  bubble.textContent = '✓ ' + message;
+  document.body.appendChild(bubble);
+  // Offset slightly above + to the right of the cursor, then drift up.
+  bubble.style.left = (__lastMouse.x + 12) + 'px';
+  bubble.style.top  = (__lastMouse.y - 14) + 'px';
+  requestAnimationFrame(function() { bubble.classList.add('drift'); });
+  setTimeout(function() { bubble.remove(); }, 900);
+}
+
 window.copyWithFeedback = function(text, label) {
   navigator.clipboard.writeText(text).then(function() {
-    toast((label || 'Value') + ' copied to clipboard', 'success');
+    showCopyBubble((label || 'Value') + ' copied');
   }).catch(function() {
     prompt('Copy this value:', text);
   });
