@@ -1846,6 +1846,43 @@ function capSev(p) {
   return 'none';
 }
 
+// Dangerous Graph delegated scopes — any of these in an OAuth2 grant with
+// AllPrincipals consent = critical. List intentionally short + literal so
+// it's easy to audit. Substring matching covers the "Application.Read.All",
+// "Application.ReadWrite.All", "Application.ReadWrite.OwnedBy" family from
+// one entry.
+var DANGEROUS_OAUTH_SCOPES = [
+  'Directory.ReadWrite.All',
+  'Application.ReadWrite',
+  'AppRoleAssignment.ReadWrite',
+  'RoleManagement.ReadWrite',
+  'Group.ReadWrite.All',
+  'User.ReadWrite.All',
+  'Sites.FullControl',
+  'Policy.ReadWrite',
+  'DelegatedPermissionGrant.ReadWrite',
+];
+function oauthGrantSev(g) {
+  var scope = g.scope || '';
+  var dangerous = DANGEROUS_OAUTH_SCOPES.some(function(s) { return scope.indexOf(s) >= 0; });
+  if (!dangerous) return 'none';
+  if (g.consentType === 'AllPrincipals') return 'critical'; // tenant-wide → every user has the surface
+  return 'high';
+}
+
+function adminUnitSev(u) {
+  // Dynamic admin units with a membership rule are the high-signal case:
+  // a rule attribute compromise pulls members into an admin-scoped unit.
+  if (u.membershipType === 'Dynamic') return 'high';
+  return 'none';
+}
+
+function externalAppSev(s) {
+  // Reuse spSev — we just narrow by tenant filter on render. Disabled / risky-
+  // reply / external multi-tenant logic is already correct there.
+  return spSev(s);
+}
+
 // Bucket-based sort: severity high → low, then alpha on labelKey.
 function sortBySeverity(rows, sevFn, labelKey) {
   return rows.slice().sort(function(a, b) {
@@ -2133,7 +2170,8 @@ async function doEnumerateAll() {
   if (btn) btn.disabled = true;
   showStatus('entra', 'running', 'Enumerating directory via Microsoft Graph (7 categories in parallel)…');
 
-  var labels = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Devices', 'Applications', 'Conditional Access'];
+  var labels = ['Users', 'Service Principals', 'Groups', 'Directory Roles', 'Devices', 'Applications', 'Conditional Access',
+                'Admin Units', 'OAuth2 Grants', 'Tenant Policy', 'Group Owners'];
   var results = await Promise.allSettled([
     runUsersEnum(),
     runSpsEnum(),
@@ -2142,6 +2180,10 @@ async function doEnumerateAll() {
     runDevicesEnum(),
     runAppsEnum(),
     runCapsEnum(),
+    runAdminUnitsEnum(),
+    runOAuthGrantsEnum(),
+    runTenantPolicyEnum(),
+    runGroupOwnersEnum(),
   ]);
   if (gUsersData && gUsersData.length) rerenderUsers();
 
@@ -2357,6 +2399,7 @@ async function runSpsEnum() {
     renderFn: function(rows) {
       clearFindings('Service Principals');
       var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+      gSpsData = rows; // feed the External Apps tab
       rows = sortBySeverity(rows, spSev, 'displayName');
       var html = '';
       rows.forEach(function(s) {
@@ -2412,6 +2455,7 @@ async function runSpsEnum() {
       });
       document.getElementById('spsBody').innerHTML = html || emptyRow(7, 'No service principals returned.');
       renderInteresting();
+      renderExternalApps();
     }
   });
 }
@@ -2491,6 +2535,7 @@ async function runGroupsEnum() {
       });
       document.getElementById('groupsBody').innerHTML = html || emptyRow(5, 'No groups returned.');
       renderInteresting();
+      renderShadowAdmins();
     }
   });
 }
@@ -2677,6 +2722,285 @@ async function runCapsEnum() {
       renderInteresting();
     }
   });
+}
+
+/* ── Admin Units (Entra) ────────────────────────────────── */
+var gAdminUnitsData = [];
+async function runAdminUnitsEnum() {
+  return runGraphSection({
+    endpoint:     '/api/entra/admin-units',
+    statusPrefix: 'adminunits',
+    bodyId:       'adminunitsBody',
+    renderFn: function(rows) {
+      gAdminUnitsData = rows;
+      rows = sortBySeverity(rows, adminUnitSev, 'displayName');
+      var html = '';
+      rows.forEach(function(u) {
+        var rowCls = entraRowCls(adminUnitSev(u));
+        var type = u.membershipType === 'Dynamic' ? 'Dynamic' : 'Assigned';
+        var ruleShort = u.membershipRule
+          ? (u.membershipRule.length > 60 ? u.membershipRule.slice(0, 60) + '…' : u.membershipRule)
+          : '';
+        var ruleCell = u.membershipRule
+          ? '<span class="mono small" title="' + esc(u.membershipRule) + '">' + esc(ruleShort) + '</span>'
+          : '<span class="dim">—</span>';
+        var visBadge = u.visibility === 'HiddenMembership'
+          ? '<span class="entra-badge entra-badge-warn">hidden</span>'
+          : esc(u.visibility || '—');
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+          '<td><b>' + fmt(u.displayName) + '</b></td>' +
+          '<td class="dim">' + esc(type) + '</td>' +
+          '<td>' + visBadge + '</td>' +
+          '<td>' + ruleCell + '</td>' +
+          '<td class="dim">' + fmt(u.description) + '</td></tr>';
+      });
+      document.getElementById('adminunitsBody').innerHTML = html || emptyRow(5, 'No administrative units returned.');
+      var cnt = document.getElementById('adminunitsCount'); if (cnt) cnt.textContent = rows.length;
+      var res = document.getElementById('adminunitsResults'); if (res) res.textContent = rows.length + ' results';
+    }
+  });
+}
+
+/* ── OAuth2 Grants (Entra) ──────────────────────────────── */
+var gOAuthGrantsData = [];
+async function runOAuthGrantsEnum() {
+  return runGraphSection({
+    endpoint:     '/api/entra/oauth-grants',
+    statusPrefix: 'oauthgrants',
+    bodyId:       'oauthgrantsBody',
+    renderFn: function(rows) {
+      gOAuthGrantsData = rows;
+      clearFindings('OAuth2 Grants');
+      rows = sortBySeverity(rows, oauthGrantSev, 'scope');
+      var html = '';
+      rows.forEach(function(g) {
+        var sev = oauthGrantSev(g);
+        var rowCls = entraRowCls(sev);
+        var consent = g.consentType === 'AllPrincipals'
+          ? '<span class="entra-badge entra-badge-danger">all principals</span>'
+          : '<span class="entra-badge">' + esc(g.consentType || '—') + '</span>';
+        if (sev === 'critical') {
+          pushFinding('OAuth2 Grants', 'critical', g.clientId,
+            'AllPrincipals grant of ' + (g.scope || '').slice(0, 60) + ' — tenant-wide dangerous scope');
+        } else if (sev === 'high') {
+          pushFinding('OAuth2 Grants', 'high', g.clientId,
+            'Dangerous scope: ' + (g.scope || '').slice(0, 60));
+        }
+        var scopeShort = (g.scope || '').length > 90 ? (g.scope || '').slice(0, 90) + '…' : (g.scope || '—');
+        html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+          '<td>' + consent + '</td>' +
+          '<td class="mono dim">' + esc((g.clientId || '').slice(0, 8)) + (g.clientId && g.clientId.length > 8 ? '…' : '') + '</td>' +
+          '<td class="mono dim">' + esc((g.resourceId || '').slice(0, 8)) + (g.resourceId && g.resourceId.length > 8 ? '…' : '') + '</td>' +
+          '<td><span class="mono small" title="' + esc(g.scope || '') + '">' + esc(scopeShort) + '</span></td>' +
+          '<td class="mono dim">' + esc((g.principalId || '').slice(0, 8)) + (g.principalId && g.principalId.length > 8 ? '…' : '') + '</td></tr>';
+      });
+      document.getElementById('oauthgrantsBody').innerHTML = html || emptyRow(5, 'No OAuth2 grants returned.');
+      var cnt = document.getElementById('oauthgrantsCount'); if (cnt) cnt.textContent = rows.length;
+      var res = document.getElementById('oauthgrantsResults'); if (res) res.textContent = rows.length + ' results';
+      renderInteresting();
+      renderShadowAdmins();
+    }
+  });
+}
+
+/* ── Tenant Policy (Entra) ──────────────────────────────── */
+var gTenantPolicyData = null;
+async function runTenantPolicyEnum() {
+  return runGraphSection({
+    endpoint:     '/api/entra/tenant-policy',
+    statusPrefix: 'tenantpolicy',
+    bodyId:       'tenantpolicyBody',
+    renderFn: function(p) {
+      // /policies/authorizationPolicy returns a single object, not an
+      // array. runGraphSection assumes array, so it wraps single objects in
+      // an empty array via Array.isArray check — we get rows=[] and the
+      // server response in the parsed JSON via re-fetch... actually simpler:
+      // accept whatever shape and handle both.
+      var policy = Array.isArray(p) ? (p[0] || {}) : (p || {});
+      gTenantPolicyData = policy;
+      var body = document.getElementById('tenantpolicyBody');
+      if (!body) return;
+      var perms = policy.defaultUserRolePermissions || {};
+      function row(label, val, dangerWhen) {
+        var v = val;
+        if (v === true) v = 'true';
+        else if (v === false) v = 'false';
+        else if (v === null || v === undefined || v === '') v = '<span class="dim">—</span>';
+        var sev = (dangerWhen && val === dangerWhen) ? 'critical'
+                : (dangerWhen === 'truthy' && val) ? 'high' : '';
+        var cls = sev ? 'entra-' + sev : '';
+        return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' +
+          '<td><b>' + esc(label) + '</b></td>' +
+          '<td>' + v + '</td></tr>';
+      }
+      var html = '<div class="tbl-wrap entra-table-wrap"><table>' +
+        '<thead><tr><th style="width:280px">Setting</th><th>Value</th></tr></thead><tbody>' +
+        row('Allow invites from', policy.allowInvitesFrom, 'everyone') +
+        row('Allow email-verified self-join', policy.allowEmailVerifiedUsersToJoinOrganization, true) +
+        row('Allow email-based subscriptions', policy.allowedToSignUpEmailBasedSubscriptions, true) +
+        row('SSPR enabled', policy.allowedToUseSSPR, false) +
+        row('MSOL PowerShell blocked', policy.blockMsolPowerShell, false) +
+        row('Default users can create apps', perms.allowedToCreateApps, true) +
+        row('Default users can create security groups', perms.allowedToCreateSecurityGroups, true) +
+        row('Default users can create tenants', perms.allowedToCreateTenants, true) +
+        row('Default users can read other users', perms.allowedToReadOtherUsers, false) +
+        row('Default users read BitLocker keys (own devices)', perms.allowedToReadBitlockerKeysForOwnedDevice, true) +
+        row('Guest user role id', policy.guestUserRoleId) +
+        '</tbody></table></div>';
+      body.innerHTML = html;
+    }
+  });
+}
+
+/* ── Group Owners (Entra) ───────────────────────────────── */
+var gGroupOwnersData = [];
+async function runGroupOwnersEnum() {
+  return runGraphSection({
+    endpoint:     '/api/entra/group-owners',
+    statusPrefix: 'groupowners',
+    bodyId:       'groupownersBody',
+    renderFn: function(rows) {
+      gGroupOwnersData = rows;
+      // Sort by owner-count desc, then alpha. No bucket — these groups are
+      // pre-filtered by the backend to high-signal only.
+      rows = rows.slice().sort(function(a, b) {
+        var ac = (a.owners || []).length, bc = (b.owners || []).length;
+        if (ac !== bc) return bc - ac;
+        return (a.displayName || '').localeCompare(b.displayName || '');
+      });
+      var html = '';
+      rows.forEach(function(g) {
+        var isDynamic = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('DynamicMembership') >= 0;
+        var ownersHtml = (g.owners || []).length
+          ? g.owners.map(function(o) {
+              var t = (o['@odata.type'] || '').split('.').pop();
+              var badgeCls = /servicePrincipal/i.test(t) ? 'entra-badge-warn' : 'entra-badge-accent';
+              var label = o.displayName || o.userPrincipalName || o.appId || o.id;
+              return '<span class="entra-badge ' + badgeCls + '" title="' + esc(o.id || '') + '">' + esc(label) + '</span>';
+            }).join(' ')
+          : '<span class="dim">—</span>';
+        html += '<tr>' +
+          '<td><b>' + fmt(g.displayName) + '</b></td>' +
+          '<td class="dim">' + (isDynamic ? 'Dynamic' : 'Assigned') + '</td>' +
+          '<td><span class="entra-badge-row">' + ownersHtml + '</span></td></tr>';
+      });
+      document.getElementById('groupownersBody').innerHTML = html || emptyRow(3, 'No high-signal groups had owners returned.');
+      var cnt = document.getElementById('groupownersCount'); if (cnt) cnt.textContent = rows.length;
+      var res = document.getElementById('groupownersResults'); if (res) res.textContent = rows.length + ' results';
+      renderShadowAdmins();
+    }
+  });
+}
+
+/* ── External Apps (frontend filter of SPs) ─────────────── */
+var gSpsData = []; // populated by runSpsEnum so this view doesn't need its own fetch.
+
+function renderExternalApps() {
+  var body = document.getElementById('externalappsBody');
+  if (!body) return;
+  var MS_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';
+  var external = (gSpsData || []).filter(function(s) {
+    return s.appOwnerOrganizationId && s.appOwnerOrganizationId !== MS_TENANT;
+  });
+  external = sortBySeverity(external, externalAppSev, 'displayName');
+  var html = '';
+  external.forEach(function(s) {
+    var rowCls = entraRowCls(externalAppSev(s));
+    html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+      '<td><b>' + fmt(s.displayName) + '</b></td>' +
+      '<td class="mono dim">' + esc((s.appId || '').slice(0, 8)) + (s.appId && s.appId.length > 8 ? '…' : '') + '</td>' +
+      '<td class="dim">' + fmt(s.signInAudience) + '</td>' +
+      '<td class="mono dim">' + esc((s.appOwnerOrganizationId || '').slice(0, 8)) + (s.appOwnerOrganizationId && s.appOwnerOrganizationId.length > 8 ? '…' : '') + '</td>' +
+      '<td class="dim">' + fmt(s.servicePrincipalType) + '</td>' +
+      '<td class="dim">' + fmtDate(s.createdDateTime) + '</td></tr>';
+  });
+  body.innerHTML = html || emptyRow(6, 'No external SPs (run Service Principals enumeration first).');
+  var cnt = document.getElementById('externalappsCount'); if (cnt) cnt.textContent = external.length;
+  var res = document.getElementById('externalappsResults'); if (res) res.textContent = external.length + ' results';
+}
+
+/* ── Shadow Admins (composite, frontend) ────────────────── */
+function renderShadowAdmins() {
+  var body = document.getElementById('shadowadminsBody');
+  if (!body) return;
+  var rows = [];
+
+  // Dynamic groups whose membership rule references admin attributes.
+  (gFindings['Groups'] || []).forEach(function(f) {
+    if (!f.isDynamic) return;
+    var rule = f.membershipRule || '';
+    if (!/admin|priv|role|owner|root|global/i.test(rule + ' ' + (f.displayName || ''))) return;
+    rows.push({
+      kind: 'dynamic_group',
+      principal: f.displayName || f.name,
+      capability: rule || '—',
+      why: 'membership rule references role/admin attributes',
+      sev: 'critical',
+    });
+  });
+
+  // Owners of admin-pattern or dynamic groups — any owner can mint members
+  // or add credentials, so they're effectively admins of that group's scope.
+  (gGroupOwnersData || []).forEach(function(g) {
+    if (!(g.owners || []).length) return;
+    g.owners.forEach(function(o) {
+      var t = (o['@odata.type'] || '').split('.').pop();
+      var kind = /servicePrincipal/i.test(t) ? 'application' : 'user';
+      rows.push({
+        kind: kind,
+        principal: o.displayName || o.userPrincipalName || o.appId || o.id,
+        capability: 'owns "' + (g.displayName || g.groupId) + '"',
+        why: 'can mint members + add credentials → group-scoped admin path',
+        sev: 'high',
+      });
+    });
+  });
+
+  // SPs holding tier-0 directory roles (already pushed as Directory Roles
+  // critical findings by runRolesEnum).
+  (gFindings['Directory Roles'] || []).forEach(function(f) {
+    if (f.severity !== 'critical') return;
+    if (!/Service Principal holds/i.test(f.why || '')) return;
+    rows.push({
+      kind: 'application',
+      principal: f.name,
+      capability: f.why,
+      why: 'non-human privileged identity — audit credential expiry',
+      sev: 'critical',
+    });
+  });
+
+  // AllPrincipals OAuth grants of dangerous scopes.
+  (gFindings['OAuth2 Grants'] || []).forEach(function(f) {
+    if (f.severity !== 'critical') return;
+    rows.push({
+      kind: 'oauth_grant',
+      principal: f.name,
+      capability: f.why,
+      why: 'tenant-wide consent → every user inherits the surface',
+      sev: 'critical',
+    });
+  });
+
+  rows.sort(function(a, b) {
+    var as = ENTRA_SEV_ORDER[a.sev], bs = ENTRA_SEV_ORDER[b.sev];
+    if (as !== bs) return as - bs;
+    return (a.principal || '').localeCompare(b.principal || '');
+  });
+
+  var html = '';
+  rows.forEach(function(r) {
+    var rowCls = entraRowCls(r.sev);
+    var capShort = r.capability && r.capability.length > 80 ? r.capability.slice(0, 80) + '…' : (r.capability || '—');
+    html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+      '<td><span class="entra-badge entra-badge-warn">' + esc(r.kind) + '</span></td>' +
+      '<td><b>' + esc(r.principal) + '</b></td>' +
+      '<td><span class="mono small" title="' + esc(r.capability || '') + '">' + esc(capShort) + '</span></td>' +
+      '<td class="dim">' + esc(r.why) + '</td></tr>';
+  });
+  body.innerHTML = html || emptyRow(4, 'No shadow-admin paths yet — enumerate Groups / Group Owners / Directory Roles / OAuth Grants.');
+  var cnt = document.getElementById('shadowadminsCount'); if (cnt) cnt.textContent = rows.length;
+  var res = document.getElementById('shadowadminsResults'); if (res) res.textContent = rows.length + ' results';
 }
 
 /* ── OneDrive ───────────────────────────────────────────── */

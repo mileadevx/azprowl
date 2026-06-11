@@ -911,6 +911,12 @@
         <button class="sv-ftab" data-entra-tab="applications">Applications</button>
         <button class="sv-ftab" data-entra-tab="devices">Devices</button>
         <button class="sv-ftab" data-entra-tab="caps">Conditional Access</button>
+        <button class="sv-ftab" data-entra-tab="adminunits">Admin Units <span class="sv-ftab-count" id="adminunitsCount">0</span></button>
+        <button class="sv-ftab" data-entra-tab="groupowners">Group Owners <span class="sv-ftab-count" id="groupownersCount">0</span></button>
+        <button class="sv-ftab" data-entra-tab="oauthgrants">OAuth2 Grants <span class="sv-ftab-count" id="oauthgrantsCount">0</span></button>
+        <button class="sv-ftab" data-entra-tab="externalapps">External Apps <span class="sv-ftab-count" id="externalappsCount">0</span></button>
+        <button class="sv-ftab" data-entra-tab="shadowadmins">Shadow Admins <span class="sv-ftab-count" id="shadowadminsCount">0</span></button>
+        <button class="sv-ftab" data-entra-tab="tenantpolicy">Tenant Policy</button>
       </div>
 
       <!-- MOST INTERESTING — per-category sections (ARK layout) -->
@@ -1043,6 +1049,87 @@
             <tbody id="capsBody"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- ADMIN UNITS — scoped role assignment containers -->
+      <div class="entra-tab-pane" data-entra-pane="adminunits">
+        <div class="toolbar">
+          <input type="search" id="adminunitsSearch" placeholder="Filter by name / rule…" oninput="filterTable('adminunitsBody',this.value)">
+          <span class="count-badge" id="adminunitsResults">0 results</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Display name</th><th>Type</th><th>Visibility</th><th>Membership rule</th><th>Description</th></tr></thead>
+            <tbody id="adminunitsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- GROUP OWNERS — owners of high-signal groups -->
+      <div class="entra-tab-pane" data-entra-pane="groupowners">
+        <div class="toolbar">
+          <input type="search" id="groupownersSearch" placeholder="Filter by group / owner…" oninput="filterTable('groupownersBody',this.value)">
+          <span class="count-badge" id="groupownersResults">0 results</span>
+          <span class="dim small" style="margin-left:auto">Bounded to ≤60 high-signal groups (admin-pattern, dynamic, public M365)</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Group</th><th>Group type</th><th>Owners</th></tr></thead>
+            <tbody id="groupownersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- OAUTH2 GRANTS — delegated permission consents -->
+      <div class="entra-tab-pane" data-entra-pane="oauthgrants">
+        <div class="toolbar">
+          <input type="search" id="oauthgrantsSearch" placeholder="Filter by scope / client / resource…" oninput="filterTable('oauthgrantsBody',this.value)">
+          <span class="count-badge" id="oauthgrantsResults">0 results</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Consent</th><th>Client</th><th>Resource</th><th>Scope</th><th>Principal</th></tr></thead>
+            <tbody id="oauthgrantsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- EXTERNAL APPS — third-party SPs (appOwnerOrganizationId ≠ tenant) -->
+      <div class="entra-tab-pane" data-entra-pane="externalapps">
+        <div class="toolbar">
+          <input type="search" id="externalappsSearch" placeholder="Filter…" oninput="filterTable('externalappsBody',this.value)">
+          <span class="count-badge" id="externalappsResults">0 results</span>
+          <span class="dim small" style="margin-left:auto">Filtered view of Service Principals where the publisher tenant ≠ this tenant</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Display name</th><th>App ID</th><th>Audience</th><th>Publisher tenant</th><th>Type</th><th>Created</th></tr></thead>
+            <tbody id="externalappsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SHADOW ADMINS — composite of non-role privilege paths -->
+      <div class="entra-tab-pane" data-entra-pane="shadowadmins">
+        <div class="toolbar">
+          <input type="search" id="shadowadminsSearch" placeholder="Filter…" oninput="filterTable('shadowadminsBody',this.value)">
+          <span class="count-badge" id="shadowadminsResults">0 results</span>
+          <span class="dim small" style="margin-left:auto">Composite — dynamic groups w/ admin rules, owners of admin-pattern groups, SPs in tier-0 roles</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Kind</th><th>Principal</th><th>Capability</th><th>Why</th></tr></thead>
+            <tbody id="shadowadminsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TENANT POLICY — authorizationPolicy + guest invite posture -->
+      <div class="entra-tab-pane" data-entra-pane="tenantpolicy">
+        <div class="toolbar">
+          <span style="font-size:12px;color:var(--color-fg-dim)">Tenant-wide default permissions, guest invite posture, and SSPR/MSOL toggles. Most impactful settings tinted.</span>
+        </div>
+        <div id="tenantpolicyBody" style="margin-top:8px"></div>
       </div>
     </div>
 

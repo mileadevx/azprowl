@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -84,6 +85,10 @@ func Start(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/api/entra/serviceprincipals", handleEntraServicePrincipals)
 	mux.HandleFunc("/api/entra/groups", handleEntraGroups)
 	mux.HandleFunc("/api/entra/roles", handleEntraRoles)
+	mux.HandleFunc("/api/entra/admin-units", handleEntraAdminUnits)
+	mux.HandleFunc("/api/entra/oauth-grants", handleEntraOAuthGrants)
+	mux.HandleFunc("/api/entra/tenant-policy", handleEntraTenantPolicy)
+	mux.HandleFunc("/api/entra/group-owners", handleEntraGroupOwners)
 
 	mux.HandleFunc("/api/graph/devices", handleGraphDevices)
 	mux.HandleFunc("/api/graph/applications", handleGraphApplications)
@@ -715,6 +720,137 @@ func handleEntraRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	results, err := entra.ListDirectoryRoles(at)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraAdminUnits(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListAdminUnits(at)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraOAuthGrants(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	results, err := entra.ListOAuth2Grants(at)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, results)
+}
+
+func handleEntraTenantPolicy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	policy, err := entra.GetTenantPolicy(at)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	respondJSON(w, policy)
+}
+
+// handleEntraGroupOwners fetches owners for an operator-supplied subset of
+// groups. Bounded so a tenant with 1000 groups doesn't trigger 1000 sequential
+// Graph calls — the UI sends the IDs of high-signal groups (admin-pattern +
+// dynamic + public M365) it wants to inspect.
+func handleEntraGroupOwners(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		jsonError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	t, err := resolveToken(r)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	at, err := freshGraphToken(t)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	// Re-fetch groups so we have GroupTypes / DisplayName; the UI doesn't
+	// need to ship those on the wire just to map them back here.
+	groups, err := entra.ListGroups(at)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+
+	// Pre-filter to high-signal groups so we cap N at a reasonable bound.
+	// Same heuristics the UI uses for sev=critical/high in the Groups tab.
+	adminRe := regexp.MustCompile(`(?i)admin|owner|root|global|priv`)
+	subset := make([]entra.Group, 0, len(groups))
+	for _, g := range groups {
+		isAdminName := adminRe.MatchString(g.DisplayName) || adminRe.MatchString(g.Description)
+		isDynamic := false
+		isPublicM365 := false
+		for _, gt := range g.GroupTypes {
+			if gt == "DynamicMembership" {
+				isDynamic = true
+			}
+			if gt == "Unified" && g.Visibility == "Public" {
+				isPublicM365 = true
+			}
+		}
+		if isAdminName || isDynamic || isPublicM365 {
+			subset = append(subset, g)
+		}
+	}
+	// Bound the sweep at 60 groups so a tenant with hundreds of admin-named
+	// groups doesn't stall the whole Enumerate All run.
+	if len(subset) > 60 {
+		subset = subset[:60]
+	}
+
+	results, err := entra.ListGroupOwners(at, subset)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusBadGateway)
 		return

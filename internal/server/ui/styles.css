@@ -1318,12 +1318,12 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 
 /* Tighten every table inside the Entra page so 200-row scans fit on
-   screen without a marathon scroll. ~30 % vertical compression vs the
-   global table density. */
-#sec-entra table { font-size: 12px; }
-#sec-entra thead th { padding: 4px 8px; font-size: 10px; }
-#sec-entra tbody td { padding: 3px 8px; line-height: 1.3; }
-#sec-entra .badge { font-size: 9px; padding: 1px 5px; }
+   screen without a marathon scroll. Bumped body 12 → 13 px after the
+   "just a tad small" feedback — still dense but legible at glance. */
+#sec-entra table { font-size: 13px; }
+#sec-entra thead th { padding: 5px 8px; font-size: 11px; }
+#sec-entra tbody td { padding: 4px 8px; line-height: 1.35; }
+#sec-entra .badge { font-size: 10px; padding: 1px 5px; }
 
 /* ───── ARK entra-* row tints + badges (ported from ARK frontend) ─────
    The whole Entra page used to mix .risk-critical / -high (faint bg
