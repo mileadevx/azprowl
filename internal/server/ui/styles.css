@@ -1212,13 +1212,38 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 .dlog-row {
   display: grid;
-  grid-template-columns: 84px 60px 1fr;
+  grid-template-columns: 84px 60px 1fr auto;
   gap: 10px;
   align-items: baseline;
   padding: 4px 12px;
   border-bottom: 1px solid var(--color-border);
 }
 .dlog-row:last-child { border-bottom: none; }
+.dlog-row:hover { background: var(--color-bg-2); }
+
+/* Per-row "copy" button. Sits at the row's right edge, ghost styling at
+   rest, accent-tinted on hover. Spans only its own column; the optional
+   <details> below still picks up the full message width via the
+   grid-column override on .dlog-detail. */
+.dlog-copy {
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+.dlog-copy:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
 
 .dlog-time {
   color: var(--color-fg-dim);
@@ -1250,7 +1275,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 .dlog-row-err .dlog-msg { color: #fca5a5; }
 
 .dlog-detail {
-  grid-column: 3;
+  grid-column: 3 / -1;
   margin-top: 4px;
   font-size: 11px;
 }

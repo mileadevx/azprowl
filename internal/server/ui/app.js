@@ -182,6 +182,34 @@ window.copyWithFeedback = function(text, label) {
    DEV LOG RENDER
    ════════════════════════════════════════════════════════════════════ */
 var __devLogFilter = 'all';
+
+// Format a single dev-log entry as paste-friendly plain text.
+// Used by per-row Copy buttons and the Copy All header button.
+function formatDevLogEntry(e) {
+  var time;
+  try { time = new Date(e.ts).toLocaleTimeString(); } catch(_) { time = e.ts; }
+  var out = '[' + time + '] [' + (e.type || '').toUpperCase() + '] ' + (e.label || '');
+  if (e.detail) out += '\n' + e.detail;
+  return out;
+}
+
+// Holds the plain-text version of every visible row so per-row Copy
+// buttons can look up by index without escaping nightmares.
+var __devLogVisibleText = [];
+
+window.copyDevLogRow = function(idx) {
+  var s = __devLogVisibleText[idx];
+  if (s) copyWithFeedback(s, 'Entry');
+};
+
+window.copyDevLogAll = function() {
+  if (!__devLogVisibleText.length) return;
+  // Render newest-on-top to match what the user sees on screen, separated
+  // by blank lines for readability.
+  var all = __devLogVisibleText.slice().reverse().join('\n\n');
+  copyWithFeedback(all, __devLogVisibleText.length + ' entries');
+};
+
 window.renderDevLog = function() {
   var body = document.getElementById('devLogBody');
   if (!body) return;
@@ -189,6 +217,7 @@ window.renderDevLog = function() {
   if (__devLogFilter !== 'all') {
     entries = entries.filter(function(e) { return e.type === __devLogFilter; });
   }
+  __devLogVisibleText = entries.map(formatDevLogEntry);
   if (!entries.length) {
     body.innerHTML = '<div class="dim" style="padding:24px">No entries match this filter.</div>';
     return;
@@ -201,7 +230,8 @@ window.renderDevLog = function() {
     html += '<div class="dlog-row dlog-row-' + esc(e.type) + '">' +
       '<span class="dlog-time">' + esc(time) + '</span>' +
       '<span class="dlog-badge dlog-badge-' + esc(e.type) + '">' + esc(e.type) + '</span>' +
-      '<span class="dlog-msg">' + esc(e.label) + '</span>';
+      '<span class="dlog-msg">' + esc(e.label) + '</span>' +
+      '<button class="dlog-copy" title="Copy this entry" onclick="copyDevLogRow(' + i + ')">copy</button>';
     if (e.detail) {
       html += '<details class="dlog-detail"><summary>detail</summary><pre>' + esc(e.detail) + '</pre></details>';
     }
