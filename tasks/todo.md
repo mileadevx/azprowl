@@ -4,6 +4,71 @@ Fork direction: streamlined Azure-enumeration tool, native Go, web UI.
 Upstream: github.com/0xDanje/azprowl (origin + upstream both point here for now).
 Working branch: main.
 
+## Phase I — Resources page (slim ARK-style docs catalog)
+
+Goals (locked via PM interview):
+- Nav placement: bottom, standalone (`<hr class="nav-divider">` above)
+- Function scope: Enum + Auth — 16 doc pages total
+- Storage: embedded markdown files (`internal/resources/docs/*.md` via `embed.FS`)
+- Doc fields per page (slim): **Purpose**, **Required scope**, **What gets logged**, **Detection signals**, **References**
+
+### Doc inventory (16 files, kebab-case slugs)
+
+Auth (3) — `auth/`
+- `device-code-phishing.md`
+- `foci-exchange.md`
+- `cert-auth.md`
+
+Identity / Entra (7) — `entra/`
+- `users.md`
+- `service-principals.md`
+- `groups.md`
+- `directory-roles.md`
+- `applications.md`
+- `devices.md`
+- `conditional-access.md`
+
+Data (2) — `data/`
+- `onedrive.md`
+- `storage-explorer.md`
+
+Azure (4) — `azure/`
+- `azure-enum.md`
+- `kv-recon.md`
+- `storage-recon.md`
+- `logic-apps.md`
+
+### I1 — Backend
+- [ ] `internal/resources/` package: `embed.FS` for `docs/`, `Doc{id,title,category,order,body}` struct, frontmatter parser (`---\ntitle: ...\n---`), `List() []DocMeta`, `Get(id) (Doc, error)`
+- [ ] Server routes: `GET /api/resources` (sorted list grouped by category), `GET /api/resources/{id}` (raw markdown + meta)
+- [ ] Build clean
+
+### I2 — Markdown docs (16 files)
+- [ ] Write each doc in the slim 5-section format
+- [ ] Per doc YAML frontmatter: `title`, `category`, `order`
+- [ ] References point to MS Learn / Graph reference / known threat-research blogs where applicable
+
+### I3 — Frontend
+- [ ] Sidebar: new bottom group `<hr class="nav-divider">` + `<button class="nav-link" data-section="resources">` with a "book" SVG icon
+- [ ] `#sec-resources` section — 2-col layout mirroring ARK's `.resources-layout`: left search + grouped item list, right article body
+- [ ] CSS: `.resources-layout` / `-list` / `-search` / `-group` / `-item[s]` / `-body` using existing token system
+- [ ] JS: fetch `/api/resources` on first nav; click an item → fetch `/api/resources/{id}` → render
+- [ ] Tiny client-side markdown renderer (no external lib): `#`/`##`/`###` headings, `**bold**`, `` `code` ``, ``` fenced code blocks ```, `- ` lists, `> ` quotes, `[txt](url)` links, paragraphs
+- [ ] Persist last-viewed doc id in `localStorage.azp.resources.lastDoc` so reopening the page re-selects it
+
+### I4 — Verify
+- [ ] Build clean
+- [ ] Smoke: `GET /api/resources` returns 16 items grouped by category; `GET /api/resources/users` returns the Entra Users doc; clicking through every doc in the UI renders without console errors
+- [ ] Auto-launch per rule
+- [ ] Commit
+
+### Edge cases tracked
+- Empty article body before a doc is selected → "Pick a doc on the left" empty state
+- Search filter spans every category; no result → "no matches" row
+- Markdown renderer must escape raw HTML (treat as text) to avoid XSS from doc edits
+- Nav-key 1–9 keyboard shortcuts still bind by position — Resources will land on key `0` (10th nav-link)
+- Section flex layout: `.section.active { display: flex }` already set; Resources page reuses the 2-col grid pattern from Tokens
+
 ## Phase A — Validate & fix in place ✓ (commit 39d35b1)
 
 - [x] Fix `sensitive_perms.go:83` stray `)` in pattern

@@ -262,9 +262,9 @@ function emptyRow(cols, msg) {
         : '<span class="dim">\u2014</span>';
       var actions = '';
       if (status === 'pending') {
-        actions = '<button class="btn-danger btn-sm" onclick="dcCancelSession(' + JSON.stringify(s.sessionId) + ')">Cancel</button>';
+        actions = "<button class='btn-danger btn-sm' onclick='dcCancelSession(" + JSON.stringify(s.sessionId) + ")'>Cancel</button>";
       } else if (status === 'approved' && s.resultingTokenId) {
-        actions = '<button class="btn-ghost btn-sm" onclick="doSetActive(' + JSON.stringify(s.resultingTokenId) + ');doSelectTokenRow(' + JSON.stringify(s.resultingTokenId) + ')">View Token</button>';
+        actions = "<button class='btn-ghost btn-sm' onclick='doSetActive(" + JSON.stringify(s.resultingTokenId) + ");doSelectTokenRow(" + JSON.stringify(s.resultingTokenId) + ")'>View Token</button>";
       } else if (status === 'failed') {
         var msg = s.errorMessage || 'failed';
         if (msg.length > 50) msg = msg.slice(0, 50) + '\u2026';
@@ -482,9 +482,9 @@ function renderTokenRows() {
     if (isSelected) classes.push('identity-row-on');
     if (isActive) classes.push('identity-row-active');
 
-    var star = '<span class="identity-active-star' + (isActive ? ' active' : '') + '"' +
-               ' title="' + (isActive ? 'Click to clear active' : 'Set as active') + '"' +
-               ' onclick="event.stopPropagation();doSetActive(' + JSON.stringify(isActive ? '' : t.id) + ')">' +
+    var star = "<span class='identity-active-star" + (isActive ? ' active' : '') + "'" +
+               " title='" + (isActive ? 'Click to clear active' : 'Set as active') + "'" +
+               " onclick='event.stopPropagation();doSetActive(" + JSON.stringify(isActive ? '' : t.id) + ")'>" +
                (isActive ? '★' : '☆') + '</span>';
 
     var exp = '';
@@ -498,8 +498,8 @@ function renderTokenRows() {
     var firstScope = (t.scopes || '').split(' ')[0] || '';
     var scopeShort = firstScope.replace('https://', '').replace('/.default', '').replace('graph.microsoft.com', 'Graph').replace('management.azure.com', 'ARM').replace('vault.azure.net', 'KV').replace('storage.azure.com', 'Storage');
 
-    html += '<li class="' + classes.join(' ') + '"' +
-      ' onclick="doSelectTokenRow(' + JSON.stringify(t.id) + ')">' +
+    html += "<li class='" + classes.join(' ') + "'" +
+      " onclick='doSelectTokenRow(" + JSON.stringify(t.id) + ")'>" +
       '<div class="identity-row-head">' +
         '<span class="identity-row-label">' + esc(t.label || 'unknown') + '</span>' +
         star +
@@ -509,8 +509,8 @@ function renderTokenRows() {
         (scopeShort ? '<span class="badge badge-gray" style="font-size:9px">' + esc(scopeShort) + '</span>' : '') +
         (exp || '') +
         '<span style="margin-left:auto;display:inline-flex;gap:4px">' +
-          '<button class="btn-ghost btn-sm" style="padding:1px 5px" onclick="event.stopPropagation();doRefreshToken(' + JSON.stringify(t.id) + ')" title="Refresh">&#8635;</button>' +
-          '<button class="btn-danger btn-sm" style="padding:1px 5px" onclick="event.stopPropagation();doDeleteToken(' + JSON.stringify(t.id) + ')" title="Delete">&#128465;</button>' +
+          "<button class='btn-ghost btn-sm' style='padding:1px 5px' onclick='event.stopPropagation();doRefreshToken(" + JSON.stringify(t.id) + ")' title='Refresh'>&#8635;</button>" +
+          "<button class='btn-danger btn-sm' style='padding:1px 5px' onclick='event.stopPropagation();doDeleteToken(" + JSON.stringify(t.id) + ")' title='Delete'>&#128465;</button>" +
         '</span>' +
       '</div>' +
     '</li>';
