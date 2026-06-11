@@ -1735,9 +1735,13 @@ async function runGraphSection(cfg) {
    ════════════════════════════════════════════════════════════════════ */
 var gFindings = {};
 
-function pushFinding(category, severity, name, why) {
+function pushFinding(category, severity, name, why, extra) {
   if (!gFindings[category]) gFindings[category] = [];
-  gFindings[category].push({ severity: severity, name: name, why: why });
+  var entry = { severity: severity, name: name, why: why };
+  if (extra && typeof extra === 'object') {
+    for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) entry[k] = extra[k];
+  }
+  gFindings[category].push(entry);
 }
 
 function clearFindings(category) {
@@ -1818,59 +1822,170 @@ window.filterInteresting = function(q) {
   renderInteresting();
 };
 
+// ARK-style Most Interesting: per-section schemas, not a generic
+// Severity/Name/Why table. Each section has its own columns and is
+// derived from gFindings + the raw category data so we can render
+// specific signal (UPN, membership rule, capability path) instead of
+// dumping 73 rows of "this SP is multi-tenant".
 function renderInteresting() {
-  var host = document.getElementById('interestingSections');
-  var totalBadge = document.getElementById('interestingTotal');
+  var host         = document.getElementById('interestingSections');
+  var totalBadge   = document.getElementById('interestingTotal');
   var tabCountBadge = document.getElementById('interestingCount');
   if (!host) return;
 
-  // Flatten the per-category counts honoring the filter so the badge
-  // matches what's actually rendered, then build per-section HTML.
+  var sections = [];
+
+  // ── High-risk users ─────────────────────────────────────
+  // ARK columns: Risk / UPN / Display name / Top finding
+  var users = (gFindings['Users'] || [])
+    .filter(function(f) { return f.severity === 'critical' || f.severity === 'high'; })
+    .sort(function(a, b) { return (SEV_RANK[a.severity] || 9) - (SEV_RANK[b.severity] || 9); });
+  if (users.length) {
+    sections.push({
+      id: 'high-risk-users',
+      title: 'High-risk users',
+      subtitle: 'tier-0 holders, guests-with-power, shadow-admin paths',
+      headers: ['Risk', 'UPN', 'Display name', 'Top finding'],
+      rows: users.map(function(f) {
+        return {
+          rowCls: 'risk-' + f.severity,
+          cells: [
+            SEV_BADGE[f.severity],
+            '<span class="mono">' + esc(f.upn || f.name) + '</span>',
+            esc(f.displayName || ''),
+            '<b>' + esc(f.topFinding || '') + '</b>',
+          ],
+          searchText: (f.upn || '') + ' ' + (f.displayName || '') + ' ' + (f.topFinding || '') + ' ' + f.severity,
+        };
+      }),
+    });
+  }
+
+  // ── Dynamic groups ──────────────────────────────────────
+  // ARK columns: Display name / Membership rule / Description
+  // Only show dynamic groups (admin-pattern non-dynamic groups land in
+  // their own section if we add one — for now they're in High-risk users
+  // via the role correlation).
+  var dynGroups = (gFindings['Groups'] || [])
+    .filter(function(f) { return f.isDynamic; });
+  if (dynGroups.length) {
+    sections.push({
+      id: 'dynamic-groups',
+      title: 'Dynamic groups',
+      subtitle: 'membership-rule abuse surface — control a source attribute → join → inherit role grants',
+      headers: ['Display name', 'Membership rule', 'Description'],
+      rows: dynGroups.map(function(f) {
+        var rule = f.membershipRule || '';
+        var ruleShort = rule.length > 70 ? rule.slice(0, 70) + '…' : rule;
+        return {
+          rowCls: 'risk-' + f.severity,
+          cells: [
+            '<b>' + esc(f.displayName || f.name) + '</b>',
+            rule
+              ? '<span class="mono small" title="' + esc(rule) + '">' + esc(ruleShort) + '</span>'
+              : '<span class="dim small">—</span>',
+            f.description
+              ? '<span class="dim small">' + esc(f.description.slice(0, 80)) + (f.description.length > 80 ? '…' : '') + '</span>'
+              : '<span class="dim small">—</span>',
+          ],
+          searchText: (f.displayName || '') + ' ' + (rule) + ' ' + (f.description || ''),
+        };
+      }),
+    });
+  }
+
+  // ── Shadow admins (composite) ───────────────────────────
+  // ARK columns: Kind / Principal / Capability / Why
+  // For now: dynamic groups with admin-pattern rules + SPs holding tier-0
+  // roles (via Directory Roles findings). Apps-with-dangerous-perms goes
+  // here once the backend fetches requiredResourceAccess.
+  var shadow = [];
+  dynGroups.forEach(function(f) {
+    var rule = f.membershipRule || '';
+    if (/admin|priv|role|owner|root|global/i.test(rule + ' ' + (f.displayName || ''))) {
+      shadow.push({
+        kind: 'dynamic_group',
+        principal: f.displayName || f.name,
+        capability: rule || '—',
+        why: 'membership rule references role/admin attributes',
+        severity: f.severity,
+      });
+    }
+  });
+  (gFindings['Directory Roles'] || []).forEach(function(f) {
+    if (f.severity !== 'critical') return;
+    // Per the new role heuristics, critical role findings are SPs holding
+    // tier-0 roles — emit them as shadow admins.
+    if (/Service Principal holds/i.test(f.why || '')) {
+      shadow.push({
+        kind: 'application',
+        principal: f.name,
+        capability: f.why,
+        why: 'non-human privileged identity — audit credential expiry',
+        severity: 'critical',
+      });
+    }
+  });
+  if (shadow.length) {
+    sections.push({
+      id: 'shadow-admins',
+      title: 'Shadow admins',
+      subtitle: 'non-role privilege paths — privileged identity that doesn\'t show in the role assignments list',
+      headers: ['Kind', 'Principal', 'Capability', 'Why'],
+      rows: shadow.map(function(s) {
+        return {
+          rowCls: 'risk-' + s.severity,
+          cells: [
+            '<span class="entra-badge entra-badge-warn">' + esc(s.kind) + '</span>',
+            '<b>' + esc(s.principal) + '</b>',
+            '<span class="mono small">' + esc(s.capability.length > 80 ? s.capability.slice(0, 80) + '…' : s.capability) + '</span>',
+            '<span class="dim">' + esc(s.why) + '</span>',
+          ],
+          searchText: s.kind + ' ' + s.principal + ' ' + s.capability + ' ' + s.why,
+        };
+      }),
+    });
+  }
+
+  // ── Apps with dangerous permissions (placeholder) ───────
+  // Requires fetching application requiredResourceAccess + resolving
+  // permission IDs. Tracked as a follow-up. Show a hint section so the
+  // operator knows it's intentional, not silent.
+  // (Hidden when no other sections render to avoid being the only thing
+  // on a fresh page.)
+
+  // ── Render ──────────────────────────────────────────────
+  var q = __interestingFilter;
   var totalAll = 0;
   var totalVisible = 0;
   var sectionsHtml = '';
-  INTERESTING_ORDER.concat(
-    Object.keys(gFindings).filter(function(k) { return INTERESTING_ORDER.indexOf(k) < 0; })
-  ).forEach(function(cat) {
-    var list = gFindings[cat];
-    if (!list || !list.length) return;
-    // Most Critical tab: drop medium / low / informational up front so the
-    // counts + visible rows only reflect real attack-path findings.
-    var highSig = list.filter(function(f) {
-      return f.severity === 'critical' || f.severity === 'high';
-    });
-    if (!highSig.length) return;
-    totalAll += highSig.length;
-    var filtered = __interestingFilter
-      ? highSig.filter(function(f) {
-          var hay = (f.name + ' ' + f.why + ' ' + f.severity).toLowerCase();
-          return hay.indexOf(__interestingFilter) >= 0;
-        })
-      : highSig.slice();
-    if (!filtered.length) return;
-    filtered.sort(function(a, b) { return (SEV_RANK[a.severity] || 9) - (SEV_RANK[b.severity] || 9); });
-    totalVisible += filtered.length;
 
-    var rowsHtml = filtered.map(function(f) {
-      return '<tr class="risk-' + esc(f.severity) + '">' +
-        '<td style="width:80px">' + SEV_BADGE[f.severity] + '</td>' +
-        '<td><b>' + esc(f.name) + '</b></td>' +
-        '<td style="white-space:normal;color:var(--color-fg-2)">' + esc(f.why) + '</td>' +
-      '</tr>';
+  sections.forEach(function(s) {
+    var visible = q
+      ? s.rows.filter(function(r) { return r.searchText.toLowerCase().indexOf(q) >= 0; })
+      : s.rows;
+    totalAll += s.rows.length;
+    totalVisible += visible.length;
+    if (!visible.length) return;
+
+    var headHtml = '<tr>' + s.headers.map(function(h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>';
+    var bodyHtml = visible.map(function(r) {
+      return '<tr class="' + (r.rowCls || '') + '">' + r.cells.map(function(c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
     }).join('');
 
     sectionsHtml +=
-      '<section class="entra-interesting-section">' +
+      '<section class="entra-interesting-section" id="ei-' + s.id + '">' +
         '<header class="entra-interesting-head">' +
-          '<h3>' + esc(cat) + '</h3>' +
-          '<span class="dim small">' + filtered.length +
-          (filtered.length !== list.length ? ' / ' + list.length : '') +
-          ' finding' + (filtered.length === 1 ? '' : 's') + '</span>' +
+          '<h3>' + esc(s.title) + '</h3>' +
+          '<span class="dim small">' + visible.length +
+            (visible.length !== s.rows.length ? ' / ' + s.rows.length : '') +
+            (s.subtitle ? ' — ' + esc(s.subtitle) : '') +
+          '</span>' +
         '</header>' +
         '<div class="tbl-wrap">' +
           '<table class="entra-interesting-table">' +
-            '<thead><tr><th>Severity</th><th>Name</th><th>Why this matters</th></tr></thead>' +
-            '<tbody>' + rowsHtml + '</tbody>' +
+            '<thead>' + headHtml + '</thead>' +
+            '<tbody>' + bodyHtml + '</tbody>' +
           '</table>' +
         '</div>' +
       '</section>';
@@ -1878,7 +1993,7 @@ function renderInteresting() {
 
   if (tabCountBadge) tabCountBadge.textContent = totalAll;
   if (totalBadge) {
-    totalBadge.textContent = __interestingFilter && totalVisible !== totalAll
+    totalBadge.textContent = q && totalVisible !== totalAll
       ? totalVisible + ' / ' + totalAll + ' findings'
       : totalAll + ' finding' + (totalAll === 1 ? '' : 's');
   }
@@ -2086,17 +2201,33 @@ async function runUsersEnum() {
         // itself. We surface admin accounts that are *also* something
         // unusual: external (Guest), shadow-admin-by-AD-compromise (on-prem
         // synced), or stale (disabled-but-still-privileged config drift).
+        // ARK Most Interesting > High-risk users carries UPN + displayName +
+        // a one-line "Top finding" (the top role name, not the long why text).
+        // Build the extras once so each push attaches them.
         var tier0Names = roles.filter(function(r){return r.tier0;}).map(function(r){return r.name;}).join(', ');
+        var topRole = tier0Names ? tier0Names.split(', ')[0]
+                     : roles.length ? roles[0].name : '';
+        var userExtras = {
+          upn: u.userPrincipalName || '',
+          displayName: u.displayName || '',
+          topFinding: topRole || (isGuest ? 'Guest user' : ''),
+        };
         if (hasTier0Role && isGuest) {
-          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'Guest holding tier-0 role (' + tier0Names + ') — external identity with directory-admin power');
+          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'Guest holding tier-0 role (' + tier0Names + ') — external identity with directory-admin power', userExtras);
         } else if (hasTier0Role && u.onPremisesSyncEnabled === true) {
-          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'On-prem-synced account with tier-0 role (' + tier0Names + ') — cloud compromise on AD-compromise path');
+          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'On-prem-synced account with tier-0 role (' + tier0Names + ') — cloud compromise on AD-compromise path', userExtras);
         } else if (hasTier0Role && isDisabled) {
-          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Disabled account still holds tier-0 role (' + tier0Names + ') — config drift, re-enable path to instant admin');
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Disabled account still holds tier-0 role (' + tier0Names + ') — config drift, re-enable path to instant admin', userExtras);
         } else if (hasTier0Role && dormant) {
-          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Tier-0 role-holder dormant ≥ 90 days (' + tier0Names + ') — abandoned admin account');
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Tier-0 role-holder dormant ≥ 90 days (' + tier0Names + ') — abandoned admin account', userExtras);
+        } else if (hasTier0Role) {
+          // Plain tier-0 holder — surface as critical in Most Interesting (ARK
+          // shows every Global Admin in High-risk users by default; the prior
+          // "default roles don't matter" guidance was for the per-table tints,
+          // not the Most Interesting view itself).
+          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'Holds tier-0 role: ' + tier0Names, userExtras);
         } else if (isGuest && roles.length > 0) {
-          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest holding directory role(s): ' + roles.map(function(r){return r.name;}).join(', '));
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest holding directory role(s): ' + roles.map(function(r){return r.name;}).join(', '), userExtras);
         }
         var typeBadge = isGuest
           ? '<span class="badge badge-yellow">Guest</span>'
@@ -2152,14 +2283,10 @@ async function runSpsEnum() {
         var isExternal = s.appOwnerOrganizationId && s.appOwnerOrganizationId !== MS_TENANT;
         var isDisabled = s.accountEnabled === false;
         var multiTenant = s.signInAudience === 'AzureADMultipleOrgs' || s.signInAudience === 'AzureADandPersonalMicrosoftAccount';
-        var rowCls = isDisabled ? 'risk-disabled'
-                   : isLegacy ? 'risk-high'
-                   : multiTenant ? 'risk-medium'
-                   : '';
         // Risky reply URLs: localhost in prod, wildcard hosts, azurewebsites
-        // hosts (subdomain takeover surface), HTTP (downgrade). Flag the SP
-        // as critical so the operator inspects which redirect target an
-        // attacker could control.
+        // hosts (subdomain takeover surface), HTTP (downgrade). Compute once
+        // and use the same boolean for the finding push AND the row tint so
+        // the colouring stays consistent with the severity.
         var riskyReplies = (s.replyUrls || []).filter(function(u) {
           u = String(u).toLowerCase();
           return u.indexOf('localhost') >= 0 ||
@@ -2167,18 +2294,30 @@ async function runSpsEnum() {
                  u.indexOf('.azurewebsites.net') >= 0 ||
                  (u.indexOf('http://') === 0 && u.indexOf('http://localhost') !== 0);
         });
-        if (riskyReplies.length && !isDisabled) {
+        var hasRiskyReply = riskyReplies.length > 0 && !isDisabled;
+        var isExtMultiTenant = multiTenant && isExternal && !isDisabled;
+        var isEnabledLegacy = isLegacy && !isDisabled;
+        // Row tint derives from the SAME criteria as the findings, so every
+        // flagged SP visibly screams. Prior version painted only legacy +
+        // multi-tenant, leaving risky-reply SPs (the most critical class)
+        // visually neutral while listed as critical in findings.
+        var rowCls = isDisabled ? 'risk-disabled'
+                   : hasRiskyReply ? 'risk-critical'
+                   : isExtMultiTenant ? 'risk-high'
+                   : isEnabledLegacy ? 'risk-medium'
+                   : '';
+        if (hasRiskyReply) {
           pushFinding('Service Principals', 'critical', s.displayName,
             'Risky reply URL(s): ' + riskyReplies.slice(0, 2).join(', ') +
             (riskyReplies.length > 2 ? ' (+' + (riskyReplies.length - 2) + ' more)' : '') +
             ' — subdomain takeover / localhost-in-prod / wildcard surface');
         }
-        if (multiTenant && isExternal && !isDisabled) {
+        if (isExtMultiTenant) {
           pushFinding('Service Principals', 'high', s.displayName,
             'External multi-tenant SP — third-party tenant (' + (s.appOwnerOrganizationId||'').substring(0,8) +
             '…) granted directory presence; audit appRoleAssignments next');
         }
-        if (isLegacy && !isDisabled) {
+        if (isEnabledLegacy) {
           pushFinding('Service Principals', 'medium', s.displayName, 'Legacy SP — pre-Graph credentials, often skipped by modern auditing');
         }
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
@@ -2256,14 +2395,23 @@ async function runGroupsEnum() {
           ? '<span class="mono small" title="' + esc(g.membershipRule) + '">' + esc(ruleShort) + '</span>'
           : ruleShort;
 
+        // Carry the membership rule + description so the Most Interesting
+        // > Dynamic groups section can render ARK's three columns
+        // (Display name / Membership rule / Description).
+        var groupExtras = {
+          displayName: g.displayName || '',
+          membershipRule: g.membershipRule || '',
+          description: g.description || '',
+          isDynamic: isDynamic,
+        };
         if (hasAdminName && isDynamic) {
-          pushFinding('Groups', 'critical', g.displayName, 'Dynamic group with admin-pattern name — membership rule could be abused to join → inherit role grants');
+          pushFinding('Groups', 'critical', g.displayName, 'Dynamic group with admin-pattern name — membership rule could be abused to join → inherit role grants', groupExtras);
         } else if (hasAdminName) {
-          pushFinding('Groups', 'critical', g.displayName, 'Name/description matches admin pattern — likely high-privilege group');
+          pushFinding('Groups', 'critical', g.displayName, 'Name/description matches admin pattern — likely high-privilege group', groupExtras);
         } else if (isDynamic) {
-          pushFinding('Groups', 'high', g.displayName, 'Dynamic group — membership auto-resolves from attributes; control a source attribute → join the group');
+          pushFinding('Groups', 'high', g.displayName, 'Dynamic group — membership auto-resolves from attributes; control a source attribute → join the group', groupExtras);
         }
-        if (isPublicM365) pushFinding('Groups', 'high', g.displayName, 'Public M365 group — joinable without approval');
+        if (isPublicM365) pushFinding('Groups', 'high', g.displayName, 'Public M365 group — joinable without approval', groupExtras);
 
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td><b>' + fmt(g.displayName) + '</b></td>' +

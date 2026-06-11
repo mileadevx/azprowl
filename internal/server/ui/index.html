@@ -903,7 +903,7 @@
       </div>
 
       <div class="sv-fn-tabs" id="entraTabs">
-        <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">&#9650; Most Critical <span class="sv-ftab-count" id="interestingCount">0</span></button>
+        <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">&#9733; Most Interesting <span class="sv-ftab-count" id="interestingCount">0</span></button>
         <button class="sv-ftab" data-entra-tab="users">Users</button>
         <button class="sv-ftab" data-entra-tab="sps">Service Principals</button>
         <button class="sv-ftab" data-entra-tab="groups">Groups</button>
@@ -917,7 +917,7 @@
       <div class="entra-tab-pane active" data-entra-pane="interesting">
         <div class="toolbar" style="margin-bottom:8px">
           <span style="font-size:12px;color:var(--color-fg-dim)">
-            Attack-path findings (Critical + High only) grouped by category. Things like dynamic groups, on-prem-synced admins, multi-tenant SPs with risky audiences, dangerous app permissions. Default directory-role assignments are skipped — being an admin isn't a finding.
+            Attack-path findings. Per-section: who's a high-risk user, which groups have membership-rule abuse surface, where the shadow-admin paths live. A flat list of 73 SPs would be noise — these are curated views.
           </span>
           <input type="search" id="interestingSearch" placeholder="Filter findings…" oninput="filterInteresting(this.value)">
           <span class="count-badge" id="interestingTotal" style="margin-left:auto">0 findings</span>
