@@ -1306,15 +1306,24 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   font-weight: var(--fw-bold);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  padding: 6px 12px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--color-border);
   text-align: left;
 }
 .entra-interesting-table tbody td {
-  padding: 6px 12px;
+  padding: 3px 10px;
   border-bottom: 1px solid var(--color-border);
   vertical-align: top;
+  line-height: 1.35;
 }
+
+/* Tighten every table inside the Entra page so 200-row scans fit on
+   screen without a marathon scroll. ~30 % vertical compression vs the
+   global table density. */
+#sec-entra table { font-size: 12px; }
+#sec-entra thead th { padding: 4px 8px; font-size: 10px; }
+#sec-entra tbody td { padding: 3px 8px; line-height: 1.3; }
+#sec-entra .badge { font-size: 9px; padding: 1px 5px; }
 .entra-interesting-table tbody tr:last-child td { border-bottom: none; }
 .entra-interesting-table tbody tr.risk-critical { background: rgba(229, 83, 75, 0.08); }
 .entra-interesting-table tbody tr.risk-high     { background: rgba(198, 144, 38, 0.08); }

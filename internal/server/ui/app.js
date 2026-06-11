@@ -1779,13 +1779,19 @@ function renderInteresting() {
   ).forEach(function(cat) {
     var list = gFindings[cat];
     if (!list || !list.length) return;
-    totalAll += list.length;
+    // Most Critical tab: drop medium / low / informational up front so the
+    // counts + visible rows only reflect real attack-path findings.
+    var highSig = list.filter(function(f) {
+      return f.severity === 'critical' || f.severity === 'high';
+    });
+    if (!highSig.length) return;
+    totalAll += highSig.length;
     var filtered = __interestingFilter
-      ? list.filter(function(f) {
+      ? highSig.filter(function(f) {
           var hay = (f.name + ' ' + f.why + ' ' + f.severity).toLowerCase();
           return hay.indexOf(__interestingFilter) >= 0;
         })
-      : list.slice();
+      : highSig.slice();
     if (!filtered.length) return;
     filtered.sort(function(a, b) { return (SEV_RANK[a.severity] || 9) - (SEV_RANK[b.severity] || 9); });
     totalVisible += filtered.length;
@@ -2011,10 +2017,21 @@ async function runUsersEnum() {
         var riskBadge = risk
           ? SEV_BADGE[risk]
           : '<span class="dim small">—</span>';
-        if (hasTier0Role) {
-          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'Holds tier-0 directory role: ' + roles.filter(function(r){return r.tier0;}).map(function(r){return r.name;}).join(', '));
-        } else if (isGuest) {
-          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest user — external identity with directory access');
+        // Attack-path findings only — being an admin isn't a finding by
+        // itself. We surface admin accounts that are *also* something
+        // unusual: external (Guest), shadow-admin-by-AD-compromise (on-prem
+        // synced), or stale (disabled-but-still-privileged config drift).
+        var tier0Names = roles.filter(function(r){return r.tier0;}).map(function(r){return r.name;}).join(', ');
+        if (hasTier0Role && isGuest) {
+          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'Guest holding tier-0 role (' + tier0Names + ') — external identity with directory-admin power');
+        } else if (hasTier0Role && u.onPremisesSyncEnabled === true) {
+          pushFinding('Users', 'critical', u.userPrincipalName || u.displayName, 'On-prem-synced account with tier-0 role (' + tier0Names + ') — cloud compromise on AD-compromise path');
+        } else if (hasTier0Role && isDisabled) {
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Disabled account still holds tier-0 role (' + tier0Names + ') — config drift, re-enable path to instant admin');
+        } else if (hasTier0Role && dormant) {
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Tier-0 role-holder dormant ≥ 90 days (' + tier0Names + ') — abandoned admin account');
+        } else if (isGuest && roles.length > 0) {
+          pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Guest holding directory role(s): ' + roles.map(function(r){return r.name;}).join(', '));
         }
         var typeBadge = isGuest
           ? '<span class="badge badge-yellow">Guest</span>'
@@ -2069,9 +2086,31 @@ async function runSpsEnum() {
                    : isLegacy ? 'risk-high'
                    : multiTenant ? 'risk-medium'
                    : '';
-        if (isLegacy) pushFinding('Service Principals', 'high', s.displayName, 'Legacy SP — pre-Graph credentials, often skipped by modern auditing');
-        if (isExternal && !isDisabled) pushFinding('Service Principals', 'medium', s.displayName, 'External SP — appOwnerOrganizationId ≠ tenant (' + (s.appOwnerOrganizationId||'').substring(0,8) + ')');
-        if (multiTenant && !isDisabled) pushFinding('Service Principals', 'medium', s.displayName, 'Multi-tenant SP (signInAudience = ' + (s.signInAudience||'') + ')');
+        // Risky reply URLs: localhost in prod, wildcard hosts, azurewebsites
+        // hosts (subdomain takeover surface), HTTP (downgrade). Flag the SP
+        // as critical so the operator inspects which redirect target an
+        // attacker could control.
+        var riskyReplies = (s.replyUrls || []).filter(function(u) {
+          u = String(u).toLowerCase();
+          return u.indexOf('localhost') >= 0 ||
+                 u.indexOf('*') >= 0 ||
+                 u.indexOf('.azurewebsites.net') >= 0 ||
+                 (u.indexOf('http://') === 0 && u.indexOf('http://localhost') !== 0);
+        });
+        if (riskyReplies.length && !isDisabled) {
+          pushFinding('Service Principals', 'critical', s.displayName,
+            'Risky reply URL(s): ' + riskyReplies.slice(0, 2).join(', ') +
+            (riskyReplies.length > 2 ? ' (+' + (riskyReplies.length - 2) + ' more)' : '') +
+            ' — subdomain takeover / localhost-in-prod / wildcard surface');
+        }
+        if (multiTenant && isExternal && !isDisabled) {
+          pushFinding('Service Principals', 'high', s.displayName,
+            'External multi-tenant SP — third-party tenant (' + (s.appOwnerOrganizationId||'').substring(0,8) +
+            '…) granted directory presence; audit appRoleAssignments next');
+        }
+        if (isLegacy && !isDisabled) {
+          pushFinding('Service Principals', 'medium', s.displayName, 'Legacy SP — pre-Graph credentials, often skipped by modern auditing');
+        }
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(s.displayName) + '</td>' +
           '<td><span class="token-id">' + esc(s.appId||'') + '</span></td>' +
@@ -2108,11 +2147,26 @@ async function runGroupsEnum() {
         else kind = 'Other';
         var hasAdminName = ADMIN_RE.test(g.displayName || '') || ADMIN_RE.test(g.description || '');
         var isPublicM365 = kind === 'M365' && g.visibility === 'Public';
-        var rowCls = hasAdminName ? 'risk-critical' : isPublicM365 ? 'risk-high' : '';
+        // Dynamic groups carry a membershipRule that auto-resolves members
+        // based on attribute predicates (e.g. department = "IT" → join).
+        // High-value attack surface: control any source attribute → join the
+        // group → inherit its role grants / app assignments.
+        var isDynamic = Array.isArray(g.groupTypes) && g.groupTypes.indexOf('DynamicMembership') >= 0;
+        var rowCls = (hasAdminName && isDynamic) ? 'risk-critical'
+                    : hasAdminName ? 'risk-critical'
+                    : isDynamic ? 'risk-high'
+                    : isPublicM365 ? 'risk-high'
+                    : '';
         var kindBadge = (kind === 'M365' ? 'badge-blue'
                        : kind === 'Security' ? 'badge-yellow'
                        : 'badge-gray');
-        if (hasAdminName) pushFinding('Groups', 'critical', g.displayName, 'Name/description matches admin pattern — likely high-privilege group');
+        if (hasAdminName && isDynamic) {
+          pushFinding('Groups', 'critical', g.displayName, 'Dynamic group with admin-pattern name — membership rule could be abused to join → inherit role grants');
+        } else if (hasAdminName) {
+          pushFinding('Groups', 'critical', g.displayName, 'Name/description matches admin pattern — likely high-privilege group');
+        } else if (isDynamic) {
+          pushFinding('Groups', 'high', g.displayName, 'Dynamic group — membership auto-resolves from attributes; control a source attribute → join the group');
+        }
         if (isPublicM365) pushFinding('Groups', 'high', g.displayName, 'Public M365 group — joinable without approval');
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(g.displayName) + '</td>' +
@@ -2153,13 +2207,27 @@ async function runRolesEnum() {
       rows.forEach(function(r) {
         var memberCount = (r.members || []).length;
         var isTier0 = !!TIER0_ROLE_TEMPLATES[r.roleTemplateId];
-        var rowCls = isTier0 ? 'risk-critical' : (memberCount > 0 ? 'risk-high' : '');
-        if (memberCount > 0) {
-          (r.members || []).forEach(function(m) {
-            var name = m.displayName || m.userPrincipalName || m.appId || m.id;
-            var sev = isTier0 ? 'critical' : 'high';
-            pushFinding('Directory Roles', sev, name, 'Holds "' + (r.displayName || '?') + '" directory role');
+        // No default-role findings — being in a role isn't a finding by
+        // itself. The user-side correlation (Users tab) already flags
+        // guest/synced/dormant/disabled tier-0 holders. Role-level findings
+        // are for tier-0 roles with surprising member *patterns* (SP members,
+        // unusually high member count). Plain-vanilla "X is a Global Admin"
+        // is just noise.
+        var rowCls = isTier0 && memberCount > 0 ? 'risk-high' : '';
+        if (isTier0) {
+          var spMembers = (r.members || []).filter(function(m) {
+            return (m['@odata.type'] || '').indexOf('servicePrincipal') >= 0;
           });
+          if (spMembers.length) {
+            spMembers.forEach(function(m) {
+              pushFinding('Directory Roles', 'critical', m.displayName || m.appId || m.id,
+                'Service Principal holds tier-0 role "' + (r.displayName || '?') + '" — non-human privileged identity; audit credential expiry');
+            });
+          }
+          if (memberCount > 8) {
+            pushFinding('Directory Roles', 'high', r.displayName,
+              memberCount + ' members hold this tier-0 role — high-privilege blast radius; expected ≤ 5 per ops guidance');
+          }
         }
         var members = (r.members || []).map(function(m) {
           var name = m.displayName || m.userPrincipalName || m.appId || m.id;
@@ -2201,8 +2269,7 @@ async function runDevicesEnum() {
         var nonCompliant = d.isCompliant === false;
         var unmanaged    = d.isManaged === false;
         var rowCls = nonCompliant ? 'risk-high' : unmanaged ? 'risk-medium' : '';
-        if (nonCompliant) pushFinding('Devices', 'high', d.displayName, 'Non-compliant device with active directory presence');
-        else if (unmanaged) pushFinding('Devices', 'medium', d.displayName, 'Device exists in directory but is not Intune-managed');
+        if (nonCompliant) pushFinding('Devices', 'high', d.displayName, 'Non-compliant device with active directory presence — Intune policy violations + still trusted');
         html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
           '<td>' + fmt(d.displayName) + '</td>' +
           '<td>' + fmt(d.operatingSystem) + '</td>' +
