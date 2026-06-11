@@ -27,19 +27,14 @@ window.toast = function(message, type) {
    KEYBOARD NAVIGATION (1-9, 0 for sidebar sections)
    ════════════════════════════════════════════════════════════════════ */
 (function initKeyboardNav() {
-  var navItems = Array.from(document.querySelectorAll('.nav-item'));
+  // H1 dropped the visible "1 / 2 / 3 / O / B / E ..." shortcut spans, but the
+  // muscle memory shortcuts still work: the first 9 nav-links are bound to
+  // keys 1-9 by position, the 10th to 0.
+  var navItems = Array.from(document.querySelectorAll('.nav-link'));
   var keyMap = {};
   navItems.forEach(function(item, i) {
     if (i < 9) keyMap[String(i + 1)] = item;
     else if (i === 9) keyMap['0'] = item;
-  });
-  // Extra key bindings from data-section hints
-  navItems.forEach(function(item) {
-    var hint = item.querySelector('.nav-key');
-    if (hint) {
-      var k = hint.textContent.trim().toLowerCase();
-      if (k.length === 1 && !keyMap[k]) keyMap[k] = item;
-    }
   });
 
   document.addEventListener('keydown', function(e) {
@@ -65,7 +60,7 @@ window.copyWithFeedback = function(text, label) {
    NAV
    ════════════════════════════════════════════════════════════════════ */
 (function initNav() {
-  const items = document.querySelectorAll('.nav-item');
+  const items = document.querySelectorAll('.nav-link');
   items.forEach(function(item) {
     item.addEventListener('click', function() {
       items.forEach(function(i) { i.classList.remove('active'); });
@@ -160,13 +155,26 @@ function emptyRow(cols, msg) {
     customField.style.display = clientSel.value === 'custom' ? 'flex' : 'none';
   });
 
+  // Scope preset → custom-scope input visibility.
+  var scopeSel = document.getElementById('dcScopePreset');
+  var scopeCustomField = document.getElementById('dcCustomScopeField');
+  if (scopeSel && scopeCustomField) {
+    scopeSel.addEventListener('change', function() {
+      scopeCustomField.style.display = scopeSel.value === 'custom' ? 'flex' : 'none';
+    });
+  }
+
   document.getElementById('dcForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     var tenantId = document.getElementById('dcTenantId').value.trim();
     var clientId = clientSel.value === 'custom'
       ? document.getElementById('dcCustomClientId').value.trim()
       : clientSel.value;
-    var scope = document.getElementById('dcScope').value.trim() || 'https://graph.microsoft.com/.default offline_access';
+    var dcScopeSel = document.getElementById('dcScopePreset');
+    var scope = (dcScopeSel && dcScopeSel.value === 'custom')
+      ? document.getElementById('dcScope').value.trim()
+      : (dcScopeSel ? dcScopeSel.value : 'https://graph.microsoft.com/.default offline_access');
+    if (!scope) scope = 'https://graph.microsoft.com/.default offline_access';
 
     if (!tenantId || !clientId) {
       toast('Tenant ID and Client ID are required.', 'warn');
@@ -362,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function() {
   var card = document.getElementById('identityCard');
   if (card) {
     card.addEventListener('click', function() {
-      var navItem = document.querySelector('.nav-item[data-section="tokens"]');
+      var navItem = document.querySelector('.nav-link[data-section="tokens"]');
       if (navItem) navItem.click();
     });
   }

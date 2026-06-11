@@ -29,44 +29,26 @@
 <!-- placeholder removed: "Pick one on the Tokens page" -->
 
 <div class="app">
-  <!-- Sidebar Navigation -->
-  <nav id="nav">
-    <div class="nav-section">Access</div>
-    <div class="nav-item active" data-section="tokens">
-      <span class="nav-icon">&#128273;</span><span>Tokens</span><span class="nav-key">1</span>
-    </div>
+  <!-- Sidebar Navigation (mirrors ARK .shell-nav) -->
+  <nav class="shell-nav" id="nav">
+    <div class="nav-group-head">Access</div>
+    <button class="nav-link active" data-section="tokens">Tokens</button>
 
-    <div class="nav-section">Identity</div>
-    <div class="nav-item" data-section="entra">
-      <span class="nav-icon">&#128737;</span><span>Entra ID</span><span class="nav-key">3</span>
-    </div>
+    <div class="nav-group-head">Identity</div>
+    <button class="nav-link" data-section="entra">Entra ID</button>
 
-    <div class="nav-section">Data</div>
-    <div class="nav-item" data-section="onedrive">
-      <span class="nav-icon">&#128190;</span><span>OneDrive</span><span class="nav-key">O</span>
-    </div>
-    <div class="nav-item" data-section="blobbrowser">
-      <span class="nav-icon">&#128451;</span><span>Blob Browser</span><span class="nav-key">B</span>
-    </div>
+    <div class="nav-group-head">Data</div>
+    <button class="nav-link" data-section="onedrive">OneDrive</button>
+    <button class="nav-link" data-section="blobbrowser">Storage Explorer</button>
 
-    <div class="nav-section">Azure</div>
-    <div class="nav-item" data-section="azureenum">
-      <span class="nav-icon">&#128269;</span><span>Azure Enum</span><span class="nav-key">E</span>
-    </div>
-    <div class="nav-item" data-section="kvrecon">
-      <span class="nav-icon">&#128221;</span><span>KV Recon</span><span class="nav-key">K</span>
-    </div>
-    <div class="nav-item" data-section="storagerecon">
-      <span class="nav-icon">&#128230;</span><span>Storage Recon</span><span class="nav-key">S</span>
-    </div>
-    <div class="nav-item" data-section="logicapps">
-      <span class="nav-icon">&#9889;</span><span>Logic Apps</span><span class="nav-key">L</span>
-    </div>
+    <div class="nav-group-head">Azure</div>
+    <button class="nav-link" data-section="azureenum">Azure Enum</button>
+    <button class="nav-link" data-section="kvrecon">KV Recon</button>
+    <button class="nav-link" data-section="storagerecon">Storage Recon</button>
+    <button class="nav-link" data-section="logicapps">Logic Apps</button>
 
-    <div class="nav-section">Lateral</div>
-    <div class="nav-item" data-section="certauth">
-      <span class="nav-icon">&#128209;</span><span>Cert Auth (PFX)</span><span class="nav-key">X</span>
-    </div>
+    <div class="nav-group-head">Lateral</div>
+    <button class="nav-link" data-section="certauth">Cert Auth (PFX)</button>
   </nav>
 
   <!-- Main Content -->
@@ -109,7 +91,22 @@
                   </div>
                   <div class="field full">
                     <label>Scope</label>
-                    <input type="text" id="dcScope" value="https://graph.microsoft.com/.default offline_access" spellcheck="false">
+                    <select id="dcScopePreset">
+                      <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph (.default)</option>
+                      <option value="https://management.azure.com/.default offline_access">Azure Management (.default)</option>
+                      <option value="https://vault.azure.net/.default offline_access">Key Vault (.default)</option>
+                      <option value="https://storage.azure.com/.default offline_access">Azure Storage (.default)</option>
+                      <option value="https://outlook.office365.com/.default offline_access">Outlook / Exchange (.default)</option>
+                      <option value="https://graph.windows.net/.default offline_access">Azure AD Graph (legacy)</option>
+                      <option value="https://api.spaces.skype.com/.default offline_access">Teams Skype API</option>
+                      <option value="https://substrate.office.com/.default offline_access">Substrate (M365 search)</option>
+                      <option value="00000003-0000-0000-c000-000000000000/.default offline_access">Microsoft Graph (by app id)</option>
+                      <option value="custom">Custom…</option>
+                    </select>
+                  </div>
+                  <div class="field full" id="dcCustomScopeField" style="display:none">
+                    <label>Custom Scope <em>*</em></label>
+                    <input type="text" id="dcScope" value="https://graph.microsoft.com/.default offline_access" placeholder="https://resource/.default offline_access" spellcheck="false">
                   </div>
                 </div>
                 <div class="actions">
@@ -583,7 +580,7 @@
 
     <!-- ══════════════════════════ BLOB BROWSER ══════════════════════════ -->
     <div class="section" id="sec-blobbrowser">
-      <div class="page-title">&#128451; Blob Browser</div>
+      <div class="page-title">Storage Explorer</div>
 
       <!-- Configuration -->
       <div class="card">
