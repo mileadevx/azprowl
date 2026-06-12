@@ -1841,20 +1841,20 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
    Mirrors the #sec-entra density + click-to-detail rules per the style
    contract. The shared .entra-badge / .entra-row-selected / .entra-detail-*
    rules in styles.css are scoped to #sec-entra, so we re-declare them under
-   #sec-azureenum here. NO background paint on row severity classes — the
+   #sec-compute here. NO background paint on row severity classes — the
    badges in the cells carry the signal. */
 
 /* Density */
-#sec-azureenum table       { font-size: 13px; }
-#sec-azureenum thead th    { padding: 5px 8px; font-size: 11px; }
-#sec-azureenum tbody td    { padding: 4px 8px; line-height: 1.35; }
-#sec-azureenum .badge      { font-size: 10px; padding: 1px 5px; }
+#sec-compute table       { font-size: 13px; }
+#sec-compute thead th    { padding: 5px 8px; font-size: 11px; }
+#sec-compute tbody td    { padding: 4px 8px; line-height: 1.35; }
+#sec-compute .badge      { font-size: 10px; padding: 1px 5px; }
 
 /* Row severity — no background paint; .entra-low is a state cue (low =
    safe, dimmed) not a severity highlight. Matches Entra exactly. */
-#sec-azureenum tbody tr.entra-critical,
-#sec-azureenum tbody tr.entra-high,
-#sec-azureenum tbody tr.entra-medium {
+#sec-compute tbody tr.entra-critical,
+#sec-compute tbody tr.entra-high,
+#sec-compute tbody tr.entra-medium {
    STORAGE EXPLORER — Entra-style density + click-to-detail (scoped to
    #sec-blobbrowser per the style contract Rule 4 / Rule 11)
    ──────────────────────────────────────────────────────────────────
@@ -1927,21 +1927,21 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
 #sec-storage tbody tr.entra-detail-row td {
-#sec-azureenum tbody tr.entra-critical td:first-child,
-#sec-azureenum tbody tr.entra-high     td:first-child,
-#sec-azureenum tbody tr.entra-medium   td:first-child {
+#sec-compute tbody tr.entra-critical td:first-child,
+#sec-compute tbody tr.entra-high     td:first-child,
+#sec-compute tbody tr.entra-medium   td:first-child {
   color: var(--color-fg);
   font-weight: 600;
 }
-#sec-azureenum tbody tr.entra-low { opacity: 0.65; }
+#sec-compute tbody tr.entra-low { opacity: 0.65; }
 
 /* Click-to-detail — selectable row + inline expansion. */
-#sec-azureenum tbody tr[data-row-id] { cursor: pointer; }
-#sec-azureenum tbody tr.entra-row-selected {
+#sec-compute tbody tr[data-row-id] { cursor: pointer; }
+#sec-compute tbody tr.entra-row-selected {
   background: rgba(83, 155, 245, 0.08) !important;
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
-#sec-azureenum tbody tr.entra-detail-row td {
+#sec-compute tbody tr.entra-detail-row td {
 #sec-blobbrowser tbody tr.entra-low { opacity: 0.65; }
 
 /* Click-to-detail. Selection rail + inline expansion mirror the Entra
@@ -1958,7 +1958,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-bottom: 1px solid var(--color-border);
 }
 #sec-storage .entra-detail-content h4 {
-#sec-azureenum .entra-detail-content h4 {
+#sec-compute .entra-detail-content h4 {
 #sec-blobbrowser .entra-detail-content h4 {
   margin: 0 0 8px;
   font-size: 14px;
@@ -1967,7 +1967,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-logicapps .entra-detail-kv {
 #sec-storage .entra-detail-kv {
-#sec-azureenum .entra-detail-kv {
+#sec-compute .entra-detail-kv {
 #sec-blobbrowser .entra-detail-kv {
   display: grid;
   grid-template-columns: 180px 1fr;
@@ -1979,7 +1979,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   margin: 0;
 }
 #sec-storage .entra-detail-kv dt {
-#sec-azureenum .entra-detail-kv dt {
+#sec-compute .entra-detail-kv dt {
   margin: 0;
 }
 #sec-blobbrowser .entra-detail-kv dt {
@@ -1990,7 +1990,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-logicapps .entra-detail-kv dd {
 #sec-storage .entra-detail-kv dd {
-#sec-azureenum .entra-detail-kv dd {
+#sec-compute .entra-detail-kv dd {
 #sec-blobbrowser .entra-detail-kv dd {
   margin: 0;
   word-break: break-word;
@@ -1998,7 +1998,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-logicapps .entra-detail-kv code {
 #sec-storage .entra-detail-kv code {
-#sec-azureenum .entra-detail-kv code {
+#sec-compute .entra-detail-kv code {
 #sec-blobbrowser .entra-detail-kv code {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -2233,7 +2233,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 /* ARK-style entra badges — scoped copy of the #sec-entra rules so the
    underglow paints inside this section. Same palette, same shadow recipe. */
-#sec-azureenum .entra-badge {
+#sec-compute .entra-badge {
 #sec-blobbrowser .entra-detail-meta .entra-badge { margin: 0; }
 
 /* Entra badge family scoped to this section. Same underglow treatment so
@@ -2256,8 +2256,8 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge-accent {
 #sec-storage .entra-badge:first-child { margin-left: 0; }
 #sec-storage .entra-badge-accent {
-#sec-azureenum .entra-badge:first-child { margin-left: 0; }
-#sec-azureenum .entra-badge-accent {
+#sec-compute .entra-badge:first-child { margin-left: 0; }
+#sec-compute .entra-badge-accent {
 #sec-blobbrowser .entra-badge:first-child { margin-left: 0; }
 #sec-blobbrowser .entra-badge-accent {
   background: var(--color-accent-bg);
@@ -2267,7 +2267,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-kv .entra-badge-warn {
 #sec-storage .entra-badge-warn {
-#sec-azureenum .entra-badge-warn {
+#sec-compute .entra-badge-warn {
 #sec-blobbrowser .entra-badge-warn {
   background: var(--color-warn-bg);
   color: var(--color-warn);
@@ -2276,7 +2276,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-kv .entra-badge-danger {
 #sec-storage .entra-badge-danger {
-#sec-azureenum .entra-badge-danger {
+#sec-compute .entra-badge-danger {
 #sec-blobbrowser .entra-badge-danger {
   background: var(--color-danger-bg);
   color: var(--color-danger);
@@ -2285,7 +2285,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-kv .entra-badge-ok {
 #sec-storage .entra-badge-ok {
-#sec-azureenum .entra-badge-ok {
+#sec-compute .entra-badge-ok {
 #sec-blobbrowser .entra-badge-ok {
   background: var(--color-ok-bg);
   color: var(--color-ok);
@@ -2294,7 +2294,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-kv .entra-badge-row {
 #sec-storage .entra-badge-row {
-#sec-azureenum .entra-badge-row {
+#sec-compute .entra-badge-row {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 3px;
@@ -2358,30 +2358,30 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-storage .storage-log-details {
   margin-top: 12px;
 /* Per-bucket permission collapsibles inside the detail panel. */
-#sec-azureenum details.azureenum-perm-section {
+#sec-compute details.compute-perm-section {
   margin-top: 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--r-sm);
   background: var(--color-bg-2);
   padding: 6px 10px;
 }
-#sec-azureenum details.azureenum-perm-section > summary {
+#sec-compute details.compute-perm-section > summary {
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
   color: var(--color-fg);
   list-style: none;
 }
-#sec-azureenum details.azureenum-perm-section > summary::-webkit-details-marker { display: none; }
-#sec-azureenum details.azureenum-perm-section > summary::before {
+#sec-compute details.compute-perm-section > summary::-webkit-details-marker { display: none; }
+#sec-compute details.compute-perm-section > summary::before {
   content: "▸ ";
   color: var(--color-fg-dim);
   margin-right: 4px;
 }
-#sec-azureenum details.azureenum-perm-section[open] > summary::before {
+#sec-compute details.compute-perm-section[open] > summary::before {
   content: "▾ ";
 }
-#sec-azureenum .azureenum-perm-low {
+#sec-compute .compute-perm-low {
   margin-top: 10px;
   border: 1px dashed var(--color-border);
   border-radius: var(--r-sm);
@@ -2392,7 +2392,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 
 /* Collapsible streaming log — same recipe Storage uses. */
-#sec-azureenum details.azureenum-log-details {
+#sec-compute details.compute-log-details {
   margin-top: var(--sp-5);
   border: 1px solid var(--color-border);
   border-radius: var(--r-sm);
@@ -2431,7 +2431,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-top: 1px solid var(--color-border);
   border-radius: 0 0 var(--r-sm) var(--r-sm);
   margin: 0;
-#sec-azureenum details.azureenum-log-details > summary {
+#sec-compute details.compute-log-details > summary {
   cursor: pointer;
   padding: 6px 10px;
   font-size: 12px;
@@ -2442,18 +2442,18 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   gap: 10px;
   list-style: none;
 }
-#sec-azureenum details.azureenum-log-details > summary::-webkit-details-marker { display: none; }
-#sec-azureenum details.azureenum-log-details > summary::before {
+#sec-compute details.compute-log-details > summary::-webkit-details-marker { display: none; }
+#sec-compute details.compute-log-details > summary::before {
   content: "▸ ";
 }
-#sec-azureenum details.azureenum-log-details[open] > summary::before {
+#sec-compute details.compute-log-details[open] > summary::before {
   content: "▾ ";
 }
-#sec-azureenum details.azureenum-log-details .log-meta {
+#sec-compute details.compute-log-details .log-meta {
   font-weight: 400;
   font-size: 11px;
 }
-#sec-azureenum details.azureenum-log-details .log-box {
+#sec-compute details.compute-log-details .log-box {
   margin: 0;
   border: none;
   border-top: 1px solid var(--color-border);
@@ -2552,7 +2552,7 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
    would otherwise have to triple-click. Used in the Azure Enum
    resource cell; the pattern is reusable anywhere via window.copyText().
    ═══════════════════════════════════════════════════════════════════ */
-.azureenum-copy-btn,
+.compute-copy-btn,
 .copy-inline-btn {
   display: inline-flex;
   align-items: center;
@@ -2571,7 +2571,7 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
   vertical-align: middle;
   transition: all 0.12s ease;
 }
-.azureenum-copy-btn:hover,
+.compute-copy-btn:hover,
 .copy-inline-btn:hover {
   background: rgba(239, 68, 68, 0.10);
   border-color: rgba(239, 68, 68, 0.45);
@@ -2618,16 +2618,16 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
    up so severity reads at a glance from across the table.
    ═══════════════════════════════════════════════════════════════════ */
 
-#sec-azureenum .azureenum-table {
+#sec-compute .compute-table {
   table-layout: auto;
   width: 100%;
 }
-#sec-azureenum .azureenum-table tbody td { vertical-align: middle; }
+#sec-compute .compute-table tbody td { vertical-align: middle; }
 
 /* Risk column: bubble pill — fixed minimum width so every severity
    reads as the same shape, full pill radius, bigger padding, and
    bolder letterforms than the inline .entra-badge default. */
-#sec-azureenum .entra-badge-bubble {
+#sec-compute .entra-badge-bubble {
   display: inline-block;
   min-width: 80px;
   padding: 4px 12px;
@@ -2641,12 +2641,12 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 }
 
 /* Resource cell: bold name on top, dim humanized type below. */
-#sec-azureenum .azureenum-resource-name {
+#sec-compute .compute-resource-name {
   font-size: 13px;
   line-height: 1.3;
   margin-bottom: 1px;
 }
-#sec-azureenum .azureenum-resource-type {
+#sec-compute .compute-resource-type {
   font-size: 11px;
   line-height: 1.2;
   color: var(--color-fg-dim);
@@ -2655,15 +2655,15 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 /* Findings cell: top perm as a colored chip, optional overflow text
    in dim small. flex layout keeps the chip + overflow on one line and
    wraps gracefully on narrow viewports. */
-#sec-azureenum .azureenum-findings-cell {
+#sec-compute .compute-findings-cell {
   display: table-cell;
 }
-#sec-azureenum .azureenum-findings-cell .entra-badge {
+#sec-compute .compute-findings-cell .entra-badge {
   font-family: var(--font-mono);
   font-size: 11px;
   vertical-align: middle;
 }
-#sec-azureenum .azureenum-findings-overflow {
+#sec-compute .compute-findings-overflow {
   margin-left: 4px;
   font-size: 11px;
   white-space: nowrap;

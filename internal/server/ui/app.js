@@ -809,41 +809,18 @@ document.addEventListener('DOMContentLoaded', function() {
       document.querySelectorAll('.entra-tab-pane').forEach(function(p) {
         p.classList.toggle('active', p.getAttribute('data-entra-pane') === target);
       });
+      if (window.devLog) window.devLog.push('nav', 'Entra tab: ' + target, '');
     });
   });
 
-  // Storage page sub-tabs (Findings / Explorer). Storage Explorer was
-  // merged into the Storage page; tabs flip between the recon findings
-  // view (default) and the blob-browser view.
-  document.querySelectorAll('.sv-ftab[data-storage-tab]').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      var target = btn.getAttribute('data-storage-tab');
-      document.querySelectorAll('.sv-ftab[data-storage-tab]').forEach(function(b) {
-        b.classList.toggle('sv-ftab-on', b === btn);
-      });
-      document.querySelectorAll('.storage-tab-pane').forEach(function(p) {
-        p.style.display = (p.getAttribute('data-storage-tab-pane') === target) ? '' : 'none';
-      });
-    });
-  });
-
-  // Tab-aware Enumerate button on the Storage page. The single page-title
-  // button dispatches based on which tab is active:
-  //   Findings → submit storageForm (kicks Storage SSE recon)
-  //   Explorer → click hidden blobEnumBtn (kicks blob-browser listing)
-  // Keeps "every page's Enumerate in the same spot" working across tabs.
+  // Storage page Enumerate: kicks the storageForm SSE pipeline. The
+  // Findings/Explorer split is gone — there's one unified view now,
+  // with per-row Browse buttons that lazy-load the blob-browser cards.
   var storageRunBtn = document.getElementById('storageRunBtn');
   if (storageRunBtn) {
     storageRunBtn.addEventListener('click', function() {
-      var active = document.querySelector('.sv-ftab[data-storage-tab].sv-ftab-on');
-      var tab = active ? active.getAttribute('data-storage-tab') : 'findings';
-      if (tab === 'explorer') {
-        var blobBtn = document.getElementById('blobEnumBtn');
-        if (blobBtn) blobBtn.click();
-      } else {
-        var form = document.getElementById('storageForm');
-        if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
-      }
+      var form = document.getElementById('storageForm');
+      if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
     });
   }
 
@@ -885,6 +862,7 @@ document.addEventListener('DOMContentLoaded', function() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(collapsed)); } catch (e) {}
         var caret = head.querySelector('.nav-group-caret');
         if (caret) caret.textContent = wasOpen ? '▸' : '▾';
+        if (window.devLog) window.devLog.push('nav', (wasOpen ? 'Collapsed' : 'Expanded') + ' nav group: ' + key, '');
       });
     });
   })();
@@ -1395,9 +1373,9 @@ window.copyJWT = function(which) {
 // Category-scoped global — consumed by ENTRA_DATA_ACCESSORS so the shared
 // downloadEntra(JSON/CSV) export wires + entraDetailFor enrichment can
 // find the resource set without exposing a new top-level surface.
-var gAzureEnumData = [];
+var gComputeData = [];
 
-(function initAzureEnum() {
+(function initCompute() {
   var logEl       = document.getElementById('enumLog');
   var enumBtn     = document.getElementById('enumBtn');
   var resultsCard = document.getElementById('enumResultsCard');
@@ -1417,7 +1395,7 @@ var gAzureEnumData = [];
   // counts so the bucket matches the cell counts shown — keeps the
   // visual signal self-consistent even when overallRisk would cap at
   // 'high' on non-priv resource types.
-  window.azureEnumSev = function(r) {
+  window.computeSev = function(r) {
     if (!r)            return 'none';
     if (r.crit  > 0)   return 'critical';
     if (r.high  > 0)   return 'high';
@@ -1431,7 +1409,7 @@ var gAzureEnumData = [];
     if (!el) return;
     var nC = 0, nH = 0, nM = 0, nL = 0, nA = 0;
     rows.forEach(function(r) {
-      var s = window.azureEnumSev(r);
+      var s = window.computeSev(r);
       if (s === 'critical') nC++;
       else if (s === 'high') nH++;
       else if (s === 'medium') nM++;
@@ -1462,7 +1440,7 @@ var gAzureEnumData = [];
   }
 
   // Risk bubble — bigger pill than the inline .entra-badge, anchored
-  // in its own column. CSS in #sec-azureenum bumps padding + radius so
+  // in its own column. CSS in #sec-compute bumps padding + radius so
   // the severity reads at a glance from across the table.
   function sevBubble(sev) {
     if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">Critical</span>';
@@ -1550,17 +1528,40 @@ var gAzureEnumData = [];
     if (extraHigh > 0) bits.push(extraHigh + ' high');
     if (extraMed  > 0) bits.push(extraMed  + ' med');
     if (bits.length) {
-      html += ' <span class="dim small azureenum-findings-overflow">+ ' + bits.join(' &middot; ') + '</span>';
+      html += ' <span class="dim small compute-findings-overflow">+ ' + bits.join(' &middot; ') + '</span>';
     }
     if (r.admin) html += ' <span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">Owner</span>';
     return html;
   }
 
+  // Compute-only scope filter. The backend enumerator walks every ARM
+  // resource the principal can read; the Compute view restricts to the
+  // types ARK's Compute panel covers (VMs, scale sets, AKS clusters,
+  // managed disks). Anything else is gComputeData payload but skipped
+  // at render time so the table reads as "Compute resources" not
+  // "every ARM resource type that responded".
+  var COMPUTE_TYPE_PREFIXES = [
+    'Microsoft.Compute/',
+    'Microsoft.ContainerService/',
+    'Microsoft.ContainerInstance/',
+    'Microsoft.ContainerRegistry/',
+    'Microsoft.HybridCompute/',
+    'Microsoft.HybridContainerService/',
+  ];
+  function isComputeType(t) {
+    if (!t) return false;
+    for (var i = 0; i < COMPUTE_TYPE_PREFIXES.length; i++) {
+      if (t.indexOf(COMPUTE_TYPE_PREFIXES[i]) === 0) return true;
+    }
+    return false;
+  }
+
   function renderResults() {
     var q = (searchInput.value || '').toLowerCase();
     var hide = hideLow.checked;
-    var rows = (gAzureEnumData || []).filter(function(r) {
-      var sev = window.azureEnumSev(r);
+    var rows = (gComputeData || []).filter(function(r) {
+      if (!isComputeType(r.type)) return false;
+      var sev = window.computeSev(r);
       if (hide && sev === 'low') return false;
       if (q) {
         var hay = (r.name + ' ' + r.type + ' ' + r.id).toLowerCase();
@@ -1568,26 +1569,26 @@ var gAzureEnumData = [];
       }
       return true;
     });
-    rows = sortBySeverity(rows, window.azureEnumSev, 'name');
-    countBadge.textContent = rows.length + ' / ' + (gAzureEnumData || []).length;
+    rows = sortBySeverity(rows, window.computeSev, 'name');
+    countBadge.textContent = rows.length + ' / ' + (gComputeData || []).length;
     if (rows.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="3">No results</td></tr>';
       return;
     }
     var html = '';
     rows.forEach(function(r) {
-      var sev = window.azureEnumSev(r);
+      var sev = window.computeSev(r);
       var rowCls = entraRowCls(sev);
       var nameJson = JSON.stringify(r.name || '');
       html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
-        ' data-row-id="' + esc(r.id || '') + '" data-cat="azureenum">' +
+        ' data-row-id="' + esc(r.id || '') + '" data-cat="compute">' +
         '<td>' + sevBubble(sev) + '</td>' +
-        '<td><div class="azureenum-resource-name"><b>' + esc(r.name || '') + '</b>' +
-              '<button type="button" class="azureenum-copy-btn" title="Copy resource name" ' +
+        '<td><div class="compute-resource-name"><b>' + esc(r.name || '') + '</b>' +
+              '<button type="button" class="compute-copy-btn" title="Copy resource name" ' +
               'onclick="event.stopPropagation();copyText(' + esc(nameJson) + ',' + esc(nameJson) + ')">⎘</button>' +
               '</div>' +
-              '<div class="azureenum-resource-type dim small">' + esc(humanType(r.type)) + '</div></td>' +
-        '<td class="azureenum-findings-cell">' + findingsCell(r) + '</td>' +
+              '<div class="compute-resource-type dim small">' + esc(humanType(r.type)) + '</div></td>' +
+        '<td class="compute-findings-cell">' + findingsCell(r) + '</td>' +
         '</tr>';
     });
     tbody.innerHTML = html;
@@ -1617,7 +1618,7 @@ var gAzureEnumData = [];
     if (window.handleTokenMinted && window.handleTokenMinted(text)) return;
     if (text === '___ENUM_RESULTS_START___') {
       inResults = true;
-      gAzureEnumData = [];
+      gComputeData = [];
       return;
     }
     if (text === '___ENUM_RESULTS_END___') {
@@ -1630,7 +1631,7 @@ var gAzureEnumData = [];
       var crit = parseInt(parts[6]) || 0;
       var high = parseInt(parts[7]) || 0;
       var med  = parseInt(parts[8]) || 0;
-      gAzureEnumData.push({
+      gComputeData.push({
         id:        parts[1],
         name:      parts[2],
         type:      parts[3],
@@ -1681,11 +1682,11 @@ var gAzureEnumData = [];
   }
 
   function finishRun() {
-    if (gAzureEnumData.length > 0) {
+    if (gComputeData.length > 0) {
       resultsCard.style.display = '';
       renderResults();
-      setSummary(gAzureEnumData);
-      pushAzureFindings(gAzureEnumData);
+      setSummary(gComputeData);
+      pushAzureFindings(gComputeData);
     }
   }
 
@@ -1699,7 +1700,7 @@ var gAzureEnumData = [];
     logEl.textContent = '';
     lineCount = 0;
     if (logMeta) logMeta.textContent = '';
-    gAzureEnumData = [];
+    gComputeData = [];
     resultsCard.style.display = 'none';
     tbody.innerHTML = '';
     startTime = Date.now();
@@ -1727,17 +1728,17 @@ var gAzureEnumData = [];
         activeES.close(); activeES = null;
         var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
         var nC = 0, nH = 0, nM = 0;
-        gAzureEnumData.forEach(function(r) {
-          var s = window.azureEnumSev(r);
+        gComputeData.forEach(function(r) {
+          var s = window.computeSev(r);
           if (s === 'critical') nC++;
           else if (s === 'high') nH++;
           else if (s === 'medium') nM++;
         });
-        if (gAzureEnumData.length === 0) {
+        if (gComputeData.length === 0) {
           showStatus('enum', 'done', '\u2713 Done \u2014 0 resources read (token may lack ARM permissions) \u2014 ' + elapsed + 's');
         } else {
           showStatus('enum', 'done',
-            '\u2713 Enumerated ' + gAzureEnumData.length + ' resources (' +
+            '\u2713 Enumerated ' + gComputeData.length + ' resources (' +
             nC + ' critical, ' + nH + ' high, ' + nM + ' medium) \u2014 ' + elapsed + 's');
         }
         enumBtn.disabled = false;
@@ -1760,14 +1761,14 @@ var gAzureEnumData = [];
 // not the {} initializer, so assigning here before the literal runs
 // would throw "Cannot set properties of undefined").
 
-// Parallel click delegator scoped to #sec-azureenum. The Entra handler
+// Parallel click delegator scoped to #sec-compute. The Entra handler
 // is hardcoded to '#sec-entra tr[data-row-id]'; rather than generalize
 // it (which would touch the Entra tab against the contract), this is
 // an additive sibling handler with the same toggle/swap/inject logic.
-(function attachAzureEnumClick() {
+(function attachComputeClick() {
   var __azExpandedKey = null;
   document.addEventListener('click', function(e) {
-    var tr = e.target.closest('#sec-azureenum tr[data-row-id]');
+    var tr = e.target.closest('#sec-compute tr[data-row-id]');
     if (!tr) return;
     if (e.target.closest('button, a, .dlog-copy, .copy-code-btn, [onclick]')) return;
     var rowId = tr.dataset.rowId;
@@ -2920,7 +2921,7 @@ var ENTRA_DATA_ACCESSORS = {
   logicapps:   function() { return gLogicAppsData || []; },
   storage:     function() { return gStorageData || []; },
   kv:          function() { return gKVData || []; },
-  azureenum:   function() { return gAzureEnumData || []; },
+  compute:   function() { return gComputeData || []; },
 };
 
 window.downloadEntra = function(cat, format) {
@@ -3021,20 +3022,20 @@ function entraDetailFor(cat, rowId) {
   // Azure Enum has its own detail layout: resource header + per-bucket
   // expandable permission lists. Skip the generic dl which would dump
   // 200-char-truncated CSV of every perm string.
-  if (cat === 'azureenum') {
+  if (cat === 'compute') {
     var permBlock = function(label, perms, badgeCls) {
       if (!perms || perms.length === 0) return '';
       var open = (label === 'Critical' || label === 'High') ? ' open' : '';
       var pills = perms.map(function(p) {
         return '<span class="entra-badge ' + badgeCls + '">' + esc(p) + '</span>';
       }).join(' ');
-      return '<details class="azureenum-perm-section"' + open + '>' +
+      return '<details class="compute-perm-section"' + open + '>' +
         '<summary><span>' + label + '</span><span class="dim small"> (' + perms.length + ')</span></summary>' +
         '<div class="entra-badge-row" style="margin-top:6px">' + pills + '</div>' +
         '</details>';
     };
     var nL = Math.max(0, (row.total || 0) - (row.crit || 0) - (row.high || 0) - (row.med || 0));
-    var sev = (typeof window.azureEnumSev === 'function') ? window.azureEnumSev(row) : 'none';
+    var sev = (typeof window.computeSev === 'function') ? window.computeSev(row) : 'none';
     var sevPill =
       sev === 'critical' ? '<span class="entra-badge entra-badge-danger">Critical</span>' :
       sev === 'high'     ? '<span class="entra-badge entra-badge-warn">High</span>' :
@@ -3057,7 +3058,7 @@ function entraDetailFor(cat, rowId) {
       // Backend doesn't ship the per-row low perms list on the SSE wire
       // (only the count) — show the count alone instead of an expandable
       // section with no payload.
-      azHtml += '<div class="azureenum-perm-section azureenum-perm-low">' +
+      azHtml += '<div class="compute-perm-section compute-perm-low">' +
         '<span>Low</span><span class="dim small"> (' + nL + ') — list omitted from wire</span></div>';
     }
     if ((row.total || 0) === 0) {
@@ -5822,8 +5823,10 @@ window.downloadStorageExplorerView = function(view, format) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tokenId: tokenId() })
       });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' — ' + (await resp.text() || 'no body'));
       var data = await resp.json();
-      if (data.error) throw new Error(data.error);
+      if (data && data.error) throw new Error(data.error);
+      if (data == null) data = {};
       gStorageExplorerData.accounts = data || [];
       // Reset any per-account container-summary enrichment from a prior run.
       gStorageExplorerData.accounts.forEach(function(a) { a.containerSummary = null; });
@@ -5874,8 +5877,10 @@ window.downloadStorageExplorerView = function(view, format) {
           subscriptionId: currentAccount.subscriptionId
         })
       });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' — ' + (await resp.text() || 'no body'));
       var data = await resp.json();
-      if (data.error) throw new Error(data.error);
+      if (data && data.error) throw new Error(data.error);
+      if (data == null) data = {};
       var containers = data || [];
       gStorageExplorerData.currentContainers = containers;
       // Update account-level enrichment so the parent row's severity
@@ -5963,8 +5968,10 @@ window.downloadStorageExplorerView = function(view, format) {
           prefix: currentPrefix
         })
       });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' — ' + (await resp.text() || 'no body'));
       var data = await resp.json();
-      if (data.error) throw new Error(data.error);
+      if (data && data.error) throw new Error(data.error);
+      if (data == null) data = {};
       var blobs = data.blobs || [];
       // Attach any previously-scanned findings so the marker survives
       // re-navigation without forcing the operator to re-view the blob.
@@ -6077,8 +6084,10 @@ window.downloadStorageExplorerView = function(view, format) {
           blobName: b.Name
         })
       });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' — ' + (await resp.text() || 'no body'));
       var data = await resp.json();
-      if (data.error) throw new Error(data.error);
+      if (data && data.error) throw new Error(data.error);
+      if (data == null) data = {};
       var meta = formatBytes(data.size) + '  •  ' + (data.contentType || 'unknown');
       if (data.truncated) meta += '  •  (truncated to 1 MB)';
       document.getElementById('blobViewMeta').textContent = meta;
