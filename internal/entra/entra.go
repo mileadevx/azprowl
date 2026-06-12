@@ -65,17 +65,17 @@ type SignInActivity struct {
 // User is an Entra ID user account. UserType in particular ("Member"/"Guest")
 // is high-signal for a recon pass.
 type User struct {
-	ID                     string          `json:"id"`
-	DisplayName            string          `json:"displayName"`
-	UserPrincipalName      string          `json:"userPrincipalName"`
-	UserType               string          `json:"userType"`
-	JobTitle               string          `json:"jobTitle"`
-	Department             string          `json:"department"`
-	Mail                   string          `json:"mail"`
-	AccountEnabled         *bool           `json:"accountEnabled"`
-	OnPremisesSyncEnabled  *bool           `json:"onPremisesSyncEnabled"`
-	CreatedDateTime        string          `json:"createdDateTime"`
-	SignInActivity         *SignInActivity `json:"signInActivity"`
+	ID                    string          `json:"id"`
+	DisplayName           string          `json:"displayName"`
+	UserPrincipalName     string          `json:"userPrincipalName"`
+	UserType              string          `json:"userType"`
+	JobTitle              string          `json:"jobTitle"`
+	Department            string          `json:"department"`
+	Mail                  string          `json:"mail"`
+	AccountEnabled        *bool           `json:"accountEnabled"`
+	OnPremisesSyncEnabled *bool           `json:"onPremisesSyncEnabled"`
+	CreatedDateTime       string          `json:"createdDateTime"`
+	SignInActivity        *SignInActivity `json:"signInActivity"`
 }
 
 type userPage struct {

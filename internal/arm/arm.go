@@ -14,10 +14,10 @@ import (
 // Endpoint base + commonly used api-versions. Domain-specific api-versions
 // (Storage, LogicApps, etc.) live in those packages.
 const (
-	Base       = "https://management.azure.com"
-	SubAPI     = "2022-12-01"
-	VaultAPI   = "2023-07-01"
-	PermAPI    = "2022-04-01"
+	Base        = "https://management.azure.com"
+	SubAPI      = "2022-12-01"
+	VaultAPI    = "2023-07-01"
+	PermAPI     = "2022-04-01"
 	ResourceAPI = "2021-04-01"
 )
 

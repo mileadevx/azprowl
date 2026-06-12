@@ -34,8 +34,8 @@ type Config struct {
 type SecretRow struct {
 	Name        string `json:"name"`
 	Enabled     bool   `json:"enabled"`
-	Exp         int64  `json:"exp"`         // unix epoch; 0 = no expiry
-	ExpDisplay  string `json:"expDisplay"`  // "No expiry" / "2026-04-12"
+	Exp         int64  `json:"exp"`        // unix epoch; 0 = no expiry
+	ExpDisplay  string `json:"expDisplay"` // "No expiry" / "2026-04-12"
 	ContentType string `json:"contentType"`
 	Error       string `json:"error,omitempty"`
 }

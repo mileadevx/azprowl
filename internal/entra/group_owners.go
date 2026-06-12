@@ -9,10 +9,10 @@ import (
 // Group Owners tab — operator wants to see who can mint members or add
 // credentials to each group without re-clicking through every group.
 type GroupWithOwners struct {
-	GroupID     string  `json:"groupId"`
-	DisplayName string  `json:"displayName"`
+	GroupID     string   `json:"groupId"`
+	DisplayName string   `json:"displayName"`
 	GroupTypes  []string `json:"groupTypes"`
-	Owners      []Owner `json:"owners"`
+	Owners      []Owner  `json:"owners"`
 }
 
 // Owner is a single owner principal — user or service principal — of a group.
