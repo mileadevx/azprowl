@@ -632,7 +632,17 @@
 
     <!-- ══════════════════════════ STORAGE RECON ══════════════════════════ -->
     <div class="section" id="sec-storagerecon">
-      <div class="page-title">&#128230; Storage Recon</div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>&#128230; Storage Recon</span>
+        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">&#9654; Run Recon</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="storageStatus">
+          <span class="spinner" id="storageSpinner"></span>
+          <span id="storageStatusText"></span>
+        </span>
+      </div>
+
       <div class="card">
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
@@ -653,26 +663,100 @@
                 </label>
               </div>
             </div>
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="storageRunBtn">&#9654; Run Recon (uses active token)</button>
-              <button type="button" class="btn-ghost" id="storageClearBtn">Clear Log</button>
-              <span class="status" id="storageStatus">
-                <span class="spinner" id="storageSpinner"></span>
-                <span id="storageStatusText"></span>
-              </span>
-            </div>
           </form>
         </div>
       </div>
-      <div class="card">
+
+      <!-- Results toolbar — exports + breadcrumb -->
+      <div class="toolbar" id="storageReconToolbar">
+        <span class="dim small" id="storageReconBreadcrumb">No accounts enumerated yet.</span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storagerecon','json')" title="Export accounts as JSON" style="margin-left:auto">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storagerecon','csv')" title="Export accounts as CSV">CSV</button>
+      </div>
+
+      <!-- Storage Accounts inline table (Entra-shape: click row to expand) -->
+      <div class="card" id="storageReconAccountsCard" style="display:none">
         <div class="card-header">
-          <h2>Output Log</h2>
-          <span class="log-meta" id="storageLogMeta"></span>
+          <h2>Storage Accounts</h2>
+          <span class="count-badge" id="storageReconAccountsCount">0</span>
         </div>
-        <div class="card-body">
-          <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Resource Group</th>
+                  <th>Location</th>
+                  <th>Kind</th>
+                  <th style="width:90px">Public</th>
+                  <th style="width:80px">HTTPS</th>
+                  <th style="width:90px">Containers</th>
+                  <th style="width:80px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="storageReconAccountsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      <!-- Containers drill-down (set by clicking "Browse" on an account) -->
+      <div class="card" id="storageReconContainersCard" style="display:none">
+        <div class="card-header">
+          <h2 id="storageReconContainersTitle">Containers</h2>
+          <span class="count-badge" id="storageReconContainersCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Container</th>
+                  <th style="width:140px">Public Access</th>
+                  <th>Last Modified</th>
+                  <th style="width:90px">Blobs</th>
+                  <th style="width:90px">Browse</th>
+                </tr>
+              </thead>
+              <tbody id="storageReconContainersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blobs drill-down (only populated if "Enumerate blobs" was checked) -->
+      <div class="card" id="storageReconBlobsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="storageReconBlobsTitle">Blobs</h2>
+          <span class="count-badge" id="storageReconBlobsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th style="width:110px">Size</th>
+                  <th>Content Type</th>
+                  <th style="width:160px">Last Modified</th>
+                </tr>
+              </thead>
+              <tbody id="storageReconBlobsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streaming log demoted to collapsible <details> below the table -->
+      <details class="storage-recon-log-details" id="storageReconLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="storageLogMeta"></span>
+          <button type="button" class="btn-ghost btn-sm" id="storageClearBtn" onclick="event.stopPropagation()">Clear</button>
+        </summary>
+        <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+      </details>
     </div>
 
     <!-- ══════════════════════════ BLOB BROWSER ══════════════════════════ -->

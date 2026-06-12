@@ -1591,8 +1591,15 @@ window.copyJWT = function(which) {
   });
 })();
 
-/* ══ STORAGE RECON ══ */
+/* STORAGE RECON */
 (function initStorageRecon() {
+  /* Inline 3-level table (Accounts -> Containers -> Blobs), Entra-shape:
+     - severity buckets via storageReconSev (defined below the IIFE)
+     - click-to-detail on account rows via the scoped delegated handler
+     - per-tab JSON/CSV export wired through ENTRA_DATA_ACCESSORS
+     - findings push to gFindings['Storage'] for Most Interesting roll-up
+     The log box is demoted to a collapsible <details> below the table
+     but still streams from the same /storage-run SSE for verbose feedback. */
   var logEl    = document.getElementById('storageLog');
   var logMeta  = document.getElementById('storageLogMeta');
   var runBtn   = document.getElementById('storageRunBtn');
@@ -1623,13 +1630,244 @@ window.copyJWT = function(which) {
     logMeta.textContent = lineCount + ' lines';
   }
 
-  clearBtn.addEventListener('click', function() {
-    logEl.textContent = '';
-    lineCount = 0;
-    logMeta.textContent = '';
-    hideStatus('storage');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function() {
+      logEl.textContent = '';
+      lineCount = 0;
+      logMeta.textContent = '';
+    });
+  }
+
+  function setBreadcrumb(html) {
+    var el = document.getElementById('storageReconBreadcrumb');
+    if (el) el.innerHTML = html;
+  }
+
+  function renderAccountsTable() {
+    var rows = sortBySeverity(gStorageReconData, storageReconSev, 'name');
+    var tbody = document.getElementById('storageReconAccountsBody');
+    if (!tbody) return;
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="dim" style="padding:18px;text-align:center;font-style:italic">No storage accounts returned.</td></tr>';
+      document.getElementById('storageReconAccountsCard').style.display = '';
+      return;
+    }
+    var html = '';
+    rows.forEach(function(a) {
+      var sev = storageReconSev(a);
+      var rowCls = entraRowCls(sev);
+      var props = a.properties || {};
+      var pubAcct = props.allowBlobPublicAccess === true;
+      var httpsOnly = props.supportsHttpsTrafficOnly;
+      var pubBadge = pubAcct
+        ? '<span class="entra-badge entra-badge-danger">Public</span>'
+        : '<span class="entra-badge entra-badge-ok">Private</span>';
+      var httpsBadge = httpsOnly === false
+        ? '<span class="entra-badge entra-badge-warn">Off</span>'
+        : '<span class="entra-badge entra-badge-ok">On</span>';
+      var containers = gStorageReconContainersByAccount[a.name];
+      var containersCell = containers
+        ? '<span class="entra-badge entra-badge-accent">' + containers.length + '</span>'
+        : '<button class="btn-ghost btn-sm" onclick="storageReconBrowse(\'' + esc(a.name) + '\')" title="Load containers">Browse</button>';
+      html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
+        ' data-row-id="' + esc(a.id || a.name) + '" data-cat="storagerecon">' +
+        '<td class="mono"><b>' + esc(a.name) + '</b></td>' +
+        '<td class="dim">' + esc(a.resourceGroup || '') + '</td>' +
+        '<td class="dim">' + esc(a.location || '') + '</td>' +
+        '<td class="dim">' + esc(a.kind || '') + '</td>' +
+        '<td>' + pubBadge + '</td>' +
+        '<td>' + httpsBadge + '</td>' +
+        '<td>' + containersCell + '</td>' +
+        '<td>' + storageReconBadge(sev) + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+    var countEl = document.getElementById('storageReconAccountsCount');
+    if (countEl) countEl.textContent = String(rows.length);
+    document.getElementById('storageReconAccountsCard').style.display = '';
+  }
+
+  function pushStorageFindings(a) {
+    var name = a.name || '';
+    var props = a.properties || {};
+    var pubAcct = props.allowBlobPublicAccess === true;
+    var containers = gStorageReconContainersByAccount[name] || [];
+    var publicContainers = containers.filter(function(c) {
+      var pa = c && c.properties && c.properties.publicAccess;
+      return pa && pa !== 'None' && pa !== '';
+    });
+    // Drop any prior finding for this account before re-pushing.
+    if (gFindings['Storage']) {
+      gFindings['Storage'] = gFindings['Storage'].filter(function(f) { return f.name !== name; });
+    }
+    if (pubAcct && publicContainers.length) {
+      pushFinding('Storage', 'critical', name,
+        'Public blob access enabled and ' + publicContainers.length +
+        ' container(s) are publicly readable: ' + publicContainers.map(function(c) { return c.name; }).slice(0, 4).join(', '),
+        { resourceGroup: a.resourceGroup, location: a.location, kind: a.kind });
+    } else if (pubAcct) {
+      pushFinding('Storage', 'high', name,
+        'Account-level public blob access enabled — any container can opt into anonymous reads',
+        { resourceGroup: a.resourceGroup, location: a.location, kind: a.kind });
+    } else if (props.supportsHttpsTrafficOnly === false) {
+      pushFinding('Storage', 'medium', name,
+        'HTTPS-only transport not enforced — credentials and tokens transit in cleartext',
+        { resourceGroup: a.resourceGroup, location: a.location, kind: a.kind });
+    }
+  }
+
+  // Container drill-down (lazy-loaded on Browse click).
+  window.storageReconBrowse = async function(accountName) {
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token.', 'warn'); return; }
+    var acct = (gStorageReconData || []).find(function(a) { return a.name === accountName; });
+    if (!acct) return;
+    var card  = document.getElementById('storageReconContainersCard');
+    var title = document.getElementById('storageReconContainersTitle');
+    var count = document.getElementById('storageReconContainersCount');
+    var body  = document.getElementById('storageReconContainersBody');
+    title.textContent = 'Containers — ' + accountName;
+    body.innerHTML = '<tr><td colspan="5" class="dim" style="padding:18px;text-align:center"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading containers…</td></tr>';
+    card.style.display = '';
+    document.getElementById('storageReconBlobsCard').style.display = 'none';
+    setBreadcrumb('<a href="#" onclick="storageReconBackToAccounts();return false">Storage Accounts</a> <span class="dim">›</span> <strong>' + esc(accountName) + '</strong>');
+    try {
+      var resp = await fetch('/api/blob/containers', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          tokenId: tokenId,
+          accountName: accountName,
+          resourceGroup: acct.resourceGroup,
+          subscriptionId: acct.subscriptionId,
+        }),
+      });
+      var data = await resp.json();
+      if (data && data.error) throw new Error(data.error);
+      var containers = Array.isArray(data) ? data : [];
+      gStorageReconContainersByAccount[accountName] = containers;
+      count.textContent = String(containers.length);
+      if (!containers.length) {
+        body.innerHTML = '<tr><td colspan="5" class="dim" style="padding:18px;text-align:center;font-style:italic">No containers in this account.</td></tr>';
+      } else {
+        body.innerHTML = containers.map(function(c) {
+          var pa = (c.properties && c.properties.publicAccess) || '';
+          var isPublic = pa && pa !== 'None' && pa !== '';
+          var pubBadge = isPublic
+            ? '<span class="entra-badge entra-badge-danger">' + esc(pa) + '</span>'
+            : '<span class="entra-badge entra-badge-ok">None</span>';
+          var lm = (c.properties && c.properties.lastModifiedTime) || '';
+          var blobsCache = gStorageReconBlobsByKey[accountName + '/' + c.name];
+          var blobsCell = blobsCache
+            ? '<span class="entra-badge entra-badge-accent">' + blobsCache.length + '</span>'
+            : '<span class="dim small">—</span>';
+          return '<tr' + (isPublic ? ' class="entra-high"' : '') + '>' +
+            '<td class="mono"><b>' + esc(c.name) + '</b></td>' +
+            '<td>' + pubBadge + '</td>' +
+            '<td class="dim">' + (lm ? esc(lm) : '<span class="dim small">—</span>') + '</td>' +
+            '<td>' + blobsCell + '</td>' +
+            '<td><button class="btn-ghost btn-sm" onclick="storageReconBrowseBlobs(\'' + esc(accountName) + '\',\'' + esc(c.name) + '\')">Browse</button></td>' +
+          '</tr>';
+        }).join('');
+      }
+      // Containers loaded -> re-render accounts so severity can promote to critical.
+      renderAccountsTable();
+      pushStorageFindings(acct);
+      try { renderInteresting(); } catch(_) {}
+    } catch(e) {
+      body.innerHTML = '<tr><td colspan="5" class="dim" style="padding:18px;text-align:center;color:var(--danger,#cf3737)">Failed: ' + esc(e.message) + '</td></tr>';
+    }
+  };
+
+  // Blob drill-down (lazy-loaded on Browse click).
+  window.storageReconBrowseBlobs = async function(accountName, containerName) {
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token.', 'warn'); return; }
+    var card  = document.getElementById('storageReconBlobsCard');
+    var title = document.getElementById('storageReconBlobsTitle');
+    var count = document.getElementById('storageReconBlobsCount');
+    var body  = document.getElementById('storageReconBlobsBody');
+    title.textContent = 'Blobs — ' + accountName + ' / ' + containerName;
+    body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading blobs…</td></tr>';
+    card.style.display = '';
+    setBreadcrumb(
+      '<a href="#" onclick="storageReconBackToAccounts();return false">Storage Accounts</a> ' +
+      '<span class="dim">›</span> ' +
+      '<a href="#" onclick="storageReconBrowse(\'' + esc(accountName) + '\');return false">' + esc(accountName) + '</a> ' +
+      '<span class="dim">›</span> <strong>' + esc(containerName) + '</strong>'
+    );
+    try {
+      var resp = await fetch('/api/blob/list', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          tokenId: tokenId,
+          accountName: accountName,
+          containerName: containerName,
+          prefix: '',
+        }),
+      });
+      var data = await resp.json();
+      if (data && data.error) throw new Error(data.error);
+      var blobs = (data && data.blobs) || [];
+      gStorageReconBlobsByKey[accountName + '/' + containerName] = blobs;
+      count.textContent = String(blobs.length);
+      if (!blobs.length) {
+        body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center;font-style:italic">No blobs in this container.</td></tr>';
+      } else {
+        body.innerHTML = blobs.map(function(b) {
+          var size = (b.ContentLength != null) ? b.ContentLength : (b.contentLength != null ? b.contentLength : '');
+          var ct   = b.ContentType || b.contentType || '';
+          var name = b.Name || b.name || '';
+          var lm   = b.LastModified || b.lastModified || '';
+          return '<tr>' +
+            '<td class="mono"><b>' + esc(name) + '</b></td>' +
+            '<td class="dim">' + (size === '' ? '<span class="dim small">—</span>' : esc(String(size))) + '</td>' +
+            '<td class="dim">' + (ct ? esc(ct) : '<span class="dim small">—</span>') + '</td>' +
+            '<td class="dim">' + (lm ? esc(lm) : '<span class="dim small">—</span>') + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+    } catch(e) {
+      body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center;color:var(--danger,#cf3737)">Failed: ' + esc(e.message) + '</td></tr>';
+    }
+  };
+
+  window.storageReconBackToAccounts = function() {
+    document.getElementById('storageReconContainersCard').style.display = 'none';
+    document.getElementById('storageReconBlobsCard').style.display = 'none';
+    setBreadcrumb('Showing all accounts.');
+  };
+
+  // Scoped click-to-detail handler (mirrors the #sec-entra one).
+  // The global handler only matches #sec-entra rows, so we wire an
+  // analogous handler scoped to #sec-storagerecon's account tbody.
+  document.addEventListener('click', function(e) {
+    var tr = e.target.closest('#sec-storagerecon #storageReconAccountsBody tr[data-row-id]');
+    if (!tr) return;
+    if (e.target.closest('button, a, [onclick]')) return;
+    var rowId = tr.dataset.rowId;
+    var cat = tr.dataset.cat;
+    var tbody = tr.parentElement;
+    var key = cat + ':' + rowId;
+    tbody.querySelectorAll('tr.entra-detail-row').forEach(function(d) { d.remove(); });
+    tbody.querySelectorAll('tr.entra-row-selected').forEach(function(r) { r.classList.remove('entra-row-selected'); });
+    if (window.__storageReconExpandedKey === key) { window.__storageReconExpandedKey = null; return; }
+    window.__storageReconExpandedKey = key;
+    tr.classList.add('entra-row-selected');
+    var html = entraDetailFor(cat, rowId);
+    if (!html) { window.__storageReconExpandedKey = null; tr.classList.remove('entra-row-selected'); return; }
+    var detailTr = document.createElement('tr');
+    detailTr.className = 'entra-detail-row';
+    var td = document.createElement('td');
+    td.colSpan = tr.children.length;
+    td.innerHTML = html;
+    detailTr.appendChild(td);
+    tr.after(detailTr);
   });
 
+  // Form submit: fetch accounts (for the inline table) and fire the
+  // existing /storage-run SSE in parallel (the log box still streams).
   document.getElementById('storageForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     var tokenId            = window.azpToken.getActiveId();
@@ -1638,7 +1876,7 @@ window.copyJWT = function(which) {
     var listBlobs          = document.getElementById('storageListBlobs').checked;
 
     if (!tokenId) {
-      toast('No active token — set one on the Tokens page.', 'warn');
+      showStatus('storage', 'error', '✗ No active token — set one on the Tokens page.');
       return;
     }
     if (activeES) { activeES.close(); activeES = null; }
@@ -1649,51 +1887,121 @@ window.copyJWT = function(which) {
     logMeta.textContent = '';
     startTime = Date.now();
     clearInterval(timerIv);
-    timerIv = setInterval(function() {
-      var s = ((Date.now() - startTime)/1000).toFixed(0);
-      document.getElementById('storageStatusText').textContent = 'Running \u2014 ' + s + 's';
-    }, 1000);
-    showStatus('storage', 'running', 'Running \u2014 0s');
+    // Re-running clears prior data + findings (replaces, not appends).
+    gStorageReconData = [];
+    gStorageReconContainersByAccount = {};
+    gStorageReconBlobsByKey = {};
+    if (gFindings['Storage']) delete gFindings['Storage'];
+    document.getElementById('storageReconContainersCard').style.display = 'none';
+    document.getElementById('storageReconBlobsCard').style.display = 'none';
+    showStatus('storage', 'running', 'Enumerating storage accounts via ARM…');
 
-    try {
+    // (a) Fetch accounts directly for the inline table.
+    var accountsP = (async function() {
+      var resp = await fetch('/api/blob/accounts', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ tokenId: tokenId }),
+      });
+      var data = await resp.json();
+      if (data && data.error) throw new Error(data.error);
+      var all = Array.isArray(data) ? data : [];
+      if (storageAccountName) {
+        all = all.filter(function(a) { return a.name === storageAccountName; });
+      }
+      gStorageReconData = all;
+      renderAccountsTable();
+      all.forEach(pushStorageFindings);
+      try { renderInteresting(); } catch(_) {}
+      var pub      = all.filter(function(a) { return a.properties && a.properties.allowBlobPublicAccess === true; }).length;
+      var insecure = all.filter(function(a) { return a.properties && a.properties.supportsHttpsTrafficOnly === false; }).length;
+      var bits = [];
+      if (pub)      bits.push(pub + ' with public blob access');
+      if (insecure) bits.push(insecure + ' without HTTPS-only');
+      var narrative = '✓ Enumerated ' + all.length + ' account' + (all.length !== 1 ? 's' : '') +
+        (bits.length ? ' (' + bits.join(', ') + ')' : '');
+      showStatus('storage', 'done', narrative);
+      setBreadcrumb(all.length
+        ? 'Showing ' + all.length + ' account' + (all.length !== 1 ? 's' : '') + '. Click a row for details, Browse for containers.'
+        : 'No accounts returned.');
+      return all;
+    })();
+
+    // (b) Fire the existing /storage-run SSE so the streaming log still works.
+    var logP = (async function() {
+      timerIv = setInterval(function() {
+        var s = ((Date.now() - startTime)/1000).toFixed(0);
+        var el = document.getElementById('storageStatusText');
+        if (el && el.textContent.indexOf('Enumerating') === 0) {
+          el.textContent = 'Enumerating storage accounts via ARM… (' + s + 's)';
+        }
+      }, 1000);
       var resp = await fetch('/storage-run', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({tokenId, storageAccountName, outputPath, listBlobs}),
+        body: JSON.stringify({tokenId: tokenId, storageAccountName: storageAccountName, outputPath: outputPath, listBlobs: listBlobs}),
       });
       if (!resp.ok) {
-        clearInterval(timerIv);
         appendLine('[-] Server error: ' + await resp.text());
-        showStatus('storage', 'error', '\u2717 Error');
-        runBtn.disabled = false;
         return;
       }
       var data = await resp.json();
-      activeES = new EventSource('/storage-stream/' + data.id);
-      activeES.onmessage = function(ev) {
-        try { appendLine(JSON.parse(ev.data)); } catch(_) { appendLine(ev.data); }
-      };
-      activeES.addEventListener('done', function() {
-        activeES.close(); activeES = null;
-        clearInterval(timerIv);
-        var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
-        showStatus('storage', 'done', '\u2713 Complete \u2014 ' + elapsed + 's');
-        runBtn.disabled = false;
+      return new Promise(function(resolve) {
+        activeES = new EventSource('/storage-stream/' + data.id);
+        activeES.onmessage = function(ev) {
+          try { appendLine(JSON.parse(ev.data)); } catch(_) { appendLine(ev.data); }
+        };
+        activeES.addEventListener('done', function() {
+          if (activeES) { activeES.close(); activeES = null; }
+          resolve();
+        });
+        activeES.onerror = function() {
+          if (activeES) { activeES.close(); activeES = null; }
+          resolve();
+        };
       });
-      activeES.onerror = function() {
-        if (activeES) { activeES.close(); activeES = null; }
-        clearInterval(timerIv);
-        showStatus('storage', 'error', '\u2717 Connection lost');
-        runBtn.disabled = false;
-      };
+    })();
+
+    try {
+      await Promise.allSettled([accountsP, logP]);
     } catch(err) {
-      clearInterval(timerIv);
       appendLine('[-] ' + err.message);
-      showStatus('storage', 'error', '\u2717 Error');
+      showStatus('storage', 'error', '✗ ' + err.message);
+    } finally {
+      clearInterval(timerIv);
       runBtn.disabled = false;
     }
   });
 })();
+
+// gStorageReconData + helpers — hoisted to module scope so the
+// ENTRA_DATA_ACCESSORS entry + entraDetailFor branch can see them.
+var gStorageReconData = [];
+var gStorageReconContainersByAccount = {};
+var gStorageReconBlobsByKey = {};
+
+function storageReconSev(a) {
+  if (!a || !a.properties) return 'none';
+  var pubAccount = a.properties.allowBlobPublicAccess === true;
+  var httpsOnly = a.properties.supportsHttpsTrafficOnly;
+  var containers = gStorageReconContainersByAccount[a.name] || null;
+  var hasPublicContainer = containers && containers.some(function(c) {
+    var pa = c && c.properties && c.properties.publicAccess;
+    return pa && pa !== 'None' && pa !== '';
+  });
+  if (pubAccount && hasPublicContainer) return 'critical';
+  if (pubAccount)                       return 'high';
+  if (httpsOnly === false)              return 'medium'; // insecure TLS setting
+  return 'none';
+}
+
+function storageReconBadge(sev) {
+  if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">CRITICAL</span>';
+  if (sev === 'high')     return '<span class="entra-badge entra-badge-warn">HIGH</span>';
+  if (sev === 'medium')   return '<span class="entra-badge entra-badge-accent">MEDIUM</span>';
+  if (sev === 'low')      return '<span class="entra-badge">LOW</span>';
+  return '<span class="dim small">—</span>';
+}
 
 /* ════════════════════════════════════════════════════════════════════
    GRAPH SECTIONS — generic runner
@@ -2022,6 +2330,7 @@ var ENTRA_DATA_ACCESSORS = {
   groupowners: function() { return gGroupOwnersData || []; },
   oauthgrants: function() { return gOAuthGrantsData || []; },
   tenantpolicy:function() { return [gTenantPolicyData].filter(Boolean); },
+  storagerecon:function() { return gStorageReconData || []; },
 };
 
 window.downloadEntra = function(cat, format) {
@@ -2153,6 +2462,40 @@ function entraDetailFor(cat, rowId) {
       html += '<div class="entra-detail-meta"><span class="dim">Declares dangerous Graph perms:</span> ' + perms.map(function(p) {
         return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
       }).join(' ') + '</div>';
+    }
+  } else if (cat === 'storagerecon') {
+    var props = row.properties || {};
+    var pubAcct = props.allowBlobPublicAccess === true;
+    var httpsOnly = props.supportsHttpsTrafficOnly;
+    var flagBadges = [];
+    if (pubAcct) flagBadges.push('<span class="entra-badge entra-badge-danger">Public blob access enabled</span>');
+    else         flagBadges.push('<span class="entra-badge entra-badge-ok">Public blob access disabled</span>');
+    if (httpsOnly === false) flagBadges.push('<span class="entra-badge entra-badge-warn">HTTPS-only off</span>');
+    else if (httpsOnly === true) flagBadges.push('<span class="entra-badge entra-badge-ok">HTTPS-only on</span>');
+    if (flagBadges.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Security flags:</span> <span class="entra-badge-row">' + flagBadges.join(' ') + '</span></div>';
+    }
+    var containers = (typeof gStorageReconContainersByAccount !== 'undefined' && gStorageReconContainersByAccount[row.name]) || null;
+    if (containers && containers.length) {
+      var pubContainers = containers.filter(function(c) {
+        var pa = c && c.properties && c.properties.publicAccess;
+        return pa && pa !== 'None' && pa !== '';
+      });
+      html += '<div class="entra-detail-meta"><span class="dim">Containers (' + containers.length + ', ' + pubContainers.length + ' public):</span> ' +
+        containers.slice(0, 12).map(function(c) {
+          var pa = (c.properties && c.properties.publicAccess) || '';
+          var isPublic = pa && pa !== 'None' && pa !== '';
+          var cls = isPublic ? 'entra-badge entra-badge-danger' : 'entra-badge entra-badge-accent';
+          return '<span class="' + cls + '" title="' + esc(pa || 'Private') + '">' + esc(c.name) + '</span>';
+        }).join(' ') +
+        (containers.length > 12 ? '<span class="dim small"> +' + (containers.length - 12) + '</span>' : '') +
+        '</div>';
+    } else {
+      html += '<div class="entra-detail-meta"><span class="dim">Containers:</span> <em>not loaded — click "Browse" on the row to fetch</em></div>';
+    }
+    var endpoints = (props.primaryEndpoints && props.primaryEndpoints.blob) || '';
+    if (endpoints) {
+      html += '<div class="entra-detail-meta"><span class="dim">Blob endpoint:</span> <code>' + esc(endpoints) + '</code></div>';
     }
   }
 
