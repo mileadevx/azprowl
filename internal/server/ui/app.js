@@ -6220,12 +6220,11 @@ loadTokens();
    ones by appending. Lightweight md-to-html renderer below.
    ──────────────────────────────────────────────────────────────────── */
 (function initResources() {
-  var nav  = document.getElementById('resourcesNav');
   var body = document.getElementById('resourcesBody');
-  if (!nav || !body) return;
+  if (!body) return;
 
   var DOCS = [
-    { key: 'overview', title: 'Overview', body:
+    { key: 'overview', accent: 'blue', title: 'Overview', body:
       '## AzProwl\nAll-in-one Azure red team reconnaissance platform. Trades an OAuth refresh ' +
       'token for scoped access tokens (ARM, Microsoft Graph, Key Vault, Storage) and ' +
       'enumerates / extracts from Azure + M365 — all from a single Go binary, no ' +
@@ -6236,7 +6235,7 @@ loadTokens();
       '3. **Most Interesting** — rolled-up cross-section findings inside Entra ID.\n\n' +
       'KV + Storage runs auto-persist their child tokens (ARM / data-plane) in the Tokens list.'
     },
-    { key: 'tokens', title: 'Tokens and Auth', body:
+    { key: 'tokens', accent: 'cyan', title: 'Tokens and Auth', body:
       '## Tokens and Auth\nThree ways to land a refresh token:\n\n' +
       '**Device Code Phishing** — start an OAuth device-code flow against a chosen first-party FOCI client (Azure CLI, Teams, Office, etc.) and broadcast the user-code prompt URL. When the target completes auth, the refresh token lands in the stored list.\n\n' +
       '**Add Token** — drop a known refresh token + tenant + client id directly.\n\n' +
@@ -6244,12 +6243,12 @@ loadTokens();
       '### Quota note\n' +
       'Developer clients (`Microsoft Graph PowerShell` / `Azure CLI` / `Azure PowerShell`) have high Graph quota — use those for bulk enumeration. Productivity clients (Office / Teams / OneDrive Sync / Outlook Desktop) share a low quota tier and will `429` on parallel queries.'
     },
-    { key: 'entra', title: 'Entra ID', body:
+    { key: 'entra', accent: 'purple', title: 'Entra ID', body:
       '## Entra ID\nMicrosoft Graph enumeration. Single "Enumerate All" button runs every tab in parallel: Users, Service Principals, Groups, Directory Roles, Devices, Applications, Conditional Access, Admin Units, Group Owners, OAuth2 Grants, External Apps, Shadow Admins, Tenant Policy.\n\n' +
       '### Most Interesting\nFirst tab. Aggregates critical + high findings from every Post-Auth section (KV expired secrets, Storage public access, Compute Owner roles, Entra shadow admins) into one prioritized list. Click any finding to jump to its source row.\n\n' +
       '### Risk colorization\nEvery row carries a severity bucket (critical / high / medium / low / none). Badges paint the visual; no background paint on rows — read severity off the chips.'
     },
-    { key: 'compute', title: 'Compute', body:
+    { key: 'compute', accent: 'orange', title: 'Compute', body:
       '## Compute\nWalks every Azure subscription, lists every ARM resource the principal can read, classifies effective permissions per resource into critical / high / medium / low buckets.\n\n' +
       '### Risk model\n' +
       '* **Critical** — pivotable permissions on a credential-bearing resource (`listKeys/action` on Storage, `secrets/read` on KV, `Owner` on a subscription).\n' +
@@ -6258,7 +6257,7 @@ loadTokens();
       '* **Low** — generic metadata read.\n\n' +
       'Sorted by severity bucket then alpha within each bucket. Click a row to expand the per-bucket permission list.'
     },
-    { key: 'kv', title: 'Key Vault', body:
+    { key: 'kv', accent: 'green', title: 'Key Vault', body:
       '## Key Vault\nTwo-phase recon:\n\n' +
       '1. **ARM phase** — list every vault the principal can see, check RBAC + access policies, flag soft-delete / purge-protection state.\n' +
       '2. **Data-plane phase** — for vaults where the principal has the right data-plane role, enumerate every secret + cert, dump values, export certs as PFX (with private key) + PEM + raw base64.\n\n' +
@@ -6268,7 +6267,7 @@ loadTokens();
       '* **Medium** — expired secrets (config drift; vault looks unmaintained).\n\n' +
       '### Output\nPFX / PEM / raw secret values write to the `Output Path` directory (server-side, relative to `azprowl.exe`). Default `./KVOutput`.'
     },
-    { key: 'storage', title: 'Storage', body:
+    { key: 'storage', accent: 'pink', title: 'Storage', body:
       '## Storage\nStorage accounts + containers + blobs. Single unified view: the accounts table is the entry point, each row has a **Browse** button that opens the inline blob browser below.\n\n' +
       '### Findings flagged\n' +
       '* **Critical** — public blob access enabled and at least one container is publicly readable.\n' +
@@ -6276,18 +6275,18 @@ loadTokens();
       '* **Medium** — `supportsHttpsTrafficOnly` is false (cleartext credentials in transit).\n\n' +
       '### Blob browser\nDrill: account → containers → blobs. Text-based blobs preview inline; sensitive-data scanner flags embedded keys / passwords / connection strings / bearer tokens. Any blob is downloadable directly through the browser.'
     },
-    { key: 'logicapps', title: 'Logic Apps', body:
+    { key: 'logicapps', accent: 'amber', title: 'Logic Apps', body:
       '## Logic Apps\nLists every Logic App across subscriptions. Per app: trigger details (HTTP / event-driven / public-facing), run history (lazy-loaded on click), per-action input/output inspection — sensitive-data scan flags API keys, passwords, bearer tokens, connection strings, tenant ids, app ids, usernames embedded in action payloads.\n\n' +
       '### Severity\n' +
       '* **Critical** — public trigger + managed identity (any caller can mint tokens for the assigned identity).\n' +
       '* **High** — managed identity attached.\n' +
       '* **Medium** — public trigger without identity attachment.'
     },
-    { key: 'onedrive', title: 'OneDrive', body:
+    { key: 'onedrive', accent: 'cyan', title: 'OneDrive', body:
       '## OneDrive\nList files the active token can read on the signed-in user\'s drive. Click **View** to preview text-based files inline; **Download** to pull binaries through the proxy.\n\n' +
       'Combine with a token swap — a Graph-PowerShell or Office-365 client token can read more than a CLI client token, depending on consented scopes.'
     },
-    { key: 'certauth', title: 'Cert Auth (PFX)', body:
+    { key: 'certauth', accent: 'red', title: 'Cert Auth (PFX)', body:
       '## Cert Auth (PFX)\nOAuth 2.0 client credentials flow signed with a stolen PFX certificate. Mint an app-registration access token directly without a user identity.\n\n' +
       '### Inputs\n' +
       '* **PFX file** — exported app registration cert (private key required).\n' +
@@ -6296,11 +6295,11 @@ loadTokens();
       '* **Scope** — pick from preset or supply a custom resource.\n\n' +
       '### Result\nToken lands in the stored list. **Manual Commands** card below the form shows ready-to-paste `Connect-MgGraph`, `Connect-AzAccount`, and raw REST equivalents.'
     },
-    { key: 'devlog', title: 'Dev Log', body:
+    { key: 'devlog', accent: 'slate', title: 'Dev Log', body:
       '## Dev Log\nCaptures every fetch round-trip + nav event + JS error. Ring-buffered to 500 entries, newest on top.\n\n' +
       'Filter by category — **All** / **Nav** / **API** / **Errors** — or pause logging via the Pause button. Use this when something looks wrong on a recon page; the request / response pair will be sitting right here.'
     },
-    { key: 'opsec', title: 'OPSEC Notes', body:
+    { key: 'opsec', accent: 'warn', title: 'OPSEC Notes', body:
       '## OPSEC Notes\nazprowl is engineered for engagement-time recon, not stealth.\n\n' +
       '* **Token minting is logged in the directory.** Every refresh-token redemption shows up in Entra sign-in logs. High volume = noisy.\n' +
       '* **Resource-graph queries are logged in Azure Activity.** Each subscription read is in the activity log.\n' +
@@ -6335,25 +6334,25 @@ loadTokens();
     return out.join('\n');
   }
 
-  function render(key) {
-    var doc = DOCS.find(function(d) { return d.key === key; }) || DOCS[0];
-    body.innerHTML = '<div class="resources-content">' + md(doc.body) + '</div>';
-    nav.querySelectorAll('.resources-nav-item').forEach(function(b) {
-      b.classList.toggle('active', b.getAttribute('data-key') === doc.key);
-    });
-    try { localStorage.setItem('azp.resources.last', doc.key); } catch (_) {}
-  }
+  // Renders every doc on one scrollable page. Each section gets a
+  // colorized header via .resources-section--<accent> + sticky topic
+  // jump nav at the top so the operator can hop between sections.
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-  nav.innerHTML = DOCS.map(function(d) {
-    return '<button type="button" class="resources-nav-item" data-key="' + d.key + '">' + d.title + '</button>';
+  var jumpNav = '<nav class="resources-jump">' + DOCS.map(function(d) {
+    return '<a class="resources-jump-chip resources-jump-chip--' + d.accent +
+           '" href="#res-' + d.key + '">' + esc(d.title) + '</a>';
+  }).join('') + '</nav>';
+
+  var sections = DOCS.map(function(d) {
+    return '<section id="res-' + d.key + '" class="resources-section resources-section--' + d.accent + '">' +
+           '<div class="resources-section-head">' +
+             '<span class="resources-section-tag">' + esc(d.title) + '</span>' +
+           '</div>' +
+           '<div class="resources-section-body">' + md(d.body) + '</div>' +
+           '</section>';
   }).join('');
-  nav.addEventListener('click', function(e) {
-    var b = e.target.closest('.resources-nav-item');
-    if (b) render(b.getAttribute('data-key'));
-  });
 
-  var last = null;
-  try { last = localStorage.getItem('azp.resources.last'); } catch (_) {}
-  render(last || DOCS[0].key);
+  body.innerHTML = '<div class="resources-content">' + jumpNav + sections + '</div>';
 })();
 
