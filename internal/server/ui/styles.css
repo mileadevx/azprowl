@@ -575,9 +575,24 @@ body {
   box-shadow: 0 0 6px rgba(83, 155, 245, 0.2);
 }
 
-/* ───── Content area ───── */
-.content { flex: 1; overflow-y: auto; padding: var(--sp-7); display: flex; flex-direction: column; }
-.section { display: none; flex: 1; min-height: 0; }
+/* ───── Content area ─────
+   min-width: 0 is the critical declaration here. Without it, a flex
+   child's min-width defaults to `auto` = its content's min-content
+   width. If any descendant has wide intrinsic content (long pre
+   blocks, long inputs with min-content > available width, etc.) the
+   .content area grows past its `flex: 1` allocation, .app's
+   overflow: hidden silently clips the right edge, and every card on
+   that page appears cut off. */
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--sp-7);
+  display: flex;
+  flex-direction: column;
+}
+.section { display: none; flex: 1; min-width: 0; min-height: 0; }
 .section.active { display: flex; flex-direction: column; }
 
 .page-title {
@@ -617,7 +632,15 @@ body {
   color: var(--color-fg-2);
 }
 
-.card-body { padding: var(--sp-6); }
+.card-body {
+  padding: var(--sp-6);
+  min-width: 0;
+  /* Children of .card-body that try to grow past the card's width
+     (e.g. long <pre> blocks, big input fields) get clipped here
+     before .card's overflow: hidden chops them, which keeps the
+     visual boundary consistent. */
+  overflow-x: hidden;
+}
 
 /* ───── Forms ───── */
 .form-grid {
