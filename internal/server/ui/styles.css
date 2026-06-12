@@ -409,11 +409,15 @@ body {
   flex-direction: column;
 }
 
-/* ── Group head (top-level: Auth / Post-Auth / Meta) ── */
+/* ── Group head (top-level: Auth / Post-Auth / Meta) ──
+   Caret is moved to the LEFT of the head text via .nav-group-caret's
+   `order: -1` rule below — HTML kept "text first, caret second" for
+   accessibility (screen readers announce the label before the toggle
+   state) while flex reordering puts the chevron at the leading edge. */
 .nav-group-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   width: 100%;
   padding: var(--sp-3) var(--sp-5);
   background: transparent;
@@ -430,7 +434,7 @@ body {
   text-align: left;
 }
 .nav-group-head:hover {
-  background: rgba(239, 68, 68, 0.08);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14), transparent 80%);
   color: #fca5a5;
 }
 
@@ -438,7 +442,7 @@ body {
 .nav-subgroup-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   width: 100%;
   padding: var(--sp-2) var(--sp-5);
   background: transparent;
@@ -457,7 +461,7 @@ body {
   margin-top: var(--sp-3);
 }
 .nav-subgroup-head:hover {
-  background: rgba(239, 68, 68, 0.06);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.10), transparent 80%);
   color: #fca5a5;
   opacity: 1;
 }
@@ -476,14 +480,18 @@ body {
   display: none;
 }
 
-/* ── Caret (▾ open / ▸ closed). JS swaps the character text content. ── */
+/* ── Caret (▾ open / ▸ closed). JS swaps the character text content.
+   `order: -1` pulls it to the leading edge of the flex row so it sits
+   to the LEFT of the head's text — even though the underlying HTML
+   has the text first (which keeps the markup readable + accessible). */
 .nav-group-caret {
+  order: -1;
   font-size: 10px;
   opacity: 0.7;
-  margin-left: var(--sp-2);
+  margin-right: var(--sp-3);
   flex-shrink: 0;
   transition: opacity 0.15s ease;
-  width: 12px;
+  width: 10px;
   text-align: center;
 }
 .nav-group-head:hover .nav-group-caret,
@@ -512,14 +520,19 @@ body {
   user-select: none;
 }
 
+/* Hover + active states use a left-anchored gradient so the highlight
+   visibly "comes from" the left edge rather than filling the row — the
+   crimson rail then reads as the natural continuation of that gradient.
+   Active = brighter rail + heavier gradient so it persists as a stronger
+   left-side indicator. */
 .nav-link:hover {
-  background: rgba(239, 68, 68, 0.10);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14), transparent 80%);
   color: #fff;
-  border-left-color: rgba(239, 68, 68, 0.35);
+  border-left-color: rgba(239, 68, 68, 0.45);
 }
 
 .nav-link.active {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.22), transparent);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.26), transparent 85%);
   color: #fca5a5;
   border-left-color: #dc2626;
   font-weight: 600;
