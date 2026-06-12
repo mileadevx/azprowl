@@ -2179,7 +2179,8 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-compute .entra-badge:first-child,
 #sec-kv .entra-badge:first-child,
 #sec-storage .entra-badge:first-child,
-#sec-logicapps .entra-badge:first-child,
+#sec-logicapps .entra-badge:first-child { margin-left: 0; }
+
 /* Colored variants — bumped underglow alpha + brighter text so the
    bubble actually pops against the bg-1 row background. */
 #sec-entra .entra-badge-accent,

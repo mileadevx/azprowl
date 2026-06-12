@@ -2024,13 +2024,7 @@ function kvSecretSev(s) {
   return 'none';
 }
 
-function kvSevBadge(sev) {
-  if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
-  if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-danger">HIGH</span>';
-  if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-warn">MEDIUM</span>';
-  if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">LOW</span>';
-  return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
-}
+function kvSevBadge(sev) { return sevBadgeUniform(sev); }
 
 function kvBoolBadge(b) {
   if (b === true  || b === 'true')  return '<span class="entra-badge entra-badge-ok">YES</span>';
@@ -2634,13 +2628,7 @@ function storageSev(a) {
   return 'none';
 }
 
-function storageBadge(sev) {
-  if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
-  if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-warn">HIGH</span>';
-  if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-accent">MEDIUM</span>';
-  if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">LOW</span>';
-  return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
-}
+function storageBadge(sev) { return sevBadgeUniform(sev); }
 
 /* ════════════════════════════════════════════════════════════════════
    GRAPH SECTIONS — generic runner
@@ -2767,6 +2755,28 @@ function entraRowCls(sev) {
   if (sev === 'medium')   return 'entra-medium';
   if (sev === 'low')      return 'entra-low';
   return '';
+}
+
+// Canonical severity → bubble badge mapping. Every section's sev-to-badge
+// helper (kvSevBadge / storageBadge / sevBadge / riskBadgeHTML) delegates
+// here so the colour scheme is enforced in one place:
+//
+//   critical → red    (entra-badge-danger)
+//   high     → amber  (entra-badge-warn)
+//   medium   → blue   (entra-badge-accent) — collapsed with low into one
+//   low      → blue   (entra-badge-accent)   "informational" bucket
+//   anything else → dim "NONE" placeholder
+//
+// Explicit "safe" badges (entra-badge-ok / green) are not produced here —
+// those are reserved for confirmed-secure states (HTTPS=On, Private
+// container, etc.) and are emitted inline by the renderer that owns the
+// boolean.
+function sevBadgeUniform(sev) {
+  if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
+  if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-warn">HIGH</span>';
+  if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-accent">MEDIUM</span>';
+  if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble entra-badge-accent">LOW</span>';
+  return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
 }
 
 function userSev(u) {
@@ -5360,11 +5370,19 @@ var LA_HIGH_SIGNAL_FINDINGS = {
 
   function riskBadgeHTML(la) {
     var sev = logicAppSev(la);
-    if (sev === 'critical') return '<span class="entra-badge entra-badge-danger" title="Recent run contained a sensitive value">CRITICAL</span>';
-    if (sev === 'high')     return '<span class="entra-badge entra-badge-danger" title="Managed identity attached - privesc surface">HIGH</span>';
-    if (sev === 'medium')   return '<span class="entra-badge entra-badge-warn" title="Public trigger (HTTP / webhook)">MEDIUM</span>';
-    if (sev === 'low')      return '<span class="entra-badge" title="Workflow disabled">LOW</span>';
-    return '<span class="dim small">-</span>';
+    var titleByCls = {
+      'entra-badge-danger': 'Recent run contained a sensitive value',
+      'entra-badge-warn':   'Managed identity attached — privesc surface',
+      'entra-badge-accent': 'Public trigger (HTTP / webhook) or workflow disabled',
+    };
+    if (!sev || sev === 'none') return '<span class="dim small">-</span>';
+    // sevBadgeUniform already returns the right colored bubble. Wrap with
+    // the title that gives the operator the why behind the severity.
+    var html = sevBadgeUniform(sev);
+    var cls = sev === 'critical' ? 'entra-badge-danger'
+            : sev === 'high'     ? 'entra-badge-warn'
+            : 'entra-badge-accent';
+    return html.replace(/(class="[^"]*")/, '$1 title="' + titleByCls[cls] + '"');
   }
 
   function refreshRiskCell(la) {
@@ -5895,13 +5913,7 @@ window.downloadStorageExplorerView = function(view, format) {
     return fullName;
   }
 
-  function sevBadge(sev) {
-    if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
-    if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-danger">HIGH</span>';
-    if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-warn">MEDIUM</span>';
-    if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">LOW</span>';
-    return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
-  }
+  function sevBadge(sev) { return sevBadgeUniform(sev); }
 
   // ── Breadcrumb ──────────────────────────────────────────────
   function updateBreadcrumb() {
