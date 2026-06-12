@@ -854,7 +854,7 @@ function renderTokenRows() {
         (exp || '') +
         '<span style="margin-left:auto;display:inline-flex;gap:4px">' +
           "<button class='btn-ghost btn-sm' style='padding:1px 5px' onclick='event.stopPropagation();doRefreshToken(" + JSON.stringify(t.id) + ")' title='Refresh'>&#8635;</button>" +
-          "<button class='btn-danger btn-sm' style='padding:1px 5px' onclick='event.stopPropagation();doDeleteToken(" + JSON.stringify(t.id) + ")' title='Delete'>&#128465;</button>" +
+          "<button class='btn-danger btn-sm' style='padding:1px 5px' onclick='event.stopPropagation();doDeleteToken(" + JSON.stringify(t.id) + ")' title='Delete'>Del</button>" +
         '</span>' +
       '</div>' +
     '</li>';
@@ -1368,7 +1368,7 @@ var gAzureEnumData = [];
       var sev = window.azureEnumSev(r);
       var rowCls = entraRowCls(sev);
       var admin = r.admin
-        ? ' <span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">★ Admin</span>'
+        ? ' <span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">Admin</span>'
         : '';
       html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
         ' data-row-id="' + esc(r.id || '') + '" data-cat="azureenum">' +
@@ -2832,7 +2832,7 @@ function entraDetailFor(cat, rowId) {
     azHtml += '<dl class="entra-detail-kv">';
     azHtml += '<dt>resource id</dt><dd><code>' + esc(row.id || '') + '</code></dd>';
     azHtml += '<dt>type</dt><dd><code>' + esc(row.type || '') + '</code></dd>';
-    azHtml += '<dt>risk</dt><dd>' + sevPill + (row.admin ? ' <span class="entra-badge entra-badge-danger">★ Admin</span>' : '') + '</dd>';
+    azHtml += '<dt>risk</dt><dd>' + sevPill + (row.admin ? ' <span class="entra-badge entra-badge-danger">Admin</span>' : '') + '</dd>';
     azHtml += '<dt>permissions</dt><dd>' + (row.total || 0) + ' total — ' +
       (row.crit || 0) + ' crit / ' + (row.high || 0) + ' high / ' +
       (row.med || 0) + ' med / ' + nL + ' low</dd>';
@@ -3546,7 +3546,7 @@ function renderInteresting() {
 
   if (!totalAll) {
     host.innerHTML = '<div class="dim" style="padding:24px;text-align:center;font-style:italic">' +
-      'No findings yet — hit <strong>▶ Enumerate All</strong> above.</div>';
+      'No findings yet — hit <strong>Enumerate All</strong> above.</div>';
     return;
   }
   if (!totalVisible) {
@@ -5308,16 +5308,16 @@ function logicAppsDetailHTML(la) {
   html += '</dl>';
   html += '<div class="entra-detail-meta la-chips">';
   if (designerUrl) {
-    html += '<a class="entra-badge entra-badge-accent la-chip-link" target="_blank" rel="noopener noreferrer" href="' + esc(designerUrl) + '" title="Open in Azure Portal Designer">&#129534; Designer</a>';
+    html += '<a class="entra-badge entra-badge-accent la-chip-link" target="_blank" rel="noopener noreferrer" href="' + esc(designerUrl) + '" title="Open in Azure Portal Designer">Designer</a>';
   }
   if (runsUrl) {
-    html += '<a class="entra-badge entra-badge-accent la-chip-link" target="_blank" rel="noopener noreferrer" href="' + esc(runsUrl) + '" title="Open Run History in Azure Portal">&#128202; Run History</a>';
+    html += '<a class="entra-badge entra-badge-accent la-chip-link" target="_blank" rel="noopener noreferrer" href="' + esc(runsUrl) + '" title="Open Run History in Azure Portal">Run History</a>';
   }
   if (la.hasPublicTrigger) {
-    html += '<span class="entra-badge entra-badge-warn" title="Trigger accepts external input">&#127760; Public trigger</span>';
+    html += '<span class="entra-badge entra-badge-warn" title="Trigger accepts external input">Public trigger</span>';
   }
   if (la.managedIdentityType) {
-    html += '<span class="entra-badge entra-badge-danger" title="Workflow can mint tokens for the assigned identity">&#128272; Managed identity</span>';
+    html += '<span class="entra-badge entra-badge-danger" title="Workflow can mint tokens for the assigned identity">Managed identity</span>';
   }
   html += '</div>';
   html += '<div class="la-runs-wrap" data-la-id="' + esc(la.id) + '">';
@@ -5586,7 +5586,7 @@ window.downloadStorageExplorerView = function(view, format) {
         '<td class="dim">' + esc(a.kind || '') + '</td>' +
         '<td>' + pubBadge + '</td>' +
         '<td>' + sevBadge(sev) + '</td>' +
-        '<td><button class="btn-ghost btn-sm" onclick="blobBrowseAccount(\'' + esc(a.name) + '\')">&#128193; Browse</button></td>' +
+        '<td><button class="btn-ghost btn-sm" onclick="blobBrowseAccount(\'' + esc(a.name) + '\')">Browse</button></td>' +
       '</tr>';
     });
     tbody.innerHTML = html;
@@ -5697,7 +5697,7 @@ window.downloadStorageExplorerView = function(view, format) {
             '<td>' + paBadge + '</td>' +
             '<td class="dim">' + (mod ? fmtDate(mod) : '<span class="dim">—</span>') + '</td>' +
             '<td>' + sevBadge(sev) + '</td>' +
-            '<td><button class="btn-ghost btn-sm" onclick="blobBrowseContainer(\'' + esc(c.name) + '\')">&#128193; Browse</button></td>' +
+            '<td><button class="btn-ghost btn-sm" onclick="blobBrowseContainer(\'' + esc(c.name) + '\')">Browse</button></td>' +
           '</tr>';
         }).join('');
       }
@@ -5787,7 +5787,7 @@ window.downloadStorageExplorerView = function(view, format) {
       if (lc && name.toLowerCase().indexOf(lc) === -1) return;
       total++;
       rows.push('<tr>' +
-        '<td>&#128193; <a href="#" onclick="blobNavBlobs(\'' + esc(p.Name) + '\');return false" style="text-decoration:none;font-weight:600;">' + esc(name) + '</a></td>' +
+        '<td><a href="#" onclick="blobNavBlobs(\'' + esc(p.Name) + '\');return false" style="text-decoration:none;font-weight:600;">' + esc(name) + '</a></td>' +
         '<td class="dim">—</td><td class="dim">Folder</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td>' +
       '</tr>');
     });
@@ -5822,8 +5822,8 @@ window.downloadStorageExplorerView = function(view, format) {
         '<td class="dim">' + (b.LastModified ? fmtDate(b.LastModified) : '<span class="dim">—</span>') + '</td>' +
         '<td>' + findingsCell + '</td>' +
         '<td>' +
-          '<button class="btn-ghost btn-sm" onclick="blobViewFile(\'' + esc(b.Name).replace(/'/g, '\\\'') + '\')" title="View + scan">&#128065;</button> ' +
-          '<a class="btn-ghost btn-sm" href="' + esc(dlUrl) + '" style="text-decoration:none;" title="Download">&#11015;</a>' +
+          '<button class="btn-ghost btn-sm" onclick="blobViewFile(\'' + esc(b.Name).replace(/'/g, '\\\'') + '\')" title="View + scan">View</button> ' +
+          '<a class="btn-ghost btn-sm" href="' + esc(dlUrl) + '" style="text-decoration:none;" title="Download">Get</a>' +
         '</td>' +
       '</tr>');
     });

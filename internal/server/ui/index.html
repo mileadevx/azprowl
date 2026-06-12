@@ -106,7 +106,7 @@
         <!-- Device code strip on top (mirrors ARK identities-devicecode) -->
         <div class="identities-devicecode">
           <div class="card">
-            <div class="card-header"><h2>&#127981; Device Code Phishing</h2></div>
+            <div class="card-header"><h2>Device Code Phishing</h2></div>
             <div class="card-body">
               <form id="dcForm" autocomplete="off">
                 <div class="form-grid">
@@ -167,7 +167,7 @@
                   </div>
                 </div>
                 <div class="actions">
-                  <button type="submit" class="btn-primary" id="dcStartBtn">&#9889; Start Device Code Flow</button>
+                  <button type="submit" class="btn-primary" id="dcStartBtn">Start Device Code Flow</button>
                   <span class="status" id="dcStatus"><span class="spinner"></span><span id="dcStatusText"></span></span>
                 </div>
               </form>
@@ -283,12 +283,12 @@
                   <div class="tab-pane active" id="jwtRaw">
                     <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
                       <span style="font-size:12px;color:var(--color-fg-dim)">Access Token</span>
-                      <button class="btn-ghost btn-sm" onclick="copyJWT('access')">&#128203; Copy</button>
+                      <button class="btn-ghost btn-sm" onclick="copyJWT('access')">Copy</button>
                     </div>
                     <div class="jwt-box" id="jwtRawAccess"></div>
                     <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
                       <span style="font-size:12px;color:var(--color-fg-dim)">Refresh Token</span>
-                      <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">&#128203; Copy</button>
+                      <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">Copy</button>
                     </div>
                     <div class="jwt-box" id="jwtRawRefresh"></div>
                   </div>
@@ -367,20 +367,20 @@
                       </div>
                     </div>
                     <div class="actions">
-                      <button type="submit" class="btn-primary" id="fociExchangeBtn">&#128257; Exchange Token</button>
+                      <button type="submit" class="btn-primary" id="fociExchangeBtn">Exchange Token</button>
                       <span class="status" id="fociStatus"><span class="spinner"></span><span id="fociStatusText"></span></span>
                     </div>
                   </form>
 
                   <div id="fociResultCard" style="display:none;margin-top:16px;padding:12px;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:6px">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                      <div style="font-size:12px;font-weight:600;color:var(--color-ok)">&#10003; New token saved to the stored list on the left</div>
+                      <div style="font-size:12px;font-weight:600;color:var(--color-ok)">&#10003; New token saved to the stored list on the left</div><!-- ✓ kept: status-line semantic -->
                       <button class="btn-primary btn-sm" id="fociUseTokenBtn" style="font-size:11px" title="Set the new token active for every recon panel">Set Active</button>
                     </div>
                     <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px;margin-bottom:8px"></div>
                     <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--color-fg-dim)">
                       <span>Expires in <span id="fociExpiresIn" class="mono" style="color:var(--color-fg)"></span></span>
-                      <button class="btn-ghost btn-sm" onclick="fociCopyToken()" style="margin-left:auto">&#128203; Copy Access Token</button>
+                      <button class="btn-ghost btn-sm" onclick="fociCopyToken()" style="margin-left:auto">Copy Access Token</button>
                     </div>
                   </div>
                 </div>
@@ -427,8 +427,8 @@
     <!-- ═══════════════════════════════════ AZURE ENUM ═══════════════════════════════ -->
     <div class="section" id="sec-azureenum">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>&#128269; Azure Enumeration</span>
-        <button type="button" class="btn-primary" id="enumBtn" style="margin-left:auto">&#9654; Enumerate</button>
+        <span>Azure Enumeration</span>
+        <button type="button" class="btn-primary" id="enumBtn" style="margin-left:auto">Enumerate</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="enumStatus"><span class="spinner"></span><span id="enumStatusText"></span></span>
@@ -490,8 +490,8 @@
     <!-- ═══════════════════════════════════ LOGIC APPS ══════════════════════════════ -->
     <div class="section" id="sec-logicapps">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>&#9889; Logic Apps</span>
-        <button class="btn-primary" id="logicappsRunBtn" style="margin-left:auto">&#9654; Enumerate Logic Apps</button>
+        <span>Logic Apps</span>
+        <button class="btn-primary" id="logicappsRunBtn" style="margin-left:auto">Enumerate Logic Apps</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="logicappsStatus"><span class="spinner"></span><span id="logicappsStatusText"></span></span>
@@ -518,7 +518,7 @@
           </thead>
           <tbody id="logicappsTbody">
             <tr class="empty-row"><td colspan="7" class="dim" style="text-align:center;padding:20px;font-style:italic">
-              No Logic Apps yet &mdash; hit <strong>&#9654; Enumerate Logic Apps</strong> above.
+              No Logic Apps yet &mdash; hit <strong>Enumerate Logic Apps</strong> above.
             </td></tr>
           </tbody>
         </table>
@@ -528,8 +528,8 @@
     <!-- ═══════════════════════════════════ KV RECON ═════════════════════════════════ -->
     <div class="section" id="sec-kvrecon">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>&#128221; Key Vault Recon</span>
-        <button class="btn-primary" id="kvRunBtn" form="kvForm" style="margin-left:auto">&#9654; Run Recon</button>
+        <span>Key Vault Recon</span>
+        <button class="btn-primary" id="kvRunBtn" form="kvForm" style="margin-left:auto">Run Recon</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="kvStatus">
@@ -653,8 +653,8 @@
     <!-- ══════════════════════════ STORAGE RECON ══════════════════════════ -->
     <div class="section" id="sec-storagerecon">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>&#128230; Storage Recon</span>
-        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">&#9654; Run Recon</button>
+        <span>Storage Recon</span>
+        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">Run Recon</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="storageStatus">
@@ -783,7 +783,7 @@
     <div class="section" id="sec-blobbrowser">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
         <span>Storage Explorer</span>
-        <button class="btn-primary" id="blobEnumBtn" style="margin-left:auto">&#9654; Enumerate Storage Accounts</button>
+        <button class="btn-primary" id="blobEnumBtn" style="margin-left:auto">Enumerate Storage Accounts</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="blobStatus">
@@ -887,7 +887,7 @@
 
     <!-- ══════════════════════════ CERT AUTH ══════════════════════════ -->
     <div class="section" id="sec-certauth">
-      <div class="page-title">&#128209; Cert Auth (PFX)</div>
+      <div class="page-title">Cert Auth (PFX)</div>
       <div class="card">
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
@@ -930,7 +930,7 @@
               </div>
             </div>
             <div class="actions">
-              <button type="submit" class="btn-primary" id="certAuthBtn">&#128273; Authenticate</button>
+              <button type="submit" class="btn-primary" id="certAuthBtn">Authenticate</button>
               <span class="status" id="certStatus"><span class="spinner"></span><span id="certStatusText"></span></span>
             </div>
           </form>
@@ -939,7 +939,7 @@
 
       <!-- Result card (hidden until auth succeeds) -->
       <div class="card" id="certResultCard" style="display:none;margin-top:16px">
-        <div class="card-header"><h2>&#10003; Token Acquired</h2></div>
+        <div class="card-header"><h2>Token Acquired</h2></div>
         <div class="card-body">
           <div class="form-grid">
             <div class="field" style="grid-column:1/-1">
@@ -956,7 +956,7 @@
             </div>
           </div>
           <div class="actions" style="margin-top:8px">
-            <button class="btn-ghost" onclick="certCopyToken()">&#128203; Copy Access Token</button>
+            <button class="btn-ghost" onclick="certCopyToken()">Copy Access Token</button>
           </div>
         </div>
       </div>
@@ -964,7 +964,7 @@
       <!-- Manual command reference card -->
       <div class="card" style="margin-top:16px">
         <div class="card-header">
-          <h2>&#128196; Manual Commands</h2>
+          <h2>Manual Commands</h2>
           <span style="font-size:11px;color:var(--muted)">Updates as you fill in the form above</span>
         </div>
         <div class="card-body">
@@ -974,7 +974,7 @@
             <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Microsoft Graph (Connect-MgGraph)</div>
             <div style="position:relative">
               <pre id="cmdMgGraph" class="code-block"></pre>
-              <button class="copy-code-btn" onclick="copyCertCmd('cmdMgGraph')" title="Copy">&#128203;</button>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdMgGraph')" title="Copy">Copy</button>
             </div>
           </div>
 
@@ -982,7 +982,7 @@
             <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Azure PowerShell (Connect-AzAccount)</div>
             <div style="position:relative">
               <pre id="cmdAzAccount" class="code-block"></pre>
-              <button class="copy-code-btn" onclick="copyCertCmd('cmdAzAccount')" title="Copy">&#128203;</button>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdAzAccount')" title="Copy">Copy</button>
             </div>
           </div>
 
@@ -990,7 +990,7 @@
             <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Raw REST token request (PowerShell)</div>
             <div style="position:relative">
               <pre id="cmdRawRest" class="code-block"></pre>
-              <button class="copy-code-btn" onclick="copyCertCmd('cmdRawRest')" title="Copy">&#128203;</button>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdRawRest')" title="Copy">Copy</button>
             </div>
           </div>
         </div>
@@ -1001,7 +1001,7 @@
     <div class="section" id="sec-entra">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
         <span>Entra ID</span>
-        <button class="btn-primary" id="entraEnumerateAllBtn" style="margin-left:auto">&#9654; Enumerate All</button>
+        <button class="btn-primary" id="entraEnumerateAllBtn" style="margin-left:auto">Enumerate All</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="entraStatus"><span class="spinner"></span><span id="entraStatusText"></span></span>
@@ -1020,7 +1020,7 @@
       </div>
 
       <div class="sv-fn-tabs" id="entraTabs">
-        <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">&#9733; Most Interesting</button>
+        <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">Most Interesting</button>
         <button class="sv-ftab" data-entra-tab="users">Users</button>
         <button class="sv-ftab" data-entra-tab="sps">Service Principals</button>
         <button class="sv-ftab" data-entra-tab="groups">Groups</button>
@@ -1047,7 +1047,7 @@
         </div>
         <div class="entra-interesting" id="interestingSections">
           <div class="dim" style="padding:24px;text-align:center;font-style:italic">
-            No findings yet — hit <strong>▶ Enumerate All</strong> above.
+            No findings yet — hit <strong>Enumerate All</strong> above.
           </div>
         </div>
       </div>
@@ -1254,10 +1254,10 @@
 
     <!-- ═══════════════════════════════════ ONEDRIVE ═════════════════════════════════ -->
     <div class="section" id="sec-onedrive">
-      <div class="page-title">&#128190; OneDrive Files</div>
+      <div class="page-title">OneDrive Files</div>
       <div class="run-bar">
         <div class="actions">
-          <button class="btn-primary" id="onedriveRunBtn">&#9654; Enumerate</button>
+          <button class="btn-primary" id="onedriveRunBtn">Enumerate</button>
         </div>
         <span class="status" id="onedriveStatus"><span class="spinner"></span><span id="onedriveStatusText"></span></span>
       </div>

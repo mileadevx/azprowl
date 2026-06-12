@@ -412,18 +412,25 @@ body {
 /* Sub-group heading inside a parent nav group — used by Post-Auth to
    nest Microsoft Graph + Azure Resource Manager under one top-level
    heading without a divider between them. Less prominent than .nav-
-   group-head so the visual hierarchy reads correctly. */
+   group-head so the visual hierarchy reads correctly.
+
+   Left edge sits at var(--sp-5) so its text x lines up with the parent
+   .nav-group-head's text x (both 12px from sidebar edge) — same column,
+   weaker emphasis. The nested items below it indent further. */
 .nav-subgroup-head {
   font-size: 9px;
   font-weight: 600;
   color: var(--color-fg-dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  margin: var(--sp-4) 0 var(--sp-2) var(--sp-4);
+  margin: var(--sp-4) 0 var(--sp-2) var(--sp-5);
   opacity: 0.75;
 }
 
 .nav-link {
+  /* position: relative needed so .nav-link-nested::before guide rail
+     anchors to this link rather than the sidebar. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-5);
@@ -462,20 +469,39 @@ body {
   font-weight: 600;
 }
 
-/* Items nested under .nav-subgroup-head get extra left padding so they
-   visually read as children of the sub-group. Active/hover left-rail
-   stays in the same gutter — we shift only the text + icon.
+/* Items nested under .nav-subgroup-head indent + carry a guide rail.
 
-   Placed AFTER the base .nav-link rule and uses a two-class selector
-   (.nav-link.nav-link-nested → specificity 0,2,0) so it actually
-   overrides the base `padding:` shorthand. The prior version declared
-   .nav-link-nested before .nav-link with single-class specificity, so
-   the cascade ate the indentation. */
-/* Nested items in Post-Auth get bumped padding-left so the icon + label
-   visually indent under the sub-group head. No hover/active override —
-   the 3-px rail sits flush at sidebar left = 0 regardless of state. */
+   Indent: 20px content (= 3px border + 20px padding → icon at 23px
+   from edge). Parent .nav-subgroup-head sits at 12px so children read
+   as ~one level in. Earlier version used --sp-9 = 48px which orphaned
+   the nested cluster halfway across the sidebar.
+
+   Guide rail (::before): a 1px crimson hairline at x=11px, slightly
+   left of the icon column, connecting all nested items in the same
+   sub-group. top/bottom: -2px bridges the 4px (--sp-2) flex gap
+   between sibling .nav-link rows so the rail reads as continuous.
+
+   Two-class selector (.nav-link.nav-link-nested → specificity 0,2,0)
+   so it outranks .nav-link's `padding:` shorthand. */
 .nav-link.nav-link-nested {
-  padding-left: var(--sp-9);
+  padding-left: var(--sp-6);
+}
+
+.nav-link.nav-link-nested::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: rgba(239, 68, 68, 0.20);
+  pointer-events: none;
+}
+
+/* When a nested link is active, brighten the guide rail at that row
+   so the connector reads as "you are here in this sub-group". */
+.nav-link.nav-link-nested.active::before {
+  background: rgba(239, 68, 68, 0.55);
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */
