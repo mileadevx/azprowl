@@ -2668,7 +2668,12 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 .dc-urls-panel {
   flex: 0 0 auto;
-  width: 360px;
+  /* Wide enough to fit the longest URL
+     (https://login.microsoftonline.com/common/oauth2/deviceauth) on
+     one line at 11-px mono — calculated as: 58 chars × ~7 px +
+     22-px copy button + 8-px gap + 24-px padding ≈ 460 px, rounded
+     up so future links don't squeeze. */
+  width: 480px;
   max-width: 100%;
   min-width: 0;
   background: var(--color-bg-2);
@@ -2709,8 +2714,14 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.4;
-  word-break: break-all;
-  overflow-wrap: anywhere;
+  /* Keep each URL on a single line — panel width is sized to fit the
+     longest one. If a future viewport is narrower than the panel,
+     overflow-x: hidden + text-overflow: ellipsis is the graceful
+     degradation, with the full URL still reachable via the link's
+     title attribute on hover. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-decoration: none;
   transition: color var(--trans-fast), text-decoration var(--trans-fast);
 }
