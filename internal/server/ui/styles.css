@@ -595,6 +595,18 @@ body {
 .section { display: none; flex: 1; min-width: 0; min-height: 0; }
 .section.active { display: flex; flex-direction: column; }
 
+/* Cards (and any direct child of an active section) must not flex-shrink
+   when their total content exceeds the section's height. Without this,
+   a flex column section pinches every card to fit the viewport — and
+   .card { overflow: hidden } silently clips the bottom of any card
+   that lost the shrink battle. That was the source of the cert auth
+   "everything past Tenant ID is cut off" bug. With flex-shrink: 0 the
+   cards keep their natural height; .content's overflow-y: auto then
+   handles the vertical scroll when the stack exceeds the viewport. */
+.section.active > * {
+  flex-shrink: 0;
+}
+
 .page-title {
   font-size: var(--fs-xl);
   font-weight: var(--fw-bold);

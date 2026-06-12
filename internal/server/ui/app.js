@@ -1967,11 +1967,11 @@ function kvSecretSev(s) {
 }
 
 function kvSevBadge(sev) {
-  if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">CRITICAL</span>';
-  if (sev === 'high')     return '<span class="entra-badge entra-badge-danger">HIGH</span>';
-  if (sev === 'medium')   return '<span class="entra-badge entra-badge-warn">MEDIUM</span>';
-  if (sev === 'low')      return '<span class="entra-badge">LOW</span>';
-  return '<span class="dim small">—</span>';
+  if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
+  if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-danger">HIGH</span>';
+  if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-warn">MEDIUM</span>';
+  if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">LOW</span>';
+  return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
 }
 
 function kvBoolBadge(b) {
@@ -2566,11 +2566,11 @@ function storageSev(a) {
 }
 
 function storageBadge(sev) {
-  if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">CRITICAL</span>';
-  if (sev === 'high')     return '<span class="entra-badge entra-badge-warn">HIGH</span>';
-  if (sev === 'medium')   return '<span class="entra-badge entra-badge-accent">MEDIUM</span>';
-  if (sev === 'low')      return '<span class="entra-badge">LOW</span>';
-  return '<span class="dim small">—</span>';
+  if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
+  if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-warn">HIGH</span>';
+  if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-accent">MEDIUM</span>';
+  if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">LOW</span>';
+  return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -5709,11 +5709,11 @@ window.downloadStorageExplorerView = function(view, format) {
   }
 
   function sevBadge(sev) {
-    if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">CRITICAL</span>';
-    if (sev === 'high')     return '<span class="entra-badge entra-badge-danger">HIGH</span>';
-    if (sev === 'medium')   return '<span class="entra-badge entra-badge-warn">MEDIUM</span>';
-    if (sev === 'low')      return '<span class="entra-badge">LOW</span>';
-    return '<span class="dim small">—</span>';
+    if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">CRITICAL</span>';
+    if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-danger">HIGH</span>';
+    if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-warn">MEDIUM</span>';
+    if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">LOW</span>';
+    return '<span class="entra-badge entra-badge-bubble" style="opacity:.55">NONE</span>';
   }
 
   // ── Breadcrumb ──────────────────────────────────────────────
