@@ -196,31 +196,18 @@
                 </div>
               </form>
 
-              <!-- Device-login URL table (mirrors ARK's DeviceCodePanel
-                   .dc-urls block). Each URL the operator can hand to a
-                   target — clickable to open + Copy button per row. -->
+              <!-- Device-login URLs — clickable pill chips, one per
+                   URL. Operator hands one of these to a target. The
+                   chip itself opens the URL in a new tab; no separate
+                   copy button needed. -->
               <aside class="dc-urls-panel">
                 <div class="dc-urls-label">Device Login URLs</div>
-                <table class="dc-urls-table">
-                  <tbody>
-                    <tr>
-                      <td><a href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">microsoft.com/devicelogin</a></td>
-                      <td><button type="button" class="dc-url-copy" data-url="https://microsoft.com/devicelogin" title="Copy">Copy</button></td>
-                    </tr>
-                    <tr>
-                      <td><a href="https://aka.ms/devicelogin" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">aka.ms/devicelogin</a></td>
-                      <td><button type="button" class="dc-url-copy" data-url="https://aka.ms/devicelogin" title="Copy">Copy</button></td>
-                    </tr>
-                    <tr>
-                      <td><a href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">login.microsoftonline.com/common/oauth2/deviceauth</a></td>
-                      <td><button type="button" class="dc-url-copy" data-url="https://login.microsoftonline.com/common/oauth2/deviceauth" title="Copy">Copy</button></td>
-                    </tr>
-                    <tr>
-                      <td><a href="https://login.microsoft.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">login.microsoft.com/common/oauth2/deviceauth</a></td>
-                      <td><button type="button" class="dc-url-copy" data-url="https://login.microsoft.com/common/oauth2/deviceauth" title="Copy">Copy</button></td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="dc-urls-list">
+                  <a class="dc-url-bubble mono" href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer">https://microsoft.com/devicelogin</a>
+                  <a class="dc-url-bubble mono" href="https://aka.ms/devicelogin" target="_blank" rel="noopener noreferrer">https://aka.ms/devicelogin</a>
+                  <a class="dc-url-bubble mono" href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoftonline.com/common/oauth2/deviceauth</a>
+                  <a class="dc-url-bubble mono" href="https://login.microsoft.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoft.com/common/oauth2/deviceauth</a>
+                </div>
               </aside>
               </div><!-- /dc-form-row -->
 
