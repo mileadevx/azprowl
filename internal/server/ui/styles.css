@@ -3131,121 +3131,208 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   RESOURCES page — single scrollable doc with colorized section heads.
+   RESOURCES page — mirrors ARK ResourcesView.tsx exactly.
    ──────────────────────────────────────────────────────────────────
-   Layout:
-     • One column, centered, max-width 820px so line length stays
-       readable.
-     • Sticky jump-nav at the top: tag-chip per topic, color-matched
-       to its section, clicks anchor-jump down.
-     • Each section is a card with a colored left rail + a colored
-       tag-pill header. Accent class picks the color (blue / cyan /
-       purple / orange / green / pink / amber / red / slate / warn).
-   Typography:
-     • Body uses --font-sans at 14px / 1.62 line-height.
-     • H2 (rendered from the `## Section` lines) becomes the colored
-       section tag.
-     • H3 (rendered from `### Subheading`) sits inside the card as a
-       smaller uppercase eyebrow.
-     • Inline code uses --font-mono on a chip background; bold uses
-       full-bright white.
+   • Header: accent-colored title with a left-border accent rail
+   • Layout: 240-px sidebar + 1fr content area
+   • Sidebar: monospace search box + grouped doc buttons
+   • Body: bg-1 card with markdown rendered inside, accent left rail
+   • H2 chip with bucket-colored pill + group/title kicker
    ═══════════════════════════════════════════════════════════════════ */
-.resources-body {
+#sec-resources {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.resources-header {
+  border-left: 3px solid var(--color-accent);
+  padding-left: var(--sp-5);
+  margin-bottom: var(--sp-6);
+  flex-shrink: 0;
+}
+.resources-header h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-accent);
+  letter-spacing: 0.02em;
+}
+.resources-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-fg-2);
+}
+
+.resources-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: var(--sp-7);
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding-right: var(--sp-5);
-}
-.resources-content {
-  max-width: 820px;
-  margin: 0 auto;
-  color: var(--color-fg);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.62;
 }
 
-/* Sticky topic jump-nav across the top of the page. Chips wrap on
-   narrow viewports. Each chip carries the same accent as its section
-   so the eye can map "I want the blue one" to a destination. */
-.resources-jump {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+/* ── Sidebar ────────────────────────────────────────────────────── */
+.resources-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 12px 0;
-  margin: 0 0 var(--sp-6);
-  background: linear-gradient(180deg, var(--color-bg-0) 88%, transparent);
-  backdrop-filter: blur(4px);
-  border-bottom: 1px solid var(--color-border);
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
 }
-.resources-jump-chip {
+
+.resources-search-wrap {
+  position: relative;
+}
+.resources-search {
+  width: 100%;
+  padding: 6px 26px 6px 10px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-xs);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  box-sizing: border-box;
+  transition: border-color var(--trans-fast), box-shadow var(--trans-fast);
+}
+.resources-search:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(92, 200, 255, 0.15);
+}
+.resources-search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
-  padding: 4px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-bg-2);
+  justify-content: center;
+  background: transparent;
+  border: none;
   color: var(--color-fg-dim);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  transition: all 0.15s ease;
+  font-size: 16px;
+  line-height: 1;
   cursor: pointer;
+  padding: 0;
 }
-.resources-jump-chip:hover {
+.resources-search-clear:hover { color: var(--color-fg); }
+
+.resources-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.resources-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-fg-dim);
+  padding: 4px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--color-border);
+}
+.resources-group-label .dim { color: var(--color-fg-dim); opacity: 0.7; }
+
+.resources-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--color-fg-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--trans-fast);
+}
+.resources-item:hover {
+  background: var(--color-bg-2);
   color: var(--color-fg);
-  background: var(--color-bg-3);
+}
+.resources-item-on,
+.resources-item-on:hover {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.resources-item-title { font-weight: 600; }
+.resources-item-snippet {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-fg-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-/* ── Section card ── */
-.resources-section {
-  position: relative;
-  margin-bottom: var(--sp-7);
-  padding: var(--sp-6) var(--sp-7);
+.resources-empty {
+  padding: 12px;
+  color: var(--color-fg-dim);
+  font-size: 12px;
+  text-align: center;
+  font-style: italic;
+}
+
+/* ── Content body ───────────────────────────────────────────────── */
+.resources-body {
   background: var(--color-bg-1);
   border: 1px solid var(--color-border);
-  border-left-width: 4px;
-  border-radius: var(--r-lg);
-  scroll-margin-top: 70px;     /* sticky jump-nav doesn't overlap anchor jumps */
-  transition: border-color 0.15s ease;
+  border-radius: var(--r-md);
+  padding: var(--sp-7);
+  overflow-y: auto;
+  min-height: 0;
+  line-height: var(--lh-loose);
+  color: var(--color-fg);
 }
 
-.resources-section-head {
+.resources-doc {
+  max-width: 760px;
+}
+.resources-doc-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: 6px 8px;
   margin-bottom: var(--sp-5);
-  padding-bottom: var(--sp-4);
-  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--r-xs);
+  border-left: 4px solid transparent;
+  background: var(--color-bg-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-family: var(--font-mono);
 }
-.resources-section-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.resources-doc-chip {
+  display: inline-block;
+  padding: 2px 10px;
   border-radius: 999px;
-  border: 1px solid currentColor;
-  background: rgba(255, 255, 255, 0.04);
-  white-space: nowrap;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  font-family: var(--font-sans);
 }
-.resources-section-body { color: var(--color-fg); }
+.resources-doc-group {
+  color: var(--color-fg-dim);
+  font-weight: 500;
+}
+.resources-doc-dot { color: var(--color-fg-dim); }
+.resources-doc-title { color: var(--color-fg); }
 
-/* Typography inside each section. Drop the H1/H2 that the md
-   renderer emits because the topic tag-pill already serves as the
-   section title; the H2 lives inside the body purely as a redundant
-   visual cue, so style it as an eyebrow rather than another title. */
-.resources-section-body > h1,
-.resources-section-body > h2 {
-  display: none;
-}
-.resources-section-body h3 {
+/* Doc body typography */
+.resources-doc-body > h1,
+.resources-doc-body > h2 { display: none; }
+.resources-doc-body h3 {
   margin: var(--sp-6) 0 var(--sp-3);
   font-size: 11px;
   font-weight: 700;
@@ -3253,76 +3340,58 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
   text-transform: uppercase;
   color: var(--color-fg-dim);
 }
-.resources-section-body p {
-  margin: 0 0 var(--sp-5);
-}
-.resources-section-body ul,
-.resources-section-body ol {
+.resources-doc-body p { margin: 0 0 var(--sp-5); }
+.resources-doc-body ul,
+.resources-doc-body ol {
   margin: 0 0 var(--sp-5) var(--sp-6);
   padding: 0;
 }
-.resources-section-body li {
-  margin-bottom: 4px;
-}
-.resources-section-body li::marker {
-  color: var(--color-fg-dim);
-}
-.resources-section-body code {
+.resources-doc-body li { margin-bottom: 4px; }
+.resources-doc-body li::marker { color: var(--color-fg-dim); }
+.resources-doc-body code {
   font-family: var(--font-mono);
   font-size: 12px;
   padding: 1px 6px;
-  background: var(--color-bg-0);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  background: var(--color-bg-3);
+  border-radius: var(--r-xs);
   color: var(--color-fg);
 }
-.resources-section-body strong {
-  color: #ffffff;
-  font-weight: 600;
+.resources-doc-body strong { color: #ffffff; font-weight: 600; }
+
+/* ── Bucket palette ──────────────────────────────────────────────
+   ARK's six function buckets — privesc (amber), persistence (red),
+   loot (purple), analysis (cyan), composite (teal), enum (slate).
+   Drives the H2 doc-head's left rail + chip + the sidebar item rail. */
+.resources-doc--privesc       .resources-doc-head { border-left-color: #f0b429; }
+.resources-doc-chip--privesc      { background: rgba(240, 180, 41, 0.18); color: #f0b429; }
+.resources-item--privesc          { border-left: 3px solid rgba(240, 180, 41, 0.4); }
+
+.resources-doc--persistence   .resources-doc-head { border-left-color: #f87171; }
+.resources-doc-chip--persistence  { background: rgba(248, 113, 113, 0.18); color: #f87171; }
+.resources-item--persistence      { border-left: 3px solid rgba(248, 113, 113, 0.4); }
+
+.resources-doc--loot          .resources-doc-head { border-left-color: #a78bfa; }
+.resources-doc-chip--loot         { background: rgba(167, 139, 250, 0.18); color: #a78bfa; }
+.resources-item--loot             { border-left: 3px solid rgba(167, 139, 250, 0.4); }
+
+.resources-doc--analysis      .resources-doc-head { border-left-color: #5cc8ff; }
+.resources-doc-chip--analysis     { background: rgba(92, 200, 255, 0.16); color: #5cc8ff; }
+.resources-item--analysis         { border-left: 3px solid rgba(92, 200, 255, 0.4); }
+
+.resources-doc--composite     .resources-doc-head { border-left-color: #7ce0c0; }
+.resources-doc-chip--composite    { background: rgba(124, 224, 192, 0.16); color: #7ce0c0; }
+.resources-item--composite        { border-left: 3px solid rgba(124, 224, 192, 0.4); }
+
+.resources-doc--enum          .resources-doc-head { border-left-color: #94a3b8; }
+.resources-doc-chip--enum         { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+.resources-item--enum             { border-left: 3px solid rgba(148, 163, 184, 0.4); }
+
+.resources-doc--workflow      .resources-doc-head { border-left-color: var(--color-accent); }
+.resources-doc-chip--workflow     { background: var(--color-accent-bg); color: var(--color-accent); }
+.resources-item--workflow         { border-left: 3px solid rgba(83, 155, 245, 0.4); }
+
+/* ── Standalone nav-link (Resources sits alone, no group wrapper) ── */
+.nav-link.nav-link-standalone {
+  margin-top: var(--sp-3);
 }
-
-/* ── Accent palette. Each `--<accent>` variant colorizes:
-     • the section card's left border
-     • the section tag-pill
-     • the jump-nav chip pointing at this section
-*/
-.resources-section--blue   { border-left-color: #539bf5; }
-.resources-section--blue   .resources-section-tag { color: #6cb6ff; }
-.resources-jump-chip--blue { color: #6cb6ff; border-color: rgba(108, 182, 255, 0.4); }
-
-.resources-section--cyan   { border-left-color: #56d4dd; }
-.resources-section--cyan   .resources-section-tag { color: #6cb6ff; }
-.resources-jump-chip--cyan { color: #56d4dd; border-color: rgba(86, 212, 221, 0.45); }
-
-.resources-section--purple   { border-left-color: #b083f0; }
-.resources-section--purple   .resources-section-tag { color: #c084fc; }
-.resources-jump-chip--purple { color: #b083f0; border-color: rgba(176, 131, 240, 0.45); }
-
-.resources-section--orange   { border-left-color: #f0883e; }
-.resources-section--orange   .resources-section-tag { color: #f0a96a; }
-.resources-jump-chip--orange { color: #f0a96a; border-color: rgba(240, 169, 106, 0.45); }
-
-.resources-section--green   { border-left-color: #3fb950; }
-.resources-section--green   .resources-section-tag { color: #57ab5a; }
-.resources-jump-chip--green { color: #57ab5a; border-color: rgba(87, 171, 90, 0.45); }
-
-.resources-section--pink   { border-left-color: #db61a2; }
-.resources-section--pink   .resources-section-tag { color: #db61a2; }
-.resources-jump-chip--pink { color: #db61a2; border-color: rgba(219, 97, 162, 0.45); }
-
-.resources-section--amber   { border-left-color: #d4a72c; }
-.resources-section--amber   .resources-section-tag { color: #d4a72c; }
-.resources-jump-chip--amber { color: #d4a72c; border-color: rgba(212, 167, 44, 0.45); }
-
-.resources-section--red   { border-left-color: #f85149; }
-.resources-section--red   .resources-section-tag { color: #f87171; }
-.resources-jump-chip--red { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
-
-.resources-section--slate   { border-left-color: #768390; }
-.resources-section--slate   .resources-section-tag { color: #909dab; }
-.resources-jump-chip--slate { color: #909dab; border-color: rgba(144, 157, 171, 0.4); }
-
-.resources-section--warn   { border-left-color: #c69026; }
-.resources-section--warn   .resources-section-tag { color: #d4a72c; }
-.resources-jump-chip--warn { color: #d4a72c; border-color: rgba(212, 167, 44, 0.45); }
 

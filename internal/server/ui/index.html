@@ -110,22 +110,13 @@
 
     <hr class="nav-divider">
 
-    <div class="nav-group nav-group-open" data-group-key="meta">
-      <button class="nav-group-head" data-group-toggle type="button">
-        <span>Meta</span>
-        <span class="nav-group-caret">&#9662;</span>
-      </button>
-      <div class="nav-group-body">
-        <button class="nav-link" data-section="resources">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-          <span>Resources</span>
-        </button>
-        <button class="nav-link" data-section="devlog">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-          <span>Dev Log</span>
-        </button>
-      </div>
-    </div>
+    <!-- Resources sits on its own — no group wrapper. Dev Log moved
+         out of nav (event capture still runs in the background; the
+         section just isn't reachable through the sidebar). -->
+    <button class="nav-link nav-link-standalone" data-section="resources">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>Resources</span>
+    </button>
   </nav>
 
   <!-- Main Content -->
@@ -1313,38 +1304,28 @@
 
     <!-- ═══════════════════════════════════ RESOURCES ═══════════════════════════════════════════ -->
     <div class="section" id="sec-resources">
-      <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>Resources</span>
-        <span class="dim small" style="font-weight:400">Inline reference for every feature.</span>
+      <header class="resources-header">
+        <h1>Resources</h1>
+        <p class="dim">OPSEC doctrine, per-feature reference, severity model + output-path semantics.</p>
+      </header>
+      <div class="resources-layout">
+        <aside class="resources-list">
+          <div class="resources-search-wrap">
+            <input class="resources-search" id="resourcesSearch" type="search" placeholder="Search docs (title + content)…" spellcheck="false">
+            <button type="button" class="resources-search-clear" id="resourcesSearchClear" title="Clear">&times;</button>
+          </div>
+          <div id="resourcesNav"><!-- Filled by app.js initResources() --></div>
+        </aside>
+        <article class="resources-body" id="resourcesBody">
+          <!-- Filled by app.js when a topic is selected -->
+        </article>
       </div>
-      <article class="resources-body" id="resourcesBody">
-        <!-- Filled by app.js initResources(); all topics render as one scrollable doc -->
-      </article>
     </div>
 
-    <!-- ═══════════════════════════════════ DEV LOG ═════════════════════════════════════════ -->
-    <div class="section" id="sec-devlog">
-      <div class="page-title" style="display:flex;align-items:center;gap:12px">
-        <span>Dev Log</span>
-        <span style="font-size:11px;color:var(--color-fg-dim);font-weight:400">
-          Captures nav events, API calls + responses, JS errors. Newest on top, ring-buffered to 500 entries.
-        </span>
-        <div style="margin-left:auto;display:flex;gap:6px">
-          <select id="devLogFilter" style="background:var(--color-bg-2);border:1px solid var(--color-border);color:var(--color-fg);font-size:11px;padding:3px 8px;border-radius:var(--r-sm)">
-            <option value="all">All</option>
-            <option value="nav">Nav only</option>
-            <option value="api">API only</option>
-            <option value="err">Errors only</option>
-          </select>
-          <button class="btn-ghost btn-sm" id="devLogCopyAllBtn" onclick="copyDevLogAll()">Copy All</button>
-          <button class="btn-ghost btn-sm" id="devLogPauseBtn">Pause</button>
-          <button class="btn-danger btn-sm" id="devLogClearBtn">Clear</button>
-        </div>
-      </div>
-      <div id="devLogBody" class="dev-log-body">
-        <div class="dim" style="padding:24px">No entries yet. Use the app — nav clicks, fetch calls, and errors appear here.</div>
-      </div>
-    </div>
+    <!-- Dev Log section removed per user request. The window.devLog
+         event capture in app.js continues to ring-buffer fetches +
+         nav events + JS errors silently in memory; only the UI
+         surface is gone. -->
   </div><!-- .content -->
 </div><!-- .app -->
 

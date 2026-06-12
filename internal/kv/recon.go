@@ -189,39 +189,69 @@ func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 
 	sse.Banner(logCh, "PHASE 2 — SUBSCRIPTION DISCOVERY")
 
-	sub, err := arm.GetSubscription(armToken)
+	// Walk EVERY subscription the principal can see, not just the first
+	// enabled one. arm.GetSubscription stops at the first hit; if the
+	// operator has KVs in subscription 2 or 3 (Compute would have shown
+	// them since enum.go uses ListAllSubscriptions), they'd be silently
+	// skipped here.
+	subs, err := arm.ListAllSubscriptions(armToken)
 	if err != nil {
 		sse.Fail(logCh, "Subscription discovery failed: %v", err)
 		res.setError("Subscription discovery failed: " + err.Error())
 		return
 	}
-	sse.OK(logCh, "Subscription : %s (%s)", sub.DisplayName, sub.SubscriptionID)
-	sse.OK(logCh, "Tenant       : %s", sub.TenantID)
-	res.setMeta(sub.SubscriptionID, sub.TenantID)
+	if len(subs) == 0 {
+		sse.Warn(logCh, "No subscriptions visible to the active token.")
+		return
+	}
+	sse.OK(logCh, "Found %d subscription(s):", len(subs))
+	for _, s := range subs {
+		sse.OK(logCh, "    %s (%s)", s.DisplayName, s.SubscriptionID)
+	}
+	// Result.Meta carries a single sub id for back-compat with the UI's
+	// per-run metadata strip — stamp the first one. The vault rows below
+	// each carry their own resource id (which encodes the subscription
+	// they actually live in), so downstream consumers can still tell.
+	res.setMeta(subs[0].SubscriptionID, subs[0].TenantID)
 
 	sse.Banner(logCh, "PHASE 3 — VAULT ENUMERATION")
 
-	sse.Info(logCh, "Enumerating Key Vaults...")
-	vaults, err := arm.ListVaults(armToken, sub.SubscriptionID, cfg.VaultName)
-	if err != nil {
-		sse.Fail(logCh, "Vault enumeration failed: %v", err)
-		res.setError("Vault enumeration failed: " + err.Error())
+	// Aggregate vaults across every subscription. Each entry remembers
+	// the subscription it came from so the per-vault RBAC check below
+	// can use the right sub id, not always subs[0].
+	type vaultRef struct {
+		vault arm.Vault
+		subID string
+	}
+	var allVaults []vaultRef
+	for _, sub := range subs {
+		sse.Info(logCh, "Enumerating Key Vaults in %s...", sub.SubscriptionID)
+		vaults, err := arm.ListVaults(armToken, sub.SubscriptionID, cfg.VaultName)
+		if err != nil {
+			sse.Warn(logCh, "  vault enum failed for %s: %v", sub.SubscriptionID, err)
+			continue
+		}
+		if len(vaults) == 0 {
+			sse.Info(logCh, "  no vaults in %s", sub.SubscriptionID)
+			continue
+		}
+		sse.OK(logCh, "  found %d vault(s) in %s", len(vaults), sub.SubscriptionID)
+		for _, v := range vaults {
+			allVaults = append(allVaults, vaultRef{vault: v, subID: sub.SubscriptionID})
+			logCh <- fmt.Sprintf("    Vault Name       : %s", v.Name)
+			logCh <- fmt.Sprintf("    Resource Group   : %s", arm.ResourceGroupFromID(v.ID))
+			logCh <- fmt.Sprintf("    Location         : %s", v.Location)
+			logCh <- fmt.Sprintf("    Vault URI        : %s", v.Properties.VaultURI)
+			logCh <- fmt.Sprintf("    Soft Delete      : %s", arm.BoolStr(v.Properties.EnableSoftDelete))
+			logCh <- fmt.Sprintf("    Purge Protection : %s", arm.BoolStr(v.Properties.EnablePurgeProtection))
+			logCh <- ""
+		}
+	}
+	if len(allVaults) == 0 {
+		sse.Warn(logCh, "No Key Vaults found across any subscription.")
 		return
 	}
-	if len(vaults) == 0 {
-		sse.Warn(logCh, "No Key Vaults found.")
-		return
-	}
-	sse.OK(logCh, "Found %d vault(s):", len(vaults))
-	for _, v := range vaults {
-		logCh <- fmt.Sprintf("    Vault Name       : %s", v.Name)
-		logCh <- fmt.Sprintf("    Resource Group   : %s", arm.ResourceGroupFromID(v.ID))
-		logCh <- fmt.Sprintf("    Location         : %s", v.Location)
-		logCh <- fmt.Sprintf("    Vault URI        : %s", v.Properties.VaultURI)
-		logCh <- fmt.Sprintf("    Soft Delete      : %s", arm.BoolStr(v.Properties.EnableSoftDelete))
-		logCh <- fmt.Sprintf("    Purge Protection : %s", arm.BoolStr(v.Properties.EnablePurgeProtection))
-		logCh <- ""
-	}
+	sse.OK(logCh, "Total: %d vault(s) across %d subscription(s)", len(allVaults), len(subs))
 
 	if err := output.EnsureDir(cfg.OutputPath); err != nil {
 		sse.Fail(logCh, "Cannot create output directory: %v", err)
@@ -230,7 +260,9 @@ func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 	}
 	sse.OK(logCh, "Output directory: %s", cfg.OutputPath)
 
-	for _, vault := range vaults {
+	for _, vref := range allVaults {
+		vault := vref.vault
+		subID := vref.subID
 		vaultName := vault.Name
 		vaultURI := strings.TrimRight(vault.Properties.VaultURI, "/")
 		resourceGroup := arm.ResourceGroupFromID(vault.ID)
@@ -254,7 +286,7 @@ func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 
 		sse.Banner(logCh, "PHASE 4 — RBAC PERMISSIONS: "+vaultName)
 
-		perms, err := arm.GetRBACPermissions(armToken, sub.SubscriptionID, resourceGroup, vaultName)
+		perms, err := arm.GetRBACPermissions(armToken, subID, resourceGroup, vaultName)
 		if err != nil {
 			sse.Fail(logCh, "RBAC check failed: %v", err)
 			vrow.RBACError = err.Error()
