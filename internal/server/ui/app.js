@@ -126,6 +126,17 @@ window.copyText = function(text, label) {
   }).catch(function() {});
 };
 
+/* Wire the Device Code URL panel's per-row Copy buttons via event
+   delegation. The link itself stays clickable (target=_blank), the
+   Copy button writes the URL to the clipboard + flashes a toast. */
+document.addEventListener('click', function(e) {
+  var btn = e.target.closest('.dc-url-copy');
+  if (!btn) return;
+  e.preventDefault();
+  var url = btn.getAttribute('data-url') || '';
+  if (url) window.copyText(url, url);
+});
+
 /* ════════════════════════════════════════════════════════════════════
    TOKEN MINT EVENT HANDLER
    ════════════════════════════════════════════════════════════════════
@@ -6246,8 +6257,8 @@ loadTokens();
   // each doc covers what runs during enumeration, what to expect in
   // the UI, and a few light considerations.
   var DOCS = [
-    { key: 'tokens', bucket: 'workflow', group: 'Auth', title: 'Tokens and Auth', body:
-      '## Tokens and Auth\nThree ways to land a refresh token in the stored list.\n\n' +
+    { key: 'tokens', bucket: 'workflow', group: 'Auth', title: 'Tokens', body:
+      '## Tokens\nThree ways to land a refresh token in the stored list.\n\n' +
       '### Functions\n' +
       '* **Device Code Phishing** — POSTs `/devicecode/start` against the chosen FOCI client + tenant + scope, polls `/devicecode/poll` until the user finishes auth, persists the resulting refresh token.\n' +
       '* **Add Token** — drop a known refresh token directly. Hits `/api/tokens` POST; the server exchanges once against Graph `.default` to derive the access token + label.\n' +
@@ -6260,8 +6271,8 @@ loadTokens();
       '* Quota differs per client id. Developer clients (`Microsoft Graph PowerShell`, `Azure CLI`, `Azure PowerShell`) get the high-quota tier; productivity clients (Office, Teams, OneDrive Sync, Outlook Desktop) share a low tier and will `429` on bulk Graph reads.\n' +
       '* Scope on Add Token is stored verbatim — if you exchange for `vault.azure.net/.default`, downstream recon flows can reuse that token instead of minting fresh.'
     },
-    { key: 'certauth', bucket: 'workflow', group: 'Auth', title: 'Cert Auth (PFX)', body:
-      '## Cert Auth (PFX)\nOAuth 2.0 client credentials flow signed with a PFX certificate — mints an app-registration access token without a user identity.\n\n' +
+    { key: 'certauth', bucket: 'workflow', group: 'Auth', title: 'Cert (PFX)', body:
+      '## Cert (PFX)\nOAuth 2.0 client credentials flow signed with a PFX certificate — mints an app-registration access token without a user identity.\n\n' +
       '### Functions\n' +
       '* `auth.ExchangePFXForToken(pfxBytes, password, tenant, client, scope)` — parses the PFX, builds + signs a client-assertion JWT, hits the token endpoint, returns access + refresh + expiry.\n' +
       '* Result lands in the stored token list with the supplied Label (auto-derived if blank).\n\n' +

@@ -2615,6 +2615,87 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
+   Device Code form row — form on the left, login-URL panel on the
+   right. Mirrors ARK's DeviceCodePanel side-by-side layout. Drops to
+   a single column on narrow viewports.
+   ═══════════════════════════════════════════════════════════════════ */
+.dc-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-7);
+  align-items: flex-start;
+}
+.dc-form-col { flex: 1 1 480px; min-width: 0; }
+
+.dc-urls-panel {
+  flex: 0 0 auto;
+  width: 320px;
+  max-width: 100%;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+}
+.dc-urls-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-fg-dim);
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--color-border);
+}
+.dc-urls-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.dc-urls-table td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.dc-urls-table tr:last-child td { border-bottom: none; }
+.dc-urls-table td:last-child {
+  width: 60px;
+  text-align: right;
+}
+.dc-url-link {
+  color: var(--color-accent);
+  text-decoration: none;
+  word-break: break-all;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  transition: color var(--trans-fast);
+}
+.dc-url-link:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+.dc-url-copy {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-fg-dim);
+  font-size: 9px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+.dc-url-copy:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    COMPUTE Resource cell — copy button (mirrors .dc-url-chip)
    ═══════════════════════════════════════════════════════════════════ */
 .compute-copy-btn {

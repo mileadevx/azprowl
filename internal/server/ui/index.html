@@ -131,7 +131,8 @@
           <div class="card">
             <div class="card-header"><h2>Device Code Phishing</h2></div>
             <div class="card-body">
-              <form id="dcForm" autocomplete="off">
+              <div class="dc-form-row">
+              <form id="dcForm" autocomplete="off" class="dc-form-col">
                 <div class="form-grid form-grid-stack">
                   <div class="field">
                     <label>Tenant ID <em>*</em></label>
@@ -195,15 +196,33 @@
                 </div>
               </form>
 
-              <!-- Device login URLs — clickable copy chips for the two
-                   common verification URLs the operator hands to a victim. -->
-              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center">
-                <span style="font-size:11px;color:var(--color-fg-dim);text-transform:uppercase;letter-spacing:0.06em;font-weight:600">Login URLs</span>
-                <a class="dc-url-chip mono" href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer"
-                   title="Open in a new tab">https://microsoft.com/devicelogin</a>
-                <a class="dc-url-chip mono" href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer"
-                   title="Open in a new tab">https://login.microsoftonline.com/common/oauth2/deviceauth</a>
-              </div>
+              <!-- Device-login URL table (mirrors ARK's DeviceCodePanel
+                   .dc-urls block). Each URL the operator can hand to a
+                   target — clickable to open + Copy button per row. -->
+              <aside class="dc-urls-panel">
+                <div class="dc-urls-label">Device Login URLs</div>
+                <table class="dc-urls-table">
+                  <tbody>
+                    <tr>
+                      <td><a href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">microsoft.com/devicelogin</a></td>
+                      <td><button type="button" class="dc-url-copy" data-url="https://microsoft.com/devicelogin" title="Copy">Copy</button></td>
+                    </tr>
+                    <tr>
+                      <td><a href="https://aka.ms/devicelogin" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">aka.ms/devicelogin</a></td>
+                      <td><button type="button" class="dc-url-copy" data-url="https://aka.ms/devicelogin" title="Copy">Copy</button></td>
+                    </tr>
+                    <tr>
+                      <td><a href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">login.microsoftonline.com/common/oauth2/deviceauth</a></td>
+                      <td><button type="button" class="dc-url-copy" data-url="https://login.microsoftonline.com/common/oauth2/deviceauth" title="Copy">Copy</button></td>
+                    </tr>
+                    <tr>
+                      <td><a href="https://login.microsoft.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer" class="dc-url-link mono" title="Open in a new tab">login.microsoft.com/common/oauth2/deviceauth</a></td>
+                      <td><button type="button" class="dc-url-copy" data-url="https://login.microsoft.com/common/oauth2/deviceauth" title="Copy">Copy</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </aside>
+              </div><!-- /dc-form-row -->
 
               <!-- ARK-style sessions table: ID | Label | User Code | Client | Status | Started | Expires | Actions -->
               <div class="tbl-wrap" style="margin-top:14px">
