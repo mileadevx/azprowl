@@ -34,66 +34,94 @@
 <!-- placeholder removed: "Pick one on the Tokens page" -->
 
 <div class="app">
-  <!-- Sidebar Navigation (mirrors ARK .shell-nav). Icons are inline SVG —
-       lucide stroke-style to match ARK's icon language without pulling a
-       React component library. -->
+  <!-- Sidebar Navigation (mirrors ARK .shell-nav). Groups are collapsible
+       — click a .nav-group-head / .nav-subgroup-head to toggle. State
+       persists in localStorage via app.js's initNavGroups(). Icons are
+       inline SVG (lucide stroke-style). -->
   <nav class="shell-nav" id="nav">
-    <!-- Two-tier nav: Auth + Post-Auth (with Graph + ARM sub-groups) + Meta.
-         Phase-of-engagement framing — Auth gets you a token, Post-Auth uses
-         it to enumerate either Microsoft Graph or Azure Resource Manager. -->
-    <div class="nav-group-head">Auth</div>
-    <button class="nav-link active" data-section="tokens">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-      <span>Tokens and Auth</span>
-    </button>
-    <button class="nav-link" data-section="certauth">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-      <span>Cert Auth (PFX)</span>
-    </button>
+    <div class="nav-group nav-group-open" data-group-key="auth">
+      <button class="nav-group-head" data-group-toggle type="button">
+        <span>Auth</span>
+        <span class="nav-group-caret">&#9662;</span>
+      </button>
+      <div class="nav-group-body">
+        <button class="nav-link active" data-section="tokens">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          <span>Tokens and Auth</span>
+        </button>
+        <button class="nav-link" data-section="certauth">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Cert Auth (PFX)</span>
+        </button>
+      </div>
+    </div>
 
     <hr class="nav-divider">
 
-    <div class="nav-group-head">Post-Auth</div>
+    <div class="nav-group nav-group-open" data-group-key="postauth">
+      <button class="nav-group-head" data-group-toggle type="button">
+        <span>Post-Auth</span>
+        <span class="nav-group-caret">&#9662;</span>
+      </button>
+      <div class="nav-group-body">
+        <div class="nav-subgroup nav-subgroup-open" data-group-key="postauth.graph">
+          <button class="nav-subgroup-head" data-group-toggle type="button">
+            <span>Microsoft Graph</span>
+            <span class="nav-group-caret">&#9662;</span>
+          </button>
+          <div class="nav-group-body">
+            <button class="nav-link nav-link-nested" data-section="entra">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Entra ID</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="onedrive">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+              <span>OneDrive</span>
+            </button>
+          </div>
+        </div>
 
-    <div class="nav-subgroup-head">Microsoft Graph</div>
-    <button class="nav-link nav-link-nested" data-section="entra">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      <span>Entra ID</span>
-    </button>
-    <button class="nav-link nav-link-nested" data-section="onedrive">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-      <span>OneDrive</span>
-    </button>
-
-    <div class="nav-subgroup-head">Azure Resource Manager</div>
-    <button class="nav-link nav-link-nested" data-section="azureenum">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <span>Azure Enum</span>
-    </button>
-    <button class="nav-link nav-link-nested" data-section="kv">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a4 4 0 0 1 4-4h7a4 4 0 0 1 0 8H6a4 4 0 0 1-4-4Z"/><circle cx="16" cy="12" r="2"/><path d="M18 11V3"/><path d="M22 8h-4"/></svg>
-      <span>Key Vault</span>
-    </button>
-    <button class="nav-link nav-link-nested" data-section="storage">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1"/><rect x="2" y="14" width="20" height="6" rx="1"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
-      <span>Storage</span>
-    </button>
-    <button class="nav-link nav-link-nested" data-section="blobbrowser">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
-      <span>Storage Explorer</span>
-    </button>
-    <button class="nav-link nav-link-nested" data-section="logicapps">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-      <span>Logic Apps</span>
-    </button>
+        <div class="nav-subgroup nav-subgroup-open" data-group-key="postauth.arm">
+          <button class="nav-subgroup-head" data-group-toggle type="button">
+            <span>Azure Resource Manager</span>
+            <span class="nav-group-caret">&#9662;</span>
+          </button>
+          <div class="nav-group-body">
+            <button class="nav-link nav-link-nested" data-section="azureenum">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Azure Enum</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="kv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a4 4 0 0 1 4-4h7a4 4 0 0 1 0 8H6a4 4 0 0 1-4-4Z"/><circle cx="16" cy="12" r="2"/><path d="M18 11V3"/><path d="M22 8h-4"/></svg>
+              <span>Key Vault</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="storage">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1"/><rect x="2" y="14" width="20" height="6" rx="1"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+              <span>Storage</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="logicapps">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>Logic Apps</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <hr class="nav-divider">
 
-    <div class="nav-group-head">Meta</div>
-    <button class="nav-link" data-section="devlog">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      <span>Dev Log</span>
-    </button>
+    <div class="nav-group nav-group-open" data-group-key="meta">
+      <button class="nav-group-head" data-group-toggle type="button">
+        <span>Meta</span>
+        <span class="nav-group-caret">&#9662;</span>
+      </button>
+      <div class="nav-group-body">
+        <button class="nav-link" data-section="devlog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Dev Log</span>
+        </button>
+      </div>
+    </div>
   </nav>
 
   <!-- Main Content -->
@@ -650,12 +678,24 @@
       </details>
     </div>
 
-    <!-- ══════════════════════════ STORAGE RECON ══════════════════════════ -->
+    <!-- ══════════════════════════ STORAGE (Findings + Explorer tabs) ══════════════════════════ -->
     <div class="section" id="sec-storage">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
         <span>Storage</span>
-        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">Enumerate</button>
+        <button type="button" class="btn-primary" id="storageRunBtn" style="margin-left:auto">Enumerate</button>
       </div>
+
+      <!-- Tab strip — Findings (recon) / Explorer (blob browser).
+           Wired in app.js's initStorageTabs(). Tab-aware Enumerate
+           routes via storageRunBtn click handler. -->
+      <div class="sv-fn-tabs" id="storageTabs">
+        <button class="sv-ftab sv-ftab-on" data-storage-tab="findings" type="button">Findings</button>
+        <button class="sv-ftab" data-storage-tab="explorer" type="button">Explorer</button>
+      </div>
+
+      <!-- ═══ Findings pane ═══ -->
+      <div class="storage-tab-pane" data-storage-tab-pane="findings">
+
       <div class="entra-status-row">
         <span class="status" id="storageStatus">
           <span class="spinner" id="storageSpinner"></span>
@@ -777,14 +817,21 @@
         </summary>
         <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
       </details>
-    </div>
 
-    <!-- ══════════════════════════ STORAGE EXPLORER ══════════════════════════ -->
-    <div class="section" id="sec-blobbrowser">
-      <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>Storage Explorer</span>
-        <button class="btn-primary" id="blobEnumBtn" style="margin-left:auto">Enumerate Storage Accounts</button>
-      </div>
+      </div><!-- /storage-tab-pane findings -->
+
+      <!-- ═══ Explorer pane (formerly the standalone Storage Explorer section).
+           IDs preserved (blobEnumBtn, blobStatus, blobAccountsCard, …) so the
+           existing blob-browser JS in app.js keeps working unchanged. The
+           original page-title here is dropped — parent page-title above
+           covers both tabs. ═══ -->
+      <div class="storage-tab-pane" data-storage-tab-pane="explorer" style="display:none">
+
+      <!-- Hidden trigger preserved so app.js's existing wiring keeps
+           working. The page-title's storageRunBtn dispatches to it when
+           the Explorer tab is active. -->
+      <button type="button" id="blobEnumBtn" style="display:none">Enumerate Storage Accounts</button>
+
       <div class="entra-status-row">
         <span class="status" id="blobStatus">
           <span class="spinner"></span><span id="blobStatusText"></span>
@@ -883,7 +930,9 @@
           <pre id="blobViewContent" style="background:var(--color-bg-0);padding:12px;border-radius:6px;overflow:auto;max-height:600px;font-size:12px;white-space:pre-wrap;word-break:break-all;border:1px solid var(--color-border);"></pre>
         </div>
       </div>
-    </div>
+
+      </div><!-- /storage-tab-pane explorer -->
+    </div><!-- /sec-storage -->
 
     <!-- ══════════════════════════ CERT AUTH ══════════════════════════ -->
     <div class="section" id="sec-certauth">

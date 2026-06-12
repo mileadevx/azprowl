@@ -375,17 +375,26 @@ body {
   height: calc(100vh - var(--layout-meta-height) - var(--layout-identity-bar));
 }
 
-/* ───── Sidebar (mirrors ARK .shell-nav + .nav-link), crimson undertone
-   to match AZProwl's #ef4444 → #b91c1c brand gradient. ARK uses cyan
-   here; we re-tint to keep the nav coherent with the meta-strip mark. */
+/* ───── Sidebar — mirrors ARK .shell-nav 1:1 in structure / sizing /
+   spacing. Crimson accent (#ef4444 → #b91c1c) keeps azprowl's brand
+   identity while every padding / font-size / border-radius / gap
+   matches ARK's spec. Groups are collapsible (HTML wrapper .nav-group
+   + .nav-group-body); state lives in localStorage via initNavGroups().
+
+   Sizing constants (all from --sp-N tokens):
+     • container vertical padding = sp-5 (12px)
+     • container horizontal padding = sp-3 (6px)
+     • group/subgroup head padding = sp-3 sp-5 / sp-2 sp-5
+     • nav-link padding = sp-4 sp-5 (8px / 12px)
+     • nested nav-link padding-left = sp-7 (24px)
+     • flex gap between siblings = sp-2 (4px); inside body = sp-1 (2px)
+     • border-radius for hover/active = var(--r-md)
+   No bespoke per-element overrides outside this block. */
 .shell-nav {
   width: var(--layout-rail-width);
   background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
   border-right: 1px solid rgba(239, 68, 68, 0.1);
-  /* Zero horizontal padding so every group head + nav-link + active
-     left rail sits flush against the sidebar's left edge. Replaces the
-     prior pop-over-to-left trickery with a clean left-justified list. */
-  padding: var(--sp-5) 0;
+  padding: var(--sp-5) var(--sp-3);
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
@@ -393,44 +402,95 @@ body {
   flex-shrink: 0;
 }
 
+/* ── Collapsible group wrappers ── */
+.nav-group,
+.nav-subgroup {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Group head (top-level: Auth / Post-Auth / Meta) ── */
 .nav-group-head {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   padding: var(--sp-3) var(--sp-5);
   background: transparent;
   border: none;
+  border-radius: var(--r-md);
   color: rgba(255, 255, 255, 0.5);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-family: var(--font-sans);
-  margin-top: var(--sp-5);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+.nav-group-head:hover {
+  background: rgba(239, 68, 68, 0.08);
+  color: #fca5a5;
 }
 
-.nav-group-head:first-of-type { margin-top: 0; }
-
-/* Sub-group heading inside a parent nav group — used by Post-Auth to
-   nest Microsoft Graph + Azure Resource Manager under one top-level
-   heading without a divider between them. Less prominent than .nav-
-   group-head so the visual hierarchy reads correctly.
-
-   Left edge sits at var(--sp-5) so its text x lines up with the parent
-   .nav-group-head's text x (both 12px from sidebar edge) — same column,
-   weaker emphasis. The nested items below it indent further. */
+/* ── Sub-group head (Post-Auth > Microsoft Graph / Azure Resource Manager) ── */
 .nav-subgroup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-5);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--color-fg-dim);
   font-size: 9px;
   font-weight: 600;
-  color: var(--color-fg-dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  margin: var(--sp-4) 0 var(--sp-2) var(--sp-5);
-  opacity: 0.75;
+  opacity: 0.85;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  margin-top: var(--sp-3);
+}
+.nav-subgroup-head:hover {
+  background: rgba(239, 68, 68, 0.06);
+  color: #fca5a5;
+  opacity: 1;
+}
+.nav-group-body > .nav-subgroup:first-child > .nav-subgroup-head { margin-top: 0; }
+
+/* ── Group body — child nav-links live here. Collapsed when the parent
+   .nav-group or .nav-subgroup lacks the *-open class. ── */
+.nav-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+.nav-group:not(.nav-group-open) > .nav-group-body,
+.nav-subgroup:not(.nav-subgroup-open) > .nav-group-body {
+  display: none;
 }
 
+/* ── Caret (▾ open / ▸ closed). JS swaps the character text content. ── */
+.nav-group-caret {
+  font-size: 10px;
+  opacity: 0.7;
+  margin-left: var(--sp-2);
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+  width: 12px;
+  text-align: center;
+}
+.nav-group-head:hover .nav-group-caret,
+.nav-subgroup-head:hover .nav-group-caret { opacity: 1; }
+
+/* ── Nav link (clickable section selector) ── */
 .nav-link {
-  /* position: relative needed so .nav-link-nested::before guide rail
-     anchors to this link rather than the sidebar. */
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-5);
@@ -447,7 +507,7 @@ body {
   width: 100%;
   margin: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--r-md);
   border-left: 3px solid transparent;
   user-select: none;
 }
@@ -458,26 +518,18 @@ body {
   border-left-color: rgba(239, 68, 68, 0.35);
 }
 
-/* Active state: same left-edge rail + bg gradient as before, but no
-   margin / padding tricks. With .shell-nav's horizontal padding zeroed,
-   the border-left already sits at the sidebar's true edge. Clean and
-   predictable. */
 .nav-link.active {
   background: linear-gradient(90deg, rgba(239, 68, 68, 0.22), transparent);
   color: #fca5a5;
   border-left-color: #dc2626;
   font-weight: 600;
+  box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.08);
 }
 
-/* Items nested under .nav-subgroup-head indent so they visually read
-   as children of the sub-group. Indent: 16px content + 3px border →
-   icon at 19px from edge. Parent .nav-subgroup-head sits at 12px so
-   children read as ~one level in.
-
-   Two-class selector (.nav-link.nav-link-nested → specificity 0,2,0)
-   so it outranks .nav-link's `padding:` shorthand. */
+/* Nested items (inside .nav-subgroup): deeper indent so the icon sits
+   under the subgroup head's text but past the parent group head's text. */
 .nav-link.nav-link-nested {
-  padding-left: var(--sp-6);
+  padding-left: var(--sp-7);
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */

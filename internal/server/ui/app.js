@@ -762,6 +762,83 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
+  // Storage page sub-tabs (Findings / Explorer). Storage Explorer was
+  // merged into the Storage page; tabs flip between the recon findings
+  // view (default) and the blob-browser view.
+  document.querySelectorAll('.sv-ftab[data-storage-tab]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var target = btn.getAttribute('data-storage-tab');
+      document.querySelectorAll('.sv-ftab[data-storage-tab]').forEach(function(b) {
+        b.classList.toggle('sv-ftab-on', b === btn);
+      });
+      document.querySelectorAll('.storage-tab-pane').forEach(function(p) {
+        p.style.display = (p.getAttribute('data-storage-tab-pane') === target) ? '' : 'none';
+      });
+    });
+  });
+
+  // Tab-aware Enumerate button on the Storage page. The single page-title
+  // button dispatches based on which tab is active:
+  //   Findings → submit storageForm (kicks Storage SSE recon)
+  //   Explorer → click hidden blobEnumBtn (kicks blob-browser listing)
+  // Keeps "every page's Enumerate in the same spot" working across tabs.
+  var storageRunBtn = document.getElementById('storageRunBtn');
+  if (storageRunBtn) {
+    storageRunBtn.addEventListener('click', function() {
+      var active = document.querySelector('.sv-ftab[data-storage-tab].sv-ftab-on');
+      var tab = active ? active.getAttribute('data-storage-tab') : 'findings';
+      if (tab === 'explorer') {
+        var blobBtn = document.getElementById('blobEnumBtn');
+        if (blobBtn) blobBtn.click();
+      } else {
+        var form = document.getElementById('storageForm');
+        if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+      }
+    });
+  }
+
+  // Collapsible nav groups (Auth / Post-Auth / Meta + Post-Auth's two
+  // sub-groups). Click any .nav-group-head or .nav-subgroup-head to
+  // toggle the group's body. State persists in localStorage so the
+  // layout the user picked survives reloads. Caret swaps ▾ ↔ ▸.
+  (function initNavGroups() {
+    var STORAGE_KEY = 'azp.nav.collapsed.v1';
+    var collapsed = {};
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) collapsed = JSON.parse(raw) || {};
+    } catch (e) { collapsed = {}; }
+
+    document.querySelectorAll('[data-group-key]').forEach(function(grp) {
+      var key = grp.getAttribute('data-group-key');
+      var isSub = grp.classList.contains('nav-subgroup');
+      var openClass = isSub ? 'nav-subgroup-open' : 'nav-group-open';
+      if (collapsed[key]) {
+        grp.classList.remove(openClass);
+      } else {
+        grp.classList.add(openClass);
+      }
+      var caret = grp.querySelector(':scope > [data-group-toggle] .nav-group-caret');
+      if (caret) caret.textContent = collapsed[key] ? '▸' : '▾';
+    });
+
+    document.querySelectorAll('[data-group-toggle]').forEach(function(head) {
+      head.addEventListener('click', function() {
+        var grp = head.closest('[data-group-key]');
+        if (!grp) return;
+        var key = grp.getAttribute('data-group-key');
+        var isSub = grp.classList.contains('nav-subgroup');
+        var openClass = isSub ? 'nav-subgroup-open' : 'nav-group-open';
+        var wasOpen = grp.classList.contains(openClass);
+        grp.classList.toggle(openClass, !wasOpen);
+        collapsed[key] = wasOpen;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(collapsed)); } catch (e) {}
+        var caret = head.querySelector('.nav-group-caret');
+        if (caret) caret.textContent = wasOpen ? '▸' : '▾';
+      });
+    });
+  })();
+
   // Exit button — POST /api/shutdown then show gravestone.
   var exitBtn = document.getElementById('exitBtn');
   if (exitBtn) {
