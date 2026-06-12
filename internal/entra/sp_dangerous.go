@@ -1,6 +1,9 @@
 package entra
 
-import "fmt"
+import (
+	"fmt"
+	"net/url"
+)
 
 // SPAppRoleGrant is one record of an SP that has been granted an
 // application-permission role on a resource (we filter to Microsoft Graph).
@@ -25,11 +28,15 @@ type spAppRoleGrantPage struct {
 
 // findMSGraphSP returns the object id of the Microsoft Graph service
 // principal in this tenant. Every tenant has exactly one — appId
-// 00000003-0000-0000-c000-000000000000.
+// 00000003-0000-0000-c000-000000000000. The $filter value must be URL-
+// encoded (spaces + single quotes are not URL-safe); the prior unencoded
+// version was rejected by an upstream gateway with a non-Graph 400 HTML
+// response.
 func findMSGraphSP(accessToken string) (string, error) {
-	url := base + "/servicePrincipals?$filter=appId eq '00000003-0000-0000-c000-000000000000'&$select=id&$top=1"
+	filter := "appId eq '00000003-0000-0000-c000-000000000000'"
+	endpoint := base + "/servicePrincipals?$filter=" + url.QueryEscape(filter) + "&$select=id&$top=1"
 	var page spAppRoleGrantPage
-	_, err := get(accessToken, url, &page)
+	_, err := get(accessToken, endpoint, &page)
 	if err != nil {
 		return "", fmt.Errorf("locate Microsoft Graph SP: %w", err)
 	}
