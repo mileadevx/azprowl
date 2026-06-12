@@ -1080,9 +1080,17 @@ func handleDeviceCodeStart(w http.ResponseWriter, r *http.Request) {
 
 	endpoint := "https://login.microsoftonline.com/" + req.TenantID + "/oauth2/v2.0/devicecode"
 	form := url.Values{"client_id": {req.ClientID}, "scope": {req.Scope}}
-	resp, err := http.Post(endpoint, "application/x-www-form-urlencoded", strings.NewReader(form.Encode())) //nolint:gosec
+	resp, err := postWithRetry(endpoint, "application/x-www-form-urlencoded", form.Encode())
 	if err != nil {
-		jsonError(w, "device code request failed: "+err.Error(), http.StatusBadGateway)
+		// Transient network failure (TLS handshake timeout, connection
+		// refused) is the common cause here — Microsoft's edge nodes
+		// flap or a local proxy is in the way. Friendly hint up front,
+		// raw error after for diagnosis.
+		hint := "Couldn't reach login.microsoftonline.com. Check internet / VPN / proxy and retry."
+		if strings.Contains(err.Error(), "TLS handshake") || strings.Contains(err.Error(), "i/o timeout") {
+			hint = "Network timeout reaching login.microsoftonline.com. Retry; if it persists check VPN/proxy/firewall."
+		}
+		jsonError(w, hint+" ("+err.Error()+")", http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -1930,6 +1938,32 @@ func handleBlobView(w http.ResponseWriter, r *http.Request) {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+
+// postWithRetry runs an x-www-form-urlencoded POST with a bounded timeout
+// and a single retry on transient network failures (TLS handshake timeout,
+// connection reset, i/o timeout). Microsoft's login.microsoftonline.com
+// edge nodes occasionally flap; a fresh handshake usually succeeds.
+var loginClient = &http.Client{Timeout: 30 * time.Second}
+
+func postWithRetry(endpoint, contentType, body string) (*http.Response, error) {
+	var lastErr error
+	for attempt := 1; attempt <= 2; attempt++ {
+		resp, err := loginClient.Post(endpoint, contentType, strings.NewReader(body))
+		if err == nil {
+			return resp, nil
+		}
+		lastErr = err
+		msg := err.Error()
+		if attempt == 1 && (strings.Contains(msg, "TLS handshake") ||
+			strings.Contains(msg, "i/o timeout") ||
+			strings.Contains(msg, "connection reset")) {
+			// Retry exactly once on transient failures.
+			continue
+		}
+		break
+	}
+	return nil, lastErr
+}
 
 func newRunID() string {
 	b := make([]byte, 8)
