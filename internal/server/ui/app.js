@@ -993,7 +993,7 @@ function renderTokenRows() {
     var exp = '';
     if (t.expiresAt) {
       var ms = new Date(t.expiresAt).getTime() - Date.now();
-      if (ms < 0) exp = '<span style="color:#6cb6ff">expired</span>';
+      if (ms < 0) exp = '<span style="color:#f87171;font-weight:600">expired</span>';
       else if (ms < 600000) exp = '<span style="color:#f6c177">' + Math.round(ms/60000) + 'm left</span>';
       else exp = '<span class="dim">' + Math.round(ms/60000) + 'm left</span>';
     }
