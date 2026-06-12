@@ -875,6 +875,21 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   font-size: var(--fs-sm);
 }
 
+/* Inline checkbox-label combo used inside a .toolbar (e.g. the Compute
+   "Hide low-risk" toggle). Renders the checkbox + its text on one
+   baseline so it sits in the toolbar's flex row alongside the search
+   input and the export buttons instead of growing taller than its
+   neighbours and forcing a wrap. */
+.toolbar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.toolbar-check input[type="checkbox"] {
+  margin: 0;
+}
+
 .count-badge {
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
