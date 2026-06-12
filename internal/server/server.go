@@ -191,7 +191,7 @@ func handleShutdown(w http.ResponseWriter, r *http.Request) {
 	}()
 }
 
-// ── KV recon ─────────────────────────────────────────────────────────────────
+// ── Key Vault ────────────────────────────────────────────────────────────────
 
 type runRequest struct {
 	TokenID    string `json:"tokenId"`
@@ -290,7 +290,7 @@ func handleStream(w http.ResponseWriter, r *http.Request) {
 	streamRun(w, r, "/stream/")
 }
 
-// ── Storage recon ────────────────────────────────────────────────────────────
+// ── Storage ──────────────────────────────────────────────────────────────────
 
 type storageRunRequest struct {
 	TokenID            string `json:"tokenId"`
@@ -1770,7 +1770,7 @@ func handleFOCIExchange(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ── Blob Browser ──────────────────────────────────────────────────────────────
+// ── Storage Explorer ─────────────────────────────────────────────────────────
 
 func handleBlobAccounts(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

@@ -23,7 +23,7 @@ type Config struct {
 
 	// SourceLabel is the human label of the parent token that spawned
 	// this run. Used when announcing child mints so the persisted
-	// entries read as e.g. "graph-cli → ARM (Storage recon)".
+	// entries read as e.g. "graph-cli → ARM (Storage)".
 	SourceLabel string
 }
 
@@ -43,7 +43,7 @@ func Run(cfg Config, logCh chan<- string) {
 	armToken, err := auth.ExchangeAndAnnounce(
 		logCh, src,
 		"https://management.azure.com/.default",
-		auth.MintLabel(cfg.SourceLabel, "ARM (Storage recon)"),
+		auth.MintLabel(cfg.SourceLabel, "ARM (Storage)"),
 	)
 	if err != nil {
 		sse.Fail(logCh, "ARM token failed: %v", err)
@@ -214,5 +214,5 @@ func Run(cfg Config, logCh chan<- string) {
 		}
 	}
 
-	sse.Banner(logCh, "STORAGE RECON COMPLETE — Output: "+cfg.OutputPath)
+	sse.Banner(logCh, "STORAGE ENUMERATION COMPLETE — Output: "+cfg.OutputPath)
 }

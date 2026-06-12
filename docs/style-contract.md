@@ -200,10 +200,10 @@ Each commit follows the same shape the rest of the repo uses — short
 subject, explanation under it. Examples to mirror:
 
 ```
-Storage Recon: inline table + severity buckets; drop log-only render
+Storage: inline table + severity buckets; drop log-only render
 
-Storage Recon was log-output-only. Operator had to tail the log box
-to see what was happening; no in-UI table of accounts/containers.
+The Storage page was log-output-only. Operator had to tail the log
+box to see what was happening; no in-UI table of accounts/containers.
 
 Renders inline now per the style contract: ...
 ```

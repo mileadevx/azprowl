@@ -13,7 +13,7 @@ import (
 	"azprowl/internal/store"
 )
 
-// Config holds all parameters for a KV recon run.
+// Config holds all parameters for a Key Vault enumeration run.
 type Config struct {
 	RefreshToken string
 	ClientID     string
@@ -24,7 +24,7 @@ type Config struct {
 
 	// SourceLabel is the human label of the parent token that spawned
 	// this run. Used when announcing child mints so the persisted
-	// entries read as e.g. "graph-cli → ARM (KV recon)".
+	// entries read as e.g. "graph-cli → ARM (Key Vault)".
 	SourceLabel string
 }
 
@@ -165,7 +165,7 @@ func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 	armToken, err := auth.ExchangeAndAnnounce(
 		logCh, src,
 		"https://management.azure.com/.default",
-		auth.MintLabel(cfg.SourceLabel, "ARM (KV recon)"),
+		auth.MintLabel(cfg.SourceLabel, "ARM (Key Vault)"),
 	)
 	if err != nil {
 		sse.Fail(logCh, "ARM token failed: %v", err)

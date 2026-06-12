@@ -686,17 +686,16 @@
       </details>
     </div>
 
-    <!-- ══════════════════════════ STORAGE (Findings + Explorer tabs) ══════════════════════════ -->
+    <!-- ══════════════════════════ STORAGE ══════════════════════════ -->
     <div class="section" id="sec-storage">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
         <span>Storage</span>
         <button type="button" class="btn-primary" id="storageRunBtn" style="margin-left:auto">Enumerate</button>
       </div>
 
-      <!-- Storage is one unified view. Findings table is the primary
-           surface; each row carries a Browse button that opens the
-           blob-browser cards (Containers / Blobs / Viewer) further
-           down. No tabs. -->
+      <!-- Findings table is the primary surface. Each row's Browse
+           button lazy-loads the containers / blobs / viewer cards
+           further down. -->
 
       <div class="entra-status-row">
         <span class="status" id="storageStatus">
@@ -816,10 +815,10 @@
         <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
       </details>
 
-      <!-- ═══ Blob browser cards — initially hidden, opened when the
-           operator clicks Browse on a Findings row. blobEnumBtn stays
-           hidden but in-DOM so the blob-browser IIFE wires up cleanly.
-           All `blob*` IDs preserved verbatim. ═══ -->
+      <!-- ═══ Legacy blob-browser cards — referenced by the dead
+           initBlobBrowser IIFE in app.js. The live Browse flow is
+           storageBrowse() above; this block is queued for removal
+           in a follow-up cleanup pass. ═══ -->
       <button type="button" id="blobEnumBtn" style="display:none">Enumerate Storage Accounts</button>
 
       <div class="entra-status-row">

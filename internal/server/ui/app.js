@@ -868,8 +868,8 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   // Storage page Enumerate: kicks the storageForm SSE pipeline. The
-  // Findings/Explorer split is gone — there's one unified view now,
-  // with per-row Browse buttons that lazy-load the blob-browser cards.
+  // Findings table is the primary surface; per-row Browse buttons
+  // lazy-load the containers / blobs / viewer cards inline.
   var storageRunBtn = document.getElementById('storageRunBtn');
   if (storageRunBtn) {
     storageRunBtn.addEventListener('click', function() {

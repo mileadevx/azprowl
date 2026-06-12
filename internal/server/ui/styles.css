@@ -1951,7 +1951,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv table,
 #sec-storage table,
 #sec-logicapps table,
-#sec-blobbrowser table {
   font-size: 13px;
   width: 100%;
   border-collapse: separate;
@@ -1962,7 +1961,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv thead th,
 #sec-storage thead th,
 #sec-logicapps thead th,
-#sec-blobbrowser thead th {
   padding: 8px 12px;
   font-size: 10.5px;
   font-weight: 700;
@@ -1978,7 +1976,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody td,
 #sec-storage tbody td,
 #sec-logicapps tbody td,
-#sec-blobbrowser tbody td {
   padding: 7px 12px;
   line-height: 1.45;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
@@ -1990,7 +1987,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody tr:hover td,
 #sec-storage tbody tr:hover td,
 #sec-logicapps tbody tr:hover td,
-#sec-blobbrowser tbody tr:hover td {
   background: rgba(83, 155, 245, 0.04);
 }
 
@@ -2001,7 +1997,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody td b,
 #sec-storage tbody td b,
 #sec-logicapps tbody td b,
-#sec-blobbrowser tbody td b {
   font-weight: 600;
   color: var(--color-fg);
 }
@@ -2010,13 +2005,11 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody td.dim,
 #sec-storage tbody td.dim,
 #sec-logicapps tbody td.dim,
-#sec-blobbrowser tbody td.dim,
 #sec-entra tbody .dim,
 #sec-compute tbody .dim,
 #sec-kv tbody .dim,
 #sec-storage tbody .dim,
 #sec-logicapps tbody .dim,
-#sec-blobbrowser tbody .dim {
   color: var(--color-fg-dim);
 }
 #sec-entra tbody td.mono,
@@ -2024,7 +2017,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody td.mono,
 #sec-storage tbody td.mono,
 #sec-logicapps tbody td.mono,
-#sec-blobbrowser tbody td.mono {
   font-family: var(--font-mono);
   font-size: 11.5px;
   letter-spacing: 0.02em;
@@ -2034,7 +2026,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody .small,
 #sec-storage tbody .small,
 #sec-logicapps tbody .small,
-#sec-blobbrowser tbody .small {
   font-size: 11px;
 }
 
@@ -2046,7 +2037,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody tr.entra-low,
 #sec-storage tbody tr.entra-low,
 #sec-logicapps tbody tr.entra-low,
-#sec-blobbrowser tbody tr.entra-low {
   opacity: 0.62;
 }
 
@@ -2068,9 +2058,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-logicapps tbody tr.entra-critical td:first-child,
 #sec-logicapps tbody tr.entra-high     td:first-child,
 #sec-logicapps tbody tr.entra-medium   td:first-child,
-#sec-blobbrowser tbody tr.entra-critical td:first-child,
-#sec-blobbrowser tbody tr.entra-high     td:first-child,
-#sec-blobbrowser tbody tr.entra-medium   td:first-child {
   color: var(--color-fg);
   font-weight: 600;
 }
@@ -2082,7 +2069,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody tr[data-row-id],
 #sec-storage tbody tr[data-row-id],
 #sec-logicapps tbody tr[data-row-id],
-#sec-blobbrowser tbody tr[data-row-id] {
   cursor: pointer;
 }
 #sec-entra tbody tr[data-row-id].entra-row-selected,
@@ -2090,7 +2076,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody tr[data-row-id].entra-row-selected,
 #sec-storage tbody tr[data-row-id].entra-row-selected,
 #sec-logicapps tbody tr[data-row-id].entra-row-selected,
-#sec-blobbrowser tbody tr[data-row-id].entra-row-selected,
 #sec-kv tbody tr.kv-row-selected {
   background-image: linear-gradient(90deg, rgba(83, 155, 245, 0.20), transparent 78%);
   box-shadow:
@@ -2106,7 +2091,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv tbody tr.entra-detail-row td,
 #sec-storage tbody tr.entra-detail-row td,
 #sec-logicapps tbody tr.entra-detail-row td,
-#sec-blobbrowser tbody tr.entra-detail-row td {
   background: var(--color-bg-1);
   padding: 14px 18px !important;
   border-top: 1px solid rgba(83, 155, 245, 0.35);
@@ -2118,7 +2102,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-detail-content h4,
 #sec-storage .entra-detail-content h4,
 #sec-logicapps .entra-detail-content h4,
-#sec-blobbrowser .entra-detail-content h4 {
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
@@ -2130,7 +2113,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-detail-kv,
 #sec-storage .entra-detail-kv,
 #sec-logicapps .entra-detail-kv,
-#sec-blobbrowser .entra-detail-kv {
   display: grid;
   grid-template-columns: 160px 1fr;
   gap: 4px 16px;
@@ -2142,7 +2124,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-detail-kv dt,
 #sec-storage .entra-detail-kv dt,
 #sec-logicapps .entra-detail-kv dt,
-#sec-blobbrowser .entra-detail-kv dt {
   color: var(--color-fg-dim);
   font-weight: 600;
   text-transform: lowercase;
@@ -2154,7 +2135,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-detail-kv dd,
 #sec-storage .entra-detail-kv dd,
 #sec-logicapps .entra-detail-kv dd,
-#sec-blobbrowser .entra-detail-kv dd {
   margin: 0;
   word-break: break-word;
   color: var(--color-fg);
@@ -2164,7 +2144,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-detail-kv code,
 #sec-storage .entra-detail-kv code,
 #sec-logicapps .entra-detail-kv code,
-#sec-blobbrowser .entra-detail-kv code {
   font-family: var(--font-mono);
   font-size: 10.5px;
   background: var(--color-bg-2);
@@ -2182,7 +2161,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge,
 #sec-storage .entra-badge,
 #sec-logicapps .entra-badge,
-#sec-blobbrowser .entra-badge {
   display: inline-block;
   padding: 2px 9px;
   margin-left: 4px;
@@ -2202,7 +2180,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge:first-child,
 #sec-storage .entra-badge:first-child,
 #sec-logicapps .entra-badge:first-child,
-#sec-blobbrowser .entra-badge:first-child { margin-left: 0; }
 /* Colored variants — bumped underglow alpha + brighter text so the
    bubble actually pops against the bg-1 row background. */
 #sec-entra .entra-badge-accent,
@@ -2210,7 +2187,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge-accent,
 #sec-storage .entra-badge-accent,
 #sec-logicapps .entra-badge-accent,
-#sec-blobbrowser .entra-badge-accent {
   background: rgba(83, 155, 245, 0.18);
   color: #6cb6ff;
   border-color: rgba(83, 155, 245, 0.55);
@@ -2221,7 +2197,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge-warn,
 #sec-storage .entra-badge-warn,
 #sec-logicapps .entra-badge-warn,
-#sec-blobbrowser .entra-badge-warn {
   background: rgba(212, 167, 44, 0.20);
   color: #d4a72c;
   border-color: rgba(212, 167, 44, 0.55);
@@ -2232,7 +2207,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge-danger,
 #sec-storage .entra-badge-danger,
 #sec-logicapps .entra-badge-danger,
-#sec-blobbrowser .entra-badge-danger {
   background: rgba(248, 81, 73, 0.20);
   color: #f87171;
   border-color: rgba(248, 81, 73, 0.55);
@@ -2243,7 +2217,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge-ok,
 #sec-storage .entra-badge-ok,
 #sec-logicapps .entra-badge-ok,
-#sec-blobbrowser .entra-badge-ok {
   background: rgba(87, 171, 90, 0.20);
   color: #57ab5a;
   border-color: rgba(87, 171, 90, 0.55);
@@ -2254,7 +2227,6 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-kv .entra-badge-row,
 #sec-storage .entra-badge-row,
 #sec-logicapps .entra-badge-row,
-#sec-blobbrowser .entra-badge-row {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 3px;
