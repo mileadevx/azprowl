@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>All-in-one Azure red team reconnaissance platform.</strong><br>
-  Single Go binary, no PowerShell / Az module / C compiler. Browser UI on <code>127.0.0.1:8080</code> + headless CLI.
+  Single Go binary, no PowerShell / Az module / C compiler.
 </p>
 
 ---
@@ -35,7 +35,7 @@ Trades an OAuth refresh token (or a stolen PFX cert) for scoped access tokens ag
 
 ### Entra ID
 
-One **Enumerate All** button kicks every tab in parallel:
+**Enumerate All** button fires every tab in parallel:
 
 - Users, Service Principals, Groups, Directory Roles, Devices, Applications
 - Conditional Access, Admin Units, Group Owners, OAuth2 Grants, External Apps
