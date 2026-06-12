@@ -40,7 +40,7 @@ Trades an OAuth refresh token (or a stolen PFX cert) for scoped access tokens ag
 - Users, Service Principals, Groups, Directory Roles, Devices, Applications
 - Conditional Access, Admin Units, Group Owners, OAuth2 Grants, External Apps
 - Shadow Admins, Tenant Policy
-- **Most Interesting** — cross-section rollup of critical + high severity findings from every Post-Auth tab, sorted by severity bucket
+- **Most Interesting**: cross-section rollup of critical + high severity findings from every Entra tab, sorted by severity bucket
 
 ### Compute
 
@@ -79,12 +79,6 @@ Trades an OAuth refresh token (or a stolen PFX cert) for scoped access tokens ag
 - Severity model + output-path semantics
 - Lives in the Meta nav group
 
-### Dev Log
-
-- Captures every fetch round-trip + nav event + JS error
-- Ring-buffered to 500 entries
-- Filter by category, pause on demand
-- The first place to look when a recon page misbehaves
 
 ### Headless CLI
 
