@@ -1721,3 +1721,193 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 .dc-st-expired,
 .dc-st-cancelled { background: var(--color-bg-2);     color: var(--color-fg-dim); border: 1px solid var(--color-border); }
 
+/* ═════════════════════ Azure Enum (section-scoped) ═════════════════════
+   Mirrors the #sec-entra density + click-to-detail rules per the style
+   contract. The shared .entra-badge / .entra-row-selected / .entra-detail-*
+   rules in styles.css are scoped to #sec-entra, so we re-declare them under
+   #sec-azureenum here. NO background paint on row severity classes — the
+   badges in the cells carry the signal. */
+
+/* Density */
+#sec-azureenum table       { font-size: 13px; }
+#sec-azureenum thead th    { padding: 5px 8px; font-size: 11px; }
+#sec-azureenum tbody td    { padding: 4px 8px; line-height: 1.35; }
+#sec-azureenum .badge      { font-size: 10px; padding: 1px 5px; }
+
+/* Row severity — no background paint; .entra-low is a state cue (low =
+   safe, dimmed) not a severity highlight. Matches Entra exactly. */
+#sec-azureenum tbody tr.entra-critical,
+#sec-azureenum tbody tr.entra-high,
+#sec-azureenum tbody tr.entra-medium {
+  background: transparent;
+  border-left: none;
+  box-shadow: none;
+}
+#sec-azureenum tbody tr.entra-critical td:first-child,
+#sec-azureenum tbody tr.entra-high     td:first-child,
+#sec-azureenum tbody tr.entra-medium   td:first-child {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+#sec-azureenum tbody tr.entra-low { opacity: 0.65; }
+
+/* Click-to-detail — selectable row + inline expansion. */
+#sec-azureenum tbody tr[data-row-id] { cursor: pointer; }
+#sec-azureenum tbody tr.entra-row-selected {
+  background: rgba(83, 155, 245, 0.08) !important;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+#sec-azureenum tbody tr.entra-detail-row td {
+  background: var(--color-bg-1);
+  padding: 12px 16px !important;
+  border-bottom: 1px solid var(--color-border);
+}
+#sec-azureenum .entra-detail-content h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+#sec-azureenum .entra-detail-kv {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 3px 16px;
+  font-size: 11px;
+  margin: 0 0 10px;
+}
+#sec-azureenum .entra-detail-kv dt {
+  color: var(--color-fg-dim);
+  font-weight: 600;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+#sec-azureenum .entra-detail-kv dd {
+  margin: 0;
+  word-break: break-word;
+  color: var(--color-fg);
+}
+#sec-azureenum .entra-detail-kv code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--color-bg-2);
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: var(--color-fg-2);
+}
+
+/* ARK-style entra badges — scoped copy of the #sec-entra rules so the
+   underglow paints inside this section. Same palette, same shadow recipe. */
+#sec-azureenum .entra-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-left: 4px;
+  background: var(--color-bg-3);
+  color: var(--color-fg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-xs);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#sec-azureenum .entra-badge:first-child { margin-left: 0; }
+#sec-azureenum .entra-badge-accent {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 8px -2px var(--color-accent);
+}
+#sec-azureenum .entra-badge-warn {
+  background: var(--color-warn-bg);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+  box-shadow: 0 0 8px -2px var(--color-warn);
+}
+#sec-azureenum .entra-badge-danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  box-shadow: 0 0 10px -2px var(--color-danger);
+}
+#sec-azureenum .entra-badge-ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+  border-color: var(--color-ok);
+  box-shadow: 0 0 8px -2px var(--color-ok);
+}
+#sec-azureenum .entra-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+
+/* Per-bucket permission collapsibles inside the detail panel. */
+#sec-azureenum details.azureenum-perm-section {
+  margin-top: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  background: var(--color-bg-2);
+  padding: 6px 10px;
+}
+#sec-azureenum details.azureenum-perm-section > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg);
+  list-style: none;
+}
+#sec-azureenum details.azureenum-perm-section > summary::-webkit-details-marker { display: none; }
+#sec-azureenum details.azureenum-perm-section > summary::before {
+  content: "▸ ";
+  color: var(--color-fg-dim);
+  margin-right: 4px;
+}
+#sec-azureenum details.azureenum-perm-section[open] > summary::before {
+  content: "▾ ";
+}
+#sec-azureenum .azureenum-perm-low {
+  margin-top: 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--r-sm);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg-dim);
+}
+
+/* Collapsible streaming log — same recipe Storage Recon uses. */
+#sec-azureenum details.azureenum-log-details {
+  margin-top: var(--sp-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  background: var(--color-bg-1);
+}
+#sec-azureenum details.azureenum-log-details > summary {
+  cursor: pointer;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg-dim);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+}
+#sec-azureenum details.azureenum-log-details > summary::-webkit-details-marker { display: none; }
+#sec-azureenum details.azureenum-log-details > summary::before {
+  content: "▸ ";
+}
+#sec-azureenum details.azureenum-log-details[open] > summary::before {
+  content: "▾ ";
+}
+#sec-azureenum details.azureenum-log-details .log-meta {
+  font-weight: 400;
+  font-size: 11px;
+}
+#sec-azureenum details.azureenum-log-details .log-box {
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+}
