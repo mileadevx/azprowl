@@ -57,9 +57,9 @@ Trades an OAuth refresh token (or a stolen PFX cert) for scoped access tokens ag
 
 ### Storage
 
-- Unified Findings + Browser view
+- Unified Findings + Explorer view
 - Storage accounts table is the entry point
-- **Browse** opens the inline blob browser below (containers → virtual folders → blobs → text-blob preview)
+- **Browse** opens the Storage Explorer cards below (containers → virtual folders → blobs → text-blob preview)
 - Sensitive-data scan runs on every previewed blob
 
 ### Logic Apps
@@ -105,11 +105,22 @@ go version
 
 ## Build + run
 
+### Windows (PowerShell)
+
 ```powershell
 git clone https://github.com/0xDanje/azprowl.git
 cd azprowl
 go build -o azprowl.exe ./cmd/azprowl
 .\azprowl.exe
+```
+
+### Linux / macOS
+
+```bash
+git clone https://github.com/0xDanje/azprowl.git
+cd azprowl
+go build -o azprowl ./cmd/azprowl
+./azprowl
 ```
 
 Opens `http://127.0.0.1:8080` automatically. Pass `-no-open` to skip the browser launch.
@@ -127,4 +138,8 @@ Opens `http://127.0.0.1:8080` automatically. Pass `-no-open` to skip the browser
 
 ## License
 
-For authorized security testing only.
+MIT — see [LICENSE](LICENSE).
+
+For authorized security testing only. See [SECURITY.md](SECURITY.md) for
+vulnerability disclosure and [CONTRIBUTING.md](CONTRIBUTING.md) for how
+to send a patch.
