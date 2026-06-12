@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AZProwl</title>
+  <title>AzProwl</title>
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -11,7 +11,7 @@
 
 <header class="meta-strip">
   <div class="meta-title">
-    <span class="meta-mark meta-mark-title">AZProwl</span>
+    <span class="meta-mark meta-mark-title">AzProwl</span>
   </div>
   <div class="meta-right">
     <button class="bar-action bar-action-danger" id="exitBtn" title="Stop the azprowl server and end this session">Exit</button>
@@ -50,7 +50,7 @@
           <span>Tokens and Auth</span>
         </button>
         <button class="nav-link" data-section="certauth">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="10" cy="15" r="2"/><path d="M10 17v3l-1.5-1L7 20v-3"/></svg>
           <span>Cert Auth (PFX)</span>
         </button>
       </div>
@@ -116,8 +116,12 @@
         <span class="nav-group-caret">&#9662;</span>
       </button>
       <div class="nav-group-body">
+        <button class="nav-link" data-section="resources">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>Resources</span>
+        </button>
         <button class="nav-link" data-section="devlog">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
           <span>Dev Log</span>
         </button>
       </div>
@@ -916,8 +920,10 @@
     </div><!-- /sec-storage -->
 
     <!-- ══════════════════════════ CERT AUTH ══════════════════════════ -->
-    <div class="section" id="sec-certauth">
-      <div class="page-title">Cert Auth (PFX)</div>
+    <div class="section certauth-section" id="sec-certauth">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Cert Auth (PFX)</span>
+      </div>
       <div class="card">
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
@@ -1304,6 +1310,22 @@
     </div>
 
     <!-- ═══════════════════════════════════ FOCI ═══════════════════════════════════════════ -->
+
+    <!-- ═══════════════════════════════════ RESOURCES ═══════════════════════════════════════════ -->
+    <div class="section" id="sec-resources">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Resources</span>
+        <span class="dim small" style="font-weight:400">Inline reference for every feature.</span>
+      </div>
+      <div class="resources-layout">
+        <aside class="resources-nav" id="resourcesNav">
+          <!-- Filled by app.js initResources() -->
+        </aside>
+        <article class="resources-body" id="resourcesBody">
+          <!-- Filled by app.js when a topic is selected -->
+        </article>
+      </div>
+    </div>
 
     <!-- ═══════════════════════════════════ DEV LOG ═════════════════════════════════════════ -->
     <div class="section" id="sec-devlog">

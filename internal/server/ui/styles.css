@@ -9,7 +9,7 @@
        rgba(59, 130, 246, X)  = ARK blue   (hex 3b 82 f6)
        rgba(92, 200, 255, X)  = ARK cyan   (hex 5c c8 ff)
        solid hex 3b82f6, 2563eb, 5cc8ff scattered through accent rules
-   The nav alone keeps the AZProwl crimson ramp so the rail visibly
+   The nav alone keeps the AzProwl crimson ramp so the rail visibly
    carries the brand mark down:
        rgba(220,  38,  38, X) = red-600 deeper (hex dc 26 26)
        rgba(92, 200, 255, X) = red-300 highlight (hex fc a5 a5)
@@ -21,8 +21,8 @@
      3. Here, swap each rgba(92, 200, 255, X) → rgba(252, 165, 165, X).
      4. Hex 3b82f6 → dc2626, 2563eb → b91c1c, 5cc8ff → fca5a5.
    Note: when re-running step 4, the .bar-action-danger Exit button uses
-   #fca5a5 as a *semantic* red-300, not as the brand highlight — leave
-   it as #fca5a5 on revert too.
+   #6cb6ff as a *semantic* red-300, not as the brand highlight — leave
+   it as #6cb6ff on revert too.
    Semantic colors (--color-ok / -warn / -danger / -info, dc-st-* pills,
    badge-green / -yellow / -red, line-info) intentionally stay where
    they are — those are status colors, not brand colors.
@@ -86,14 +86,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+  text-shadow: 0 0 8px rgba(83, 155, 245, 0.4);
 }
 
 .meta-mark-title {
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.14em;
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  background: linear-gradient(135deg, #ef4444, #1d4ed8);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -102,11 +102,11 @@ body {
 
 @keyframes ark-breathe {
   0%, 100% {
-    filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.35));
+    filter: drop-shadow(0 0 2px rgba(83, 155, 245, 0.35));
     opacity: 0.92;
   }
   50% {
-    filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.6));
+    filter: drop-shadow(0 0 10px rgba(83, 155, 245, 0.6));
     opacity: 1;
   }
 }
@@ -153,14 +153,14 @@ body {
 .bar-action-danger {
   background: rgba(248, 113, 113, 0.12);
   border-color: rgba(248, 113, 113, 0.4);
-  color: #fca5a5;
+  color: #6cb6ff;
   font-weight: 600;
 }
 
 .bar-action-danger:hover {
   background: rgba(248, 113, 113, 0.2);
   box-shadow: 0 0 12px rgba(248, 113, 113, 0.2);
-  color: #fca5a5;
+  color: #6cb6ff;
   border-color: rgba(248, 113, 113, 0.6);
 }
 
@@ -376,7 +376,7 @@ body {
 }
 
 /* ───── Sidebar — mirrors ARK .shell-nav 1:1 in structure / sizing /
-   spacing. Crimson accent (#ef4444 → #b91c1c) keeps azprowl's brand
+   spacing. Crimson accent (#ef4444 → #1d4ed8) keeps azprowl's brand
    identity while every padding / font-size / border-radius / gap
    matches ARK's spec. Groups are collapsible (HTML wrapper .nav-group
    + .nav-group-body); state lives in localStorage via initNavGroups().
@@ -393,7 +393,7 @@ body {
 .shell-nav {
   width: var(--layout-rail-width);
   background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
-  border-right: 1px solid rgba(239, 68, 68, 0.1);
+  border-right: 1px solid rgba(83, 155, 245, 0.1);
   padding: var(--sp-5) var(--sp-3);
   display: flex;
   flex-direction: column;
@@ -434,8 +434,8 @@ body {
   text-align: left;
 }
 .nav-group-head:hover {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14), transparent 80%);
-  color: #fca5a5;
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.14), transparent 80%);
+  color: #6cb6ff;
 }
 
 /* ── Sub-group head (Post-Auth > Microsoft Graph / Azure Resource Manager) ── */
@@ -461,8 +461,8 @@ body {
   margin-top: var(--sp-3);
 }
 .nav-subgroup-head:hover {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.10), transparent 80%);
-  color: #fca5a5;
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.10), transparent 80%);
+  color: #6cb6ff;
   opacity: 1;
 }
 .nav-group-body > .nav-subgroup:first-child > .nav-subgroup-head { margin-top: 0; }
@@ -526,17 +526,17 @@ body {
    Active = brighter rail + heavier gradient so it persists as a stronger
    left-side indicator. */
 .nav-link:hover {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14), transparent 80%);
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.14), transparent 80%);
   color: #fff;
-  border-left-color: rgba(239, 68, 68, 0.45);
+  border-left-color: rgba(83, 155, 245, 0.45);
 }
 
 .nav-link.active {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.26), transparent 85%);
-  color: #fca5a5;
-  border-left-color: #dc2626;
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.26), transparent 85%);
+  color: #6cb6ff;
+  border-left-color: #316dca;
   font-weight: 600;
-  box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.08);
+  box-shadow: inset 0 0 12px rgba(83, 155, 245, 0.08);
 }
 
 /* Nested items (inside .nav-subgroup): deeper indent so the icon sits
@@ -552,16 +552,16 @@ body {
   transition: color 0.15s ease;
 }
 .nav-link:hover svg { color: rgba(252, 165, 165, 0.85); }
-.nav-link.active svg { color: #fca5a5; }
+.nav-link.active svg { color: #6cb6ff; }
 
 /* Section separators — solid crimson hairline + soft glow so groups are
    visibly distinct without competing with the active-link highlight. */
 .nav-divider {
   height: 0;
   border: none;
-  border-top: 1px solid rgba(239, 68, 68, 0.4);
+  border-top: 1px solid rgba(83, 155, 245, 0.4);
   margin: var(--sp-5) var(--sp-3);
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.2);
+  box-shadow: 0 0 6px rgba(83, 155, 245, 0.2);
 }
 
 /* ───── Content area ───── */
@@ -1308,7 +1308,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   font-weight: 700;
   letter-spacing: 2px;
   color: #ef4444;
-  text-shadow: 0 0 6px rgba(239, 68, 68, 0.35);
+  text-shadow: 0 0 6px rgba(83, 155, 245, 0.35);
 }
 .dc-copy-inline {
   background: transparent;
@@ -1770,7 +1770,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   font-family: var(--font-mono);
 }
 
-.dlog-row-err .dlog-msg { color: #fca5a5; }
+.dlog-row-err .dlog-msg { color: #6cb6ff; }
 
 .dlog-detail {
   grid-column: 3 / -1;
@@ -2510,25 +2510,25 @@ tbody tr[data-row-id] td:last-child::after {
 }
 
 tbody tr[data-row-id]:hover {
-  background-image: linear-gradient(90deg, rgba(239, 68, 68, 0.12), transparent 75%);
+  background-image: linear-gradient(90deg, rgba(83, 155, 245, 0.12), transparent 75%);
   box-shadow:
-    inset 3px 0 0 rgba(239, 68, 68, 0.55),
-    inset 0 0 16px rgba(239, 68, 68, 0.06);
+    inset 3px 0 0 rgba(83, 155, 245, 0.55),
+    inset 0 0 16px rgba(83, 155, 245, 0.06);
 }
 tbody tr[data-row-id]:hover td:last-child::after {
-  color: #fca5a5;
+  color: #6cb6ff;
   transform: translateY(-50%) translateX(3px);
 }
 
 tbody tr[data-row-id].entra-row-selected {
-  background-image: linear-gradient(90deg, rgba(239, 68, 68, 0.18), transparent 80%);
+  background-image: linear-gradient(90deg, rgba(83, 155, 245, 0.18), transparent 80%);
   box-shadow:
-    inset 3px 0 0 #dc2626,
-    inset 0 0 18px rgba(239, 68, 68, 0.10);
+    inset 3px 0 0 #316dca,
+    inset 0 0 18px rgba(83, 155, 245, 0.10);
 }
 tbody tr[data-row-id].entra-row-selected td:last-child::after {
   content: '\2304';                /* ⌄ down chevron */
-  color: #fca5a5;
+  color: #6cb6ff;
   transform: translateY(-50%);
 }
 
@@ -2574,8 +2574,8 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 }
 .compute-copy-btn:hover,
 .copy-inline-btn:hover {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
+  background: rgba(83, 155, 245, 0.18);
+  color: #6cb6ff;
   opacity: 1;
 }
 
@@ -2603,9 +2603,9 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 }
 .hint-icon:hover,
 .hint-icon:focus {
-  background: rgba(239, 68, 68, 0.10);
-  border-color: rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+  background: rgba(83, 155, 245, 0.10);
+  border-color: rgba(83, 155, 245, 0.45);
+  color: #6cb6ff;
   outline: none;
 }
 
@@ -2711,7 +2711,7 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
   letter-spacing: 0.06em;
   color: var(--color-fg-dim);
   background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
-  border-bottom: 1px solid rgba(239, 68, 68, 0.25);
+  border-bottom: 1px solid rgba(83, 155, 245, 0.25);
   text-align: left;
   position: sticky;
   top: 0;
@@ -2827,10 +2827,10 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 #sec-logicapps tbody tr[data-row-id].entra-row-selected,
 #sec-blobbrowser tbody tr[data-row-id].entra-row-selected,
 #sec-kv tbody tr.kv-row-selected {
-  background-image: linear-gradient(90deg, rgba(239, 68, 68, 0.20), transparent 78%);
+  background-image: linear-gradient(90deg, rgba(83, 155, 245, 0.20), transparent 78%);
   box-shadow:
-    inset 3px 0 0 #dc2626,
-    inset 0 0 18px rgba(239, 68, 68, 0.10);
+    inset 3px 0 0 #316dca,
+    inset 0 0 18px rgba(83, 155, 245, 0.10);
 }
 
 /* Detail row injected after a selected row — slight elevation + crimson
@@ -2844,7 +2844,7 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 #sec-blobbrowser tbody tr.entra-detail-row td {
   background: var(--color-bg-1);
   padding: 14px 18px !important;
-  border-top: 1px solid rgba(239, 68, 68, 0.35);
+  border-top: 1px solid rgba(83, 155, 245, 0.35);
   border-bottom: 1px solid var(--color-border);
   cursor: default;
 }
@@ -2857,7 +2857,7 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
-  color: #fca5a5;
+  color: #6cb6ff;
   letter-spacing: 0.02em;
 }
 #sec-entra .entra-detail-kv,
@@ -2991,5 +2991,162 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
   flex-wrap: wrap;
   gap: 3px;
   align-items: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CERT AUTH page polish — fix cut-off cards and constrain the wide
+   <pre> blocks in Manual Commands so long PS one-liners scroll instead
+   of pushing the section's right edge off-screen.
+   ═══════════════════════════════════════════════════════════════════ */
+.certauth-section {
+  min-width: 0;
+}
+.certauth-section .card,
+.certauth-section .card-body {
+  min-width: 0;
+}
+.certauth-section .code-block,
+.certauth-section pre {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-fg);
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+  max-width: 100%;
+}
+/* Copy button on the code blocks — float top-right of the <pre>. */
+.certauth-section .copy-code-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-family: var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: var(--color-fg-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.certauth-section .copy-code-btn:hover {
+  background: rgba(83, 155, 245, 0.18);
+  border-color: rgba(83, 155, 245, 0.45);
+  color: #6cb6ff;
+}
+.certauth-section .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.certauth-section .field.full {
+  grid-column: 1 / -1;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESOURCES page — two-column layout. Left rail lists topics; right
+   pane renders the selected doc. Both columns scroll independently
+   so the topic list stays in view while a long doc scrolls.
+   ═══════════════════════════════════════════════════════════════════ */
+.resources-layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: var(--sp-7);
+  flex: 1;
+  min-height: 0;
+}
+.resources-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+  align-self: stretch;
+}
+.resources-nav-item {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--r-md);
+  transition: all 0.12s ease;
+}
+.resources-nav-item:hover {
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.12), transparent 78%);
+  color: #fff;
+  border-left-color: rgba(83, 155, 245, 0.4);
+}
+.resources-nav-item.active {
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.22), transparent 82%);
+  color: #6cb6ff;
+  border-left-color: #316dca;
+  font-weight: 600;
+}
+.resources-body {
+  overflow-y: auto;
+  padding-right: var(--sp-5);
+  min-width: 0;
+}
+.resources-content {
+  max-width: 760px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--color-fg);
+}
+.resources-content h1,
+.resources-content h2,
+.resources-content h3 {
+  margin: 0 0 var(--sp-4);
+  font-weight: 600;
+  color: var(--color-fg);
+}
+.resources-content h1 { font-size: 22px; }
+.resources-content h2 { font-size: 18px; color: #6cb6ff; letter-spacing: 0.02em; }
+.resources-content h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-fg-dim);
+  margin-top: var(--sp-6);
+}
+.resources-content p {
+  margin: 0 0 var(--sp-5);
+}
+.resources-content ul,
+.resources-content ol {
+  margin: 0 0 var(--sp-5) var(--sp-6);
+  padding: 0;
+}
+.resources-content li {
+  margin-bottom: 4px;
+}
+.resources-content code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  color: #6cb6ff;
+}
+.resources-content strong {
+  color: #fff;
+  font-weight: 600;
 }
 

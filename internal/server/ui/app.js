@@ -878,7 +878,7 @@ document.addEventListener('DOMContentLoaded', function() {
       setTimeout(function() {
         document.body.innerHTML =
           '<div style="padding:48px;font-family:sans-serif;color:#adbac7;background:#1c2128;height:100vh">' +
-          '<h1>AZ Prowl stopped</h1><p>Server process exited. Close this tab or restart azprowl.exe.</p></div>';
+          '<h1>AzProwl stopped</h1><p>Server process exited. Close this tab or restart azprowl.exe.</p></div>';
       }, 300);
     });
   }
@@ -939,7 +939,7 @@ function renderTokenRows() {
     var exp = '';
     if (t.expiresAt) {
       var ms = new Date(t.expiresAt).getTime() - Date.now();
-      if (ms < 0) exp = '<span style="color:#fca5a5">expired</span>';
+      if (ms < 0) exp = '<span style="color:#6cb6ff">expired</span>';
       else if (ms < 600000) exp = '<span style="color:#f6c177">' + Math.round(ms/60000) + 'm left</span>';
       else exp = '<span class="dim">' + Math.round(ms/60000) + 'm left</span>';
     }
@@ -1534,33 +1534,16 @@ var gComputeData = [];
     return html;
   }
 
-  // Compute-only scope filter. The backend enumerator walks every ARM
-  // resource the principal can read; the Compute view restricts to the
-  // types ARK's Compute panel covers (VMs, scale sets, AKS clusters,
-  // managed disks). Anything else is gComputeData payload but skipped
-  // at render time so the table reads as "Compute resources" not
-  // "every ARM resource type that responded".
-  var COMPUTE_TYPE_PREFIXES = [
-    'Microsoft.Compute/',
-    'Microsoft.ContainerService/',
-    'Microsoft.ContainerInstance/',
-    'Microsoft.ContainerRegistry/',
-    'Microsoft.HybridCompute/',
-    'Microsoft.HybridContainerService/',
-  ];
-  function isComputeType(t) {
-    if (!t) return false;
-    for (var i = 0; i < COMPUTE_TYPE_PREFIXES.length; i++) {
-      if (t.indexOf(COMPUTE_TYPE_PREFIXES[i]) === 0) return true;
-    }
-    return false;
-  }
+  // Strict compute-type filter removed (was hiding resources the
+  // summary strip had already counted, leaving the table empty while
+  // the chips showed non-zero counts). The page label stays "Compute"
+  // to match ARK's nav slot, but the table shows every ARM resource
+  // the principal can read — same scope the backend enumerator walks.
 
   function renderResults() {
     var q = (searchInput.value || '').toLowerCase();
     var hide = hideLow.checked;
     var rows = (gComputeData || []).filter(function(r) {
-      if (!isComputeType(r.type)) return false;
       var sev = window.computeSev(r);
       if (hide && sev === 'low') return false;
       if (q) {
@@ -6229,5 +6212,148 @@ loadTokens();
   };
   var btn = document.getElementById('entraEnumerateAllBtn');
   if (btn) btn.addEventListener('click', function() { doEnumerateAll(); });
+})();
+
+/* ════════════════════════════════════════════════════════════════════
+   RESOURCES PAGE — inline reference docs (no backend, no fetch).
+   Each topic is an entry in DOCS with title + markdown body. Add new
+   ones by appending. Lightweight md-to-html renderer below.
+   ──────────────────────────────────────────────────────────────────── */
+(function initResources() {
+  var nav  = document.getElementById('resourcesNav');
+  var body = document.getElementById('resourcesBody');
+  if (!nav || !body) return;
+
+  var DOCS = [
+    { key: 'overview', title: 'Overview', body:
+      '## AzProwl\nAll-in-one Azure red team reconnaissance platform. Trades an OAuth refresh ' +
+      'token for scoped access tokens (ARM, Microsoft Graph, Key Vault, Storage) and ' +
+      'enumerates / extracts from Azure + M365 — all from a single Go binary, no ' +
+      'PowerShell, Az module, or C compiler required.\n\n' +
+      '### Workflow\n' +
+      '1. **Tokens and Auth** — drop a refresh token (device code phishing, FOCI exchange, or PFX cert auth all land here).\n' +
+      '2. **Post-Auth** — pick a service (Entra ID / OneDrive on the Graph side; Compute / Key Vault / Storage / Logic Apps on the ARM side).\n' +
+      '3. **Most Interesting** — rolled-up cross-section findings inside Entra ID.\n\n' +
+      'KV + Storage runs auto-persist their child tokens (ARM / data-plane) in the Tokens list.'
+    },
+    { key: 'tokens', title: 'Tokens and Auth', body:
+      '## Tokens and Auth\nThree ways to land a refresh token:\n\n' +
+      '**Device Code Phishing** — start an OAuth device-code flow against a chosen first-party FOCI client (Azure CLI, Teams, Office, etc.) and broadcast the user-code prompt URL. When the target completes auth, the refresh token lands in the stored list.\n\n' +
+      '**Add Token** — drop a known refresh token + tenant + client id directly.\n\n' +
+      '**FOCI Exchange** — trade a stored token for another client id\'s token (retains the same user identity, gains the new client\'s app permissions).\n\n' +
+      '### Quota note\n' +
+      'Developer clients (`Microsoft Graph PowerShell` / `Azure CLI` / `Azure PowerShell`) have high Graph quota — use those for bulk enumeration. Productivity clients (Office / Teams / OneDrive Sync / Outlook Desktop) share a low quota tier and will `429` on parallel queries.'
+    },
+    { key: 'entra', title: 'Entra ID', body:
+      '## Entra ID\nMicrosoft Graph enumeration. Single "Enumerate All" button runs every tab in parallel: Users, Service Principals, Groups, Directory Roles, Devices, Applications, Conditional Access, Admin Units, Group Owners, OAuth2 Grants, External Apps, Shadow Admins, Tenant Policy.\n\n' +
+      '### Most Interesting\nFirst tab. Aggregates critical + high findings from every Post-Auth section (KV expired secrets, Storage public access, Compute Owner roles, Entra shadow admins) into one prioritized list. Click any finding to jump to its source row.\n\n' +
+      '### Risk colorization\nEvery row carries a severity bucket (critical / high / medium / low / none). Badges paint the visual; no background paint on rows — read severity off the chips.'
+    },
+    { key: 'compute', title: 'Compute', body:
+      '## Compute\nWalks every Azure subscription, lists every ARM resource the principal can read, classifies effective permissions per resource into critical / high / medium / low buckets.\n\n' +
+      '### Risk model\n' +
+      '* **Critical** — pivotable permissions on a credential-bearing resource (`listKeys/action` on Storage, `secrets/read` on KV, `Owner` on a subscription).\n' +
+      '* **High** — write / management permissions short of full ownership (`Microsoft.Compute/virtualMachines/runCommand/action`).\n' +
+      '* **Medium** — read-only access to a sensitive resource.\n' +
+      '* **Low** — generic metadata read.\n\n' +
+      'Sorted by severity bucket then alpha within each bucket. Click a row to expand the per-bucket permission list.'
+    },
+    { key: 'kv', title: 'Key Vault', body:
+      '## Key Vault\nTwo-phase recon:\n\n' +
+      '1. **ARM phase** — list every vault the principal can see, check RBAC + access policies, flag soft-delete / purge-protection state.\n' +
+      '2. **Data-plane phase** — for vaults where the principal has the right data-plane role, enumerate every secret + cert, dump values, export certs as PFX (with private key) + PEM + raw base64.\n\n' +
+      '### Severity\n' +
+      '* **Critical** — secrets without expiry on a readable vault (supply-chain blast radius unbounded).\n' +
+      '* **High** — large vault (>20 secrets), everything reachable.\n' +
+      '* **Medium** — expired secrets (config drift; vault looks unmaintained).\n\n' +
+      '### Output\nPFX / PEM / raw secret values write to the `Output Path` directory (server-side, relative to `azprowl.exe`). Default `./KVOutput`.'
+    },
+    { key: 'storage', title: 'Storage', body:
+      '## Storage\nStorage accounts + containers + blobs. Single unified view: the accounts table is the entry point, each row has a **Browse** button that opens the inline blob browser below.\n\n' +
+      '### Findings flagged\n' +
+      '* **Critical** — public blob access enabled and at least one container is publicly readable.\n' +
+      '* **High** — account-level public access enabled even if no container currently opts in.\n' +
+      '* **Medium** — `supportsHttpsTrafficOnly` is false (cleartext credentials in transit).\n\n' +
+      '### Blob browser\nDrill: account → containers → blobs. Text-based blobs preview inline; sensitive-data scanner flags embedded keys / passwords / connection strings / bearer tokens. Any blob is downloadable directly through the browser.'
+    },
+    { key: 'logicapps', title: 'Logic Apps', body:
+      '## Logic Apps\nLists every Logic App across subscriptions. Per app: trigger details (HTTP / event-driven / public-facing), run history (lazy-loaded on click), per-action input/output inspection — sensitive-data scan flags API keys, passwords, bearer tokens, connection strings, tenant ids, app ids, usernames embedded in action payloads.\n\n' +
+      '### Severity\n' +
+      '* **Critical** — public trigger + managed identity (any caller can mint tokens for the assigned identity).\n' +
+      '* **High** — managed identity attached.\n' +
+      '* **Medium** — public trigger without identity attachment.'
+    },
+    { key: 'onedrive', title: 'OneDrive', body:
+      '## OneDrive\nList files the active token can read on the signed-in user\'s drive. Click **View** to preview text-based files inline; **Download** to pull binaries through the proxy.\n\n' +
+      'Combine with a token swap — a Graph-PowerShell or Office-365 client token can read more than a CLI client token, depending on consented scopes.'
+    },
+    { key: 'certauth', title: 'Cert Auth (PFX)', body:
+      '## Cert Auth (PFX)\nOAuth 2.0 client credentials flow signed with a stolen PFX certificate. Mint an app-registration access token directly without a user identity.\n\n' +
+      '### Inputs\n' +
+      '* **PFX file** — exported app registration cert (private key required).\n' +
+      '* **PFX password** — blank if not protected.\n' +
+      '* **Tenant ID** + **Client ID** — the app registration\'s tenant + appId.\n' +
+      '* **Scope** — pick from preset or supply a custom resource.\n\n' +
+      '### Result\nToken lands in the stored list. **Manual Commands** card below the form shows ready-to-paste `Connect-MgGraph`, `Connect-AzAccount`, and raw REST equivalents.'
+    },
+    { key: 'devlog', title: 'Dev Log', body:
+      '## Dev Log\nCaptures every fetch round-trip + nav event + JS error. Ring-buffered to 500 entries, newest on top.\n\n' +
+      'Filter by category — **All** / **Nav** / **API** / **Errors** — or pause logging via the Pause button. Use this when something looks wrong on a recon page; the request / response pair will be sitting right here.'
+    },
+    { key: 'opsec', title: 'OPSEC Notes', body:
+      '## OPSEC Notes\nazprowl is engineered for engagement-time recon, not stealth.\n\n' +
+      '* **Token minting is logged in the directory.** Every refresh-token redemption shows up in Entra sign-in logs. High volume = noisy.\n' +
+      '* **Resource-graph queries are logged in Azure Activity.** Each subscription read is in the activity log.\n' +
+      '* **Key Vault data-plane reads land in vault diagnostic logs** if logging is configured. Most aren\'t.\n' +
+      '* **Storage `listKeys` calls leave Activity Log entries** — highest-signal events. Use sparingly.\n\n' +
+      '### Mitigations\n' +
+      '* Stick to the **developer-client quota tier** for bulk reads.\n' +
+      '* Use **Cert Auth** when a PFX is in hand — app identities draw less correlation than user identities.\n' +
+      '* The **dev log** is your friend — if the directory pushes back (`429` / `ConditionalAccessFailed`), the log shows it immediately.'
+    },
+  ];
+
+  function md(src) {
+    var html = (src || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    var lines = html.split('\n');
+    var out = [], inList = false;
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      if (/^### /.test(ln))      { if (inList) { out.push('</' + inList + '>'); inList = false; } out.push('<h3>' + ln.slice(4) + '</h3>'); continue; }
+      if (/^## /.test(ln))       { if (inList) { out.push('</' + inList + '>'); inList = false; } out.push('<h2>' + ln.slice(3) + '</h2>'); continue; }
+      if (/^# /.test(ln))        { if (inList) { out.push('</' + inList + '>'); inList = false; } out.push('<h1>' + ln.slice(2) + '</h1>'); continue; }
+      if (/^\d+\.\s+/.test(ln))  { if (inList !== 'ol') { if (inList) out.push('</' + inList + '>'); out.push('<ol>'); inList = 'ol'; } out.push('<li>' + ln.replace(/^\d+\.\s+/, '') + '</li>'); continue; }
+      if (/^\* /.test(ln))       { if (inList !== 'ul') { if (inList) out.push('</' + inList + '>'); out.push('<ul>'); inList = 'ul'; } out.push('<li>' + ln.slice(2) + '</li>'); continue; }
+      if (ln.trim() === '')      { if (inList) { out.push('</' + inList + '>'); inList = false; } continue; }
+      if (inList) { out.push('</' + inList + '>'); inList = false; }
+      out.push('<p>' + ln + '</p>');
+    }
+    if (inList) out.push('</' + inList + '>');
+    return out.join('\n');
+  }
+
+  function render(key) {
+    var doc = DOCS.find(function(d) { return d.key === key; }) || DOCS[0];
+    body.innerHTML = '<div class="resources-content">' + md(doc.body) + '</div>';
+    nav.querySelectorAll('.resources-nav-item').forEach(function(b) {
+      b.classList.toggle('active', b.getAttribute('data-key') === doc.key);
+    });
+    try { localStorage.setItem('azp.resources.last', doc.key); } catch (_) {}
+  }
+
+  nav.innerHTML = DOCS.map(function(d) {
+    return '<button type="button" class="resources-nav-item" data-key="' + d.key + '">' + d.title + '</button>';
+  }).join('');
+  nav.addEventListener('click', function(e) {
+    var b = e.target.closest('.resources-nav-item');
+    if (b) render(b.getAttribute('data-key'));
+  });
+
+  var last = null;
+  try { last = localStorage.getItem('azp.resources.last'); } catch (_) {}
+  render(last || DOCS[0].key);
 })();
 
