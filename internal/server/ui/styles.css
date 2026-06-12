@@ -2,12 +2,12 @@
    Layout: header → identity strip (D2) → app(sidebar + content).
 
    ───────────────────────────────────────────────────────────────────
-   Color ramp — mostly ARK cyan/blue, nav-only crimson
+   Color ramp — primary cyan/blue accent, nav-only crimson
    ───────────────────────────────────────────────────────────────────
    Everything outside the .shell-nav / .nav-link / .nav-divider rules
-   wears ARK's cyan/blue ramp:
-       rgba(59, 130, 246, X)  = ARK blue   (hex 3b 82 f6)
-       rgba(92, 200, 255, X)  = ARK cyan   (hex 5c c8 ff)
+   wears the same cyan/blue ramp:
+       rgba(59, 130, 246, X)  = primary blue   (hex 3b 82 f6)
+       rgba(92, 200, 255, X)  = primary cyan   (hex 5c c8 ff)
        solid hex 3b82f6, 2563eb, 5cc8ff scattered through accent rules
    The nav alone keeps the AzProwl crimson ramp so the rail visibly
    carries the brand mark down:
@@ -58,7 +58,7 @@ body {
 *::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: var(--r-md); }
 *::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 
-/* ───── Header (meta-strip — mirrors ARK) ───── */
+/* ───── Header (meta-strip) ───── */
 .meta-strip {
   display: flex;
   align-items: center;
@@ -175,7 +175,7 @@ body {
   border-color: rgba(248, 113, 113, 0.65);
 }
 
-/* ───── Identity bar (mirrors ARK .identity-bar) ───── */
+/* ───── Identity bar  ───── */
 .identity-strip {
   display: flex;
   align-items: center;
@@ -196,7 +196,7 @@ body {
   letter-spacing: 0.06em;
 }
 
-/* The active token tab — same shape as ARK's .identity-tab.identity-tab-on:
+/* The active token tab — same shape as .identity-tab.identity-tab-on:
    linear-gradient blue tint, 1.5px #3b82f6 border, glowing box-shadow. */
 .identity-card {
   display: flex;
@@ -247,7 +247,7 @@ body {
               inset 0 0 10px rgba(245, 158, 11, 0.08);
 }
 
-/* Expired or <10 min remaining: red pulse (ARK pulse-urgent). */
+/* Expired or <10 min remaining: red pulse (pulse-urgent animation). */
 .identity-card.expired {
   animation: pulse-urgent 2s ease-in-out infinite;
   border-color: #ff5c5c;
@@ -386,10 +386,10 @@ body {
   height: calc(100vh - var(--layout-meta-height) - var(--layout-identity-bar));
 }
 
-/* ───── Sidebar — mirrors ARK .shell-nav 1:1 in structure / sizing /
+/* ───── Sidebar .shell-nav 1:1 in structure / sizing /
    spacing. Crimson accent (#ef4444 → #1d4ed8) keeps azprowl's brand
    identity while every padding / font-size / border-radius / gap
-   matches ARK's spec. Groups are collapsible (HTML wrapper .nav-group
+   matches the reference spec. Groups are collapsible (HTML wrapper .nav-group
    + .nav-group-body); state lives in localStorage via initNavGroups().
 
    Sizing constants (all from --sp-N tokens):
@@ -991,7 +991,7 @@ a.tbl-link:hover { text-decoration: underline; }
   color: var(--color-fg);
 }
 
-/* ───── Service function tabs (mirrors ARK .sv-fn-tabs) ───── */
+/* ───── Service function tabs  ───── */
 .sv-fn-tabs {
   display: flex;
   gap: 4px;
@@ -1037,7 +1037,7 @@ a.tbl-link:hover { text-decoration: underline; }
 .entra-tab-pane { display: none; }
 .entra-tab-pane.active { display: block; }
 
-/* ARK-style status dot for the Users table. Green = enabled & active,
+/* standard status dot for the Users table. Green = enabled & active,
    orange = enabled but no sign-in for >=90 days, red = disabled. */
 .entra-dot {
   display: inline-block;
@@ -1075,7 +1075,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 .run-bar .field { min-width: 280px; }
 .run-bar .actions { margin-top: 0; }
 
-/* ───── Identities layout (mirrors ARK Tokens & Auth page) ───── */
+/* ───── Identities layout  ───── */
 .identities-layout {
   display: flex;
   flex-direction: column;
@@ -1291,7 +1291,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 .token-row-active td { background: var(--color-accent-bg); }
 .token-row-active td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
 
-/* ───── Device code URL chips + sessions table (mirrors ARK) ───── */
+/* ───── Device code URL chips + sessions table ───── */
 .dc-url-chip {
   display: inline-flex;
   align-items: center;
@@ -1435,7 +1435,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-accent);
 }
 
-/* ───── Most Interesting (ARK .entra-interesting parity) ─────
+/* ───── Most Interesting (standard category strip) ─────
    Per-category section block: heading + count + scrollable table of
    findings sorted by severity. Replaces the flat-table layout. */
 .entra-interesting {
@@ -1607,7 +1607,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 .entra-status-row .status span { white-space: normal; }
 
-/* ───── ARK-style summary strip ───── */
+/* ───── standard summary strip ───── */
 .entra-summary {
   display: flex;
   align-items: stretch;
@@ -1674,7 +1674,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
    muted fg without changing weight; mono cells get monospace. No
    per-renderFn inline styles needed for any of this. */
 
-/* ARK-style entra badges. Used by the Groups Flags column and other
+/* standard entra badges. Used by the Groups Flags column and other
    tables that need compact "this row has property X" pills. Three
    variants: accent (neutral info), warn (notable), danger (alarm). */
 #sec-entra .entra-badge {
@@ -1691,9 +1691,9 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   font-weight: 600;
 }
 #sec-entra .entra-badge:first-child { margin-left: 0; }
-/* ARK badge underglow — gives each colored bubble a soft halo in its
+/* Badge underglow — gives each colored bubble a soft halo in its
    semantic colour so the severity reads at distance without painting
-   the row. Matches ARK's .entra-badge-danger / -warn / -accent
+   the row. Targets .entra-badge-danger / -warn / -accent
    box-shadow treatment. */
 #sec-entra .entra-badge-accent {
   background: var(--color-accent-bg);
@@ -2346,7 +2346,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   RESOURCES page — mirrors ARK ResourcesView.tsx exactly.
+   RESOURCES page ResourcesView.tsx exactly.
    ──────────────────────────────────────────────────────────────────
    • Header: accent-colored title with a left-border accent rail
    • Layout: 240-px sidebar + 1fr content area
@@ -2578,7 +2578,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 .resources-doc-body strong { color: #ffffff; font-weight: 600; }
 
 /* ── Bucket palette ──────────────────────────────────────────────
-   ARK's six function buckets — privesc (amber), persistence (red),
+   six function buckets — privesc (amber), persistence (red),
    loot (purple), analysis (cyan), composite (teal), enum (slate).
    Drives the H2 doc-head's left rail + chip + the sidebar item rail. */
 .resources-doc--privesc       .resources-doc-head { border-left-color: #f0b429; }
@@ -2655,7 +2655,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 /* ═══════════════════════════════════════════════════════════════════
    Device Code form row — form on the left, login-URL panel on the
-   right. Mirrors ARK's DeviceCodePanel side-by-side layout. Drops to
+   right. Mirrors the device-code panel side-by-side layout. Drops to
    a single column on narrow viewports.
    ═══════════════════════════════════════════════════════════════════ */
 .dc-form-row {
@@ -2694,7 +2694,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 
 /* Vertical list of URL rows. Each row: a small ⧉ copy button at left
-   followed by the full URL as a clickable link. Mirrors ARK
+   followed by the full URL as a clickable link. Standard layout.
    DeviceCodePanel.tsx's .dc-urls block layout. */
 .dc-urls-list {
   display: flex;

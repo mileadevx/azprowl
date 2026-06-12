@@ -559,7 +559,7 @@ function emptyRow(cols, msg) {
     };
   });
 
-  /* ── ARK-style session table — polls every 5s ────────────── */
+  /* ── standard session table — polls every 5s ────────────── */
   var FOCI_NAMES = (typeof FOCI_CLIENTS !== 'undefined') ? FOCI_CLIENTS : {};
 
   function shortDateTime(iso) {
@@ -853,7 +853,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
-  // Entra ID sub-tabs (mirrors ARK sv-fn-tabs).
+  // Entra ID sub-tabs .
   document.querySelectorAll('.sv-ftab[data-entra-tab]').forEach(function(btn) {
     btn.addEventListener('click', function() {
       var target = btn.getAttribute('data-entra-tab');
@@ -1146,7 +1146,7 @@ function decodeJWTPart(b64url) {
 }
 
 // Friendly names for well-known first-party client IDs. Mirrored from
-// ARK's IdentityBar CLIENT_SHORT map.
+// IdentityBar CLIENT_SHORT map.
 var FOCI_CLIENTS = {
   '1950a258-227b-4e31-a9cf-717495945fc2': 'Azure PowerShell',
   '04b07795-8ddb-461a-bbee-02f9e1bf7b46': 'Azure CLI',
@@ -1591,7 +1591,7 @@ var gComputeData = [];
   // Strict compute-type filter removed (was hiding resources the
   // summary strip had already counted, leaving the table empty while
   // the chips showed non-zero counts). The page label stays "Compute"
-  // to match ARK's nav slot, but the table shows every ARM resource
+  // to match the nav slot, but the table shows every ARM resource
   // the principal can read — same scope the backend enumerator walks.
 
   function renderResults() {
@@ -2922,7 +2922,7 @@ var DANGEROUS_APP_PERMS = {
 
 // Collect the dangerous *application*-type permissions on one application.
 // Returns array of human names (deduplicated would lose duplicate-grant
-// signal — we mirror ARK's behavior of showing "Application.ReadWrite.
+// signal — we surface showing "Application.ReadWrite.
 // OwnedBy" twice when the app declares it twice, which is itself a flag).
 // Cross-cache lookups so OAuth grants / Shadow Admins can render
 // "mssp-support" instead of the raw object-id GUID. Falls back to a
@@ -2963,7 +2963,7 @@ function appDangerousPerms(a) {
     (rra.resourceAccess || []).forEach(function(ra) {
       // Check both 'Role' (application permission, acts without a user)
       // AND 'Scope' (delegated, acts as the consenting user). Both are
-      // dangerous when granted to a third-party app — ARK flags both.
+      // dangerous when granted to a third-party app — flag both.
       var name = DANGEROUS_APP_PERMS[ra.id];
       if (name) hits.push(name);
     });
@@ -3513,7 +3513,7 @@ document.addEventListener('azp:token-change', function() {
   });
 });
 
-// ARK-style summary strip. Each renderFn pumps its count in here; the
+// standard summary strip. Each renderFn pumps its count in here; the
 // strip + last-activity stamp updates as categories complete during a
 // parallel Enumerate All.
 function setEntraCount(cat, n) {
@@ -3606,7 +3606,7 @@ window.filterInteresting = function(q) {
   renderInteresting();
 };
 
-// ARK-style Most Interesting: per-section schemas, not a generic
+// standard Most Interesting: per-section schemas, not a generic
 // Severity/Name/Why table. Each section has its own columns and is
 // derived from gFindings + the raw category data so we can render
 // specific signal (UPN, membership rule, capability path) instead of
@@ -3620,7 +3620,7 @@ function renderInteresting() {
   var sections = [];
 
   // ── High-risk users ─────────────────────────────────────
-  // ARK columns: Risk / UPN / Display name / Top finding
+  // Columns: Risk / UPN / Display name / Top finding
   var users = (gFindings['Users'] || [])
     .filter(function(f) { return f.severity === 'critical' || f.severity === 'high'; })
     .sort(function(a, b) { return (SEV_RANK[a.severity] || 9) - (SEV_RANK[b.severity] || 9); });
@@ -3646,7 +3646,7 @@ function renderInteresting() {
   }
 
   // ── Dynamic groups ──────────────────────────────────────
-  // ARK columns: Display name / Membership rule / Description
+  // Columns: Display name / Membership rule / Description
   // Only show dynamic groups (admin-pattern non-dynamic groups land in
   // their own section if we add one — for now they're in High-risk users
   // via the role correlation).
@@ -3679,7 +3679,7 @@ function renderInteresting() {
   }
 
   // ── Apps with dangerous permissions ─────────────────────
-  // ARK columns: Display name / Dangerous perms / Publisher
+  // Columns: Display name / Dangerous perms / Publisher
   // Source: applications whose requiredResourceAccess declares one of the
   // app-permission IDs in DANGEROUS_APP_PERMS (Application.ReadWrite.*,
   // AppRoleAssignment.ReadWrite.*, RoleManagement.ReadWrite.Directory,
@@ -3753,7 +3753,7 @@ function renderInteresting() {
   }
 
   // ── Tenant-wide OAuth grants ────────────────────────────
-  // ARK-style columns: Client / Resource / Scope / Consent
+  // standard columns: Client / Resource / Scope / Consent
   // Source: critical OAuth2 grants pushed by runOAuthGrantsEnum (the
   // AllPrincipals + dangerous-scope set). These are tenant-wide consents
   // — every user already has the surface — and deserve their own callout
@@ -3790,7 +3790,7 @@ function renderInteresting() {
   }
 
   // ── Shadow admins (composite) ───────────────────────────
-  // ARK columns: Kind / Principal / Capability / Why
+  // Columns: Kind / Principal / Capability / Why
   // Composite of every non-role privilege path the data surfaces:
   //   - application: app with dangerous Graph perms (owner or added
   //     credential becomes shadow admin once consented)
@@ -3800,7 +3800,7 @@ function renderInteresting() {
   var shadow = [];
 
   // Service Principals with dangerous *granted* permissions — the
-  // consented-in-this-tenant shadow admins. Mirrors ARK exactly.
+  // consented-in-this-tenant shadow admins. Standard pattern.
   (gFindings['SP Dangerous Perms'] || []).forEach(function(f) {
     shadow.push({
       kind: 'application',
@@ -4164,7 +4164,7 @@ function renderUsersTable(rows) {
         // itself. We surface admin accounts that are *also* something
         // unusual: external (Guest), shadow-admin-by-AD-compromise (on-prem
         // synced), or stale (disabled-but-still-privileged config drift).
-        // ARK Most Interesting > High-risk users carries UPN + displayName +
+        // Most Interesting > High-risk users carries UPN + displayName +
         // a one-line "Top finding" (the top role name, not the long why text).
         // Build the extras once so each push attaches them.
         var tier0Names = roles.filter(function(r){return r.tier0;}).map(function(r){return r.name;}).join(', ');
@@ -4184,7 +4184,7 @@ function renderUsersTable(rows) {
         } else if (hasTier0Role && dormant) {
           pushFinding('Users', 'high', u.userPrincipalName || u.displayName, 'Tier-0 role-holder dormant ≥ 90 days (' + tier0Names + ') — abandoned admin account', userExtras);
         } else if (hasTier0Role) {
-          // Plain tier-0 holder — surface as critical in Most Interesting (ARK
+          // Plain tier-0 holder — surface as critical in Most Interesting (the
           // shows every Global Admin in High-risk users by default; the prior
           // "default roles don't matter" guidance was for the per-table tints,
           // not the Most Interesting view itself).
@@ -4335,11 +4335,11 @@ async function runGroupsEnum() {
 
         var rowCls = entraRowCls(groupSev(g));
 
-        // ARK Type column: "Dynamic" or "Assigned" — single keyword, all the
+        // Type column: "Dynamic" or "Assigned" — single keyword, all the
         // detail goes into Flags + Membership rule.
         var typeLabel = isDynamic ? 'Dynamic' : 'Assigned';
 
-        // ARK Flags column — pill badges, only show set flags so the row
+        // Flags column — pill badges, only show set flags so the row
         // reads like a checklist instead of a wall of empty cells.
         var flagsHtml = '';
         if (g.securityEnabled === true) flagsHtml += '<span class="entra-badge entra-badge-accent">security</span>';
@@ -4358,7 +4358,7 @@ async function runGroupsEnum() {
           : ruleShort;
 
         // Carry the membership rule + description so the Most Interesting
-        // > Dynamic groups section can render ARK's three columns
+        // > Dynamic groups section can render three columns
         // (Display name / Membership rule / Description).
         var groupExtras = {
           displayName: g.displayName || '',
@@ -4555,7 +4555,7 @@ async function runAppsEnum() {
           publisher: a.publisherDomain || '',
         };
         if (dangerous.length) {
-          // Mirror ARK behaviour: this finding lights up the dedicated
+          // Standard pattern: this finding lights up the dedicated
           // "Apps with dangerous permissions" section AND feeds Shadow
           // Admins (any owner / added credential becomes a shadow admin).
           pushFinding('Applications', 'critical', a.displayName,
@@ -6604,7 +6604,7 @@ loadTokens();
     return out.join('\n');
   }
 
-  // ARK-style: sidebar lists docs grouped + searchable; body renders
+  // Sidebar lists docs grouped + searchable; body renders
   // the selected doc's markdown with bucket-colored H2 chip + a
   // dimmed group label as the kicker line.
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }

@@ -1,5 +1,5 @@
 /* ===========================================================
-   ARK Design Tokens
+   Design Tokens
    Azure Portal dark-first, dense operator UI, with light-mode
    parity. Every visual value in the app should resolve to a token
    declared here — no inline CSS var definitions or hex codes
@@ -30,7 +30,7 @@
   --color-border-strong:  #444c56;
   --color-border-focus:   #539bf5;
 
-  /* ---- Color — brand accent (ARK GitHub Dark Dimmed blue) ----
+  /* ---- Color — brand accent (GitHub Dark Dimmed blue) ----
      The nav rail in styles.css stays crimson on purpose (matches the
      header brand mark). The accent token below is what cascades into
      identity strip, id-tabs, sv-ftabs, dc-url-chip, copy-bubble, etc.

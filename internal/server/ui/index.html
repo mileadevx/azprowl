@@ -34,7 +34,7 @@
 <!-- placeholder removed: "Pick one on the Tokens page" -->
 
 <div class="app">
-  <!-- Sidebar Navigation (mirrors ARK .shell-nav). Groups are collapsible
+  <!-- Sidebar Navigation . Groups are collapsible
        — click a .nav-group-head / .nav-subgroup-head to toggle. State
        persists in localStorage via app.js's initNavGroups(). Icons are
        inline SVG (lucide stroke-style). -->
@@ -126,7 +126,7 @@
     <div class="section active" id="sec-tokens">
       <div class="identities-layout">
 
-        <!-- Device code strip on top (mirrors ARK identities-devicecode) -->
+        <!-- Device code strip on top  -->
         <div class="identities-devicecode">
           <div class="card">
             <div class="card-header"><h2>Device Code Phishing</h2></div>
@@ -196,10 +196,10 @@
                 </div>
               </form>
 
-              <!-- Device-login URLs — mirrors ARK DeviceCodePanel.tsx.
+              <!-- Device-login URLs DeviceCodePanel.tsx.
                    Each row: `.copy-icon-btn` (reusable ⧉ button) + the
                    full URL as a clickable link that opens in a new
-                   tab (azprowl-specific — ARK's URL was static text). -->
+                   tab (azprowl-specific — upstream URL was static text). -->
               <aside class="dc-urls-panel">
                 <div class="dc-urls-label">Device Login URLs</div>
                 <div class="dc-urls-list">
@@ -223,7 +223,7 @@
               </aside>
               </div><!-- /dc-form-row -->
 
-              <!-- ARK-style sessions table: ID | Label | User Code | Client | Status | Started | Expires | Actions -->
+              <!-- standard sessions table: ID | Label | User Code | Client | Status | Started | Expires | Actions -->
               <div class="tbl-wrap" style="margin-top:14px">
                 <table class="dc-sessions-table">
                   <thead>
@@ -250,7 +250,7 @@
           </div>
         </div>
 
-        <!-- 3-col body (mirrors ARK identities-grid) -->
+        <!-- 3-col body  -->
         <div class="identities-grid">
 
           <!-- LEFT: stored token list -->
@@ -296,7 +296,7 @@
                   </div>
                 </div>
 
-                <!-- IDENTITY pane: derived from JWT claims (mirrors ARK Mission Control Identity tile) -->
+                <!-- IDENTITY pane: derived from JWT claims (mirrors Identity tile) -->
                 <div class="detail-pane" data-detail-pane="identity">
                   <div id="identityEmptyClaims" class="empty-detail" style="display:none">
                     Access token has no decodable claims (opaque token or non-JWT).
@@ -481,7 +481,7 @@
         Walks every subscription, lists each resource, then evaluates per-resource permissions and buckets them into critical / high / medium / low. Subscriptions, Key Vaults, and Storage accounts can reach critical; everything else caps at high.
       </p>
 
-      <!-- ARK-style summary strip — counts populated after a run. -->
+      <!-- standard summary strip — counts populated after a run. -->
       <div class="entra-summary" id="enumSummary">
         <div class="entra-summary-item"><div class="count" data-cat="total">&mdash;</div><div class="label">Resources</div></div>
         <div class="entra-summary-item"><div class="count" data-cat="critical">&mdash;</div><div class="label">Critical</div></div>
@@ -1047,7 +1047,7 @@
         <span class="status" id="entraStatus"><span class="spinner"></span><span id="entraStatusText"></span></span>
       </div>
 
-      <!-- ARK-style category summary strip — counts + last-activity stamp -->
+      <!-- standard category summary strip — counts + last-activity stamp -->
       <div class="entra-summary" id="entraSummary">
         <div class="entra-summary-item"><div class="count" data-cat="users">—</div><div class="label">Users</div></div>
         <div class="entra-summary-item"><div class="count" data-cat="sps">—</div><div class="label">Service Principals</div></div>
@@ -1076,7 +1076,7 @@
         <button class="sv-ftab" data-entra-tab="tenantpolicy">Tenant Policy</button>
       </div>
 
-      <!-- MOST INTERESTING — per-category sections (ARK layout) -->
+      <!-- MOST INTERESTING — per-category sections  -->
       <div class="entra-tab-pane active" data-entra-pane="interesting">
         <div class="toolbar" style="margin-bottom:8px">
           <span style="font-size:12px;color:var(--color-fg-dim)">
@@ -1092,7 +1092,7 @@
         </div>
       </div>
 
-      <!-- USERS (ARK Entra Users layout) -->
+      <!-- USERS (Entra Users layout) -->
       <div class="entra-tab-pane" data-entra-pane="users">
         <div class="toolbar">
           <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
@@ -1132,7 +1132,7 @@
         </div>
       </div>
 
-      <!-- GROUPS (mirrors ARK GroupsTable: Display name / Type / Flags / Membership rule / Description) -->
+      <!-- GROUPS (mirrors standard GroupsTable: Display name / Type / Flags / Membership rule / Description) -->
       <div class="entra-tab-pane" data-entra-pane="groups">
         <div class="toolbar">
           <input type="search" id="groupsSearch" placeholder="Filter by name / oid / rule…" oninput="filterTable('groupsBody',this.value)">
