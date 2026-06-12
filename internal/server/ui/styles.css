@@ -2469,3 +2469,63 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-blobbrowser #blobBreadcrumb a:hover { text-decoration: underline; }
 
+/* ═══════════════════════════════════════════════════════════════════
+   Azure Enum table — new compact layout:
+     Risk (bubble pill) | Resource (name + humanized type) | Findings
+   Replaces the 4 numeric Crit/High/Med/Total columns with a single
+   Findings cell that surfaces the top permission inline (colored chip)
+   plus an overflow line for remaining counts. The Risk pill is sized
+   up so severity reads at a glance from across the table.
+   ═══════════════════════════════════════════════════════════════════ */
+
+#sec-azureenum .azureenum-table {
+  table-layout: auto;
+  width: 100%;
+}
+#sec-azureenum .azureenum-table tbody td { vertical-align: middle; }
+
+/* Risk column: bubble pill — fixed minimum width so every severity
+   reads as the same shape, full pill radius, bigger padding, and
+   bolder letterforms than the inline .entra-badge default. */
+#sec-azureenum .entra-badge-bubble {
+  display: inline-block;
+  min-width: 80px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+/* Resource cell: bold name on top, dim humanized type below. */
+#sec-azureenum .azureenum-resource-name {
+  font-size: 13px;
+  line-height: 1.3;
+  margin-bottom: 1px;
+}
+#sec-azureenum .azureenum-resource-type {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-fg-dim);
+}
+
+/* Findings cell: top perm as a colored chip, optional overflow text
+   in dim small. flex layout keeps the chip + overflow on one line and
+   wraps gracefully on narrow viewports. */
+#sec-azureenum .azureenum-findings-cell {
+  display: table-cell;
+}
+#sec-azureenum .azureenum-findings-cell .entra-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  vertical-align: middle;
+}
+#sec-azureenum .azureenum-findings-overflow {
+  margin-left: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+

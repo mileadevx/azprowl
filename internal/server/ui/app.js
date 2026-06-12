@@ -1411,15 +1411,99 @@ var gAzureEnumData = [];
     }
   }
 
-  // Per-cell severity badge — uses Entra's underglow variants. Mapped
-  // per the contract: critical = danger, high = warn, medium = accent,
-  // low = neutral baseline, none = em-dash.
-  function sevBadge(sev) {
-    if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">Critical</span>';
-    if (sev === 'high')     return '<span class="entra-badge entra-badge-warn">High</span>';
-    if (sev === 'medium')   return '<span class="entra-badge entra-badge-accent">Medium</span>';
-    if (sev === 'low')      return '<span class="entra-badge">Low</span>';
-    return '<span class="dim small">—</span>';
+  // Risk bubble — bigger pill than the inline .entra-badge, anchored
+  // in its own column. CSS in #sec-azureenum bumps padding + radius so
+  // the severity reads at a glance from across the table.
+  function sevBubble(sev) {
+    if (sev === 'critical') return '<span class="entra-badge entra-badge-bubble entra-badge-danger">Critical</span>';
+    if (sev === 'high')     return '<span class="entra-badge entra-badge-bubble entra-badge-warn">High</span>';
+    if (sev === 'medium')   return '<span class="entra-badge entra-badge-bubble entra-badge-accent">Medium</span>';
+    if (sev === 'low')      return '<span class="entra-badge entra-badge-bubble">Low</span>';
+    return '<span class="entra-badge entra-badge-bubble" style="opacity:.5">None</span>';
+  }
+
+  // Humanize the verbose Azure resource type into something operators
+  // can scan. Falls back to the last segment for anything not in the
+  // map ("Microsoft.Foo/bar/baz" → "baz").
+  var AZ_TYPE_NAMES = {
+    'Microsoft.Resources/subscriptions':         'Subscription',
+    'Microsoft.Resources/resourceGroups':        'Resource Group',
+    'Microsoft.Storage/storageAccounts':         'Storage Account',
+    'Microsoft.KeyVault/vaults':                 'Key Vault',
+    'Microsoft.Compute/virtualMachines':         'Virtual Machine',
+    'Microsoft.Compute/disks':                   'Managed Disk',
+    'Microsoft.Compute/virtualMachineScaleSets': 'VM Scale Set',
+    'Microsoft.Web/sites':                       'Web App / Function',
+    'Microsoft.Web/serverFarms':                 'App Service Plan',
+    'Microsoft.Network/virtualNetworks':         'Virtual Network',
+    'Microsoft.Network/networkSecurityGroups':   'NSG',
+    'Microsoft.Network/publicIPAddresses':       'Public IP',
+    'Microsoft.Network/networkInterfaces':       'Network Interface',
+    'Microsoft.Logic/workflows':                 'Logic App',
+    'Microsoft.ContainerService/managedClusters':'AKS Cluster',
+    'Microsoft.Sql/servers':                     'SQL Server',
+    'Microsoft.DocumentDB/databaseAccounts':     'Cosmos DB',
+    'Microsoft.Authorization/roleAssignments':   'Role Assignment',
+    'Microsoft.ManagedIdentity/userAssignedIdentities': 'Managed Identity',
+    'Microsoft.Automation/automationAccounts':   'Automation Account',
+    'Microsoft.RecoveryServices/vaults':         'Recovery Services Vault',
+  };
+  function humanType(t) {
+    if (!t) return '';
+    if (AZ_TYPE_NAMES[t]) return AZ_TYPE_NAMES[t];
+    var parts = t.split('/');
+    return parts[parts.length - 1] || t;
+  }
+
+  // Truncate a full ARM perm string down to the operation name —
+  // "Microsoft.Storage/storageAccounts/listKeys/action" → "listKeys".
+  function shortPerm(p) {
+    if (!p) return '';
+    var parts = p.split('/');
+    if (parts.length >= 2 && parts[parts.length - 1] === 'action') return parts[parts.length - 2];
+    if (parts.length >= 2 && parts[parts.length - 1] === 'read')   return parts[parts.length - 2] + '/read';
+    if (parts.length >= 2 && parts[parts.length - 1] === 'write')  return parts[parts.length - 2] + '/write';
+    if (parts.length >= 2 && parts[parts.length - 1] === 'delete') return parts[parts.length - 2] + '/delete';
+    return parts[parts.length - 1] || p;
+  }
+
+  // Pick the highest-severity perm to surface inline in the Findings
+  // cell. Operators want the worst thing first, not an alphabetical
+  // sample.
+  function topPerm(r) {
+    if (r.critPerms && r.critPerms.length) return { sev: 'critical', name: r.critPerms[0] };
+    if (r.highPerms && r.highPerms.length) return { sev: 'high',     name: r.highPerms[0] };
+    if (r.medPerms  && r.medPerms.length)  return { sev: 'medium',   name: r.medPerms[0] };
+    return null;
+  }
+
+  // Findings column — top perm shown as a colored chip with its sev,
+  // plus an overflow chip listing remaining counts at lower severities.
+  // Replaces the four numeric Crit/High/Med/Total columns.
+  function findingsCell(r) {
+    var tp = topPerm(r);
+    if (!tp) {
+      if (r.admin) return '<span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">Owner</span>';
+      return '<span class="dim small">No critical/high/medium findings</span>';
+    }
+    var sevCls =
+      tp.sev === 'critical' ? 'entra-badge-danger' :
+      tp.sev === 'high'     ? 'entra-badge-warn' :
+                              'entra-badge-accent';
+    var html = '<span class="entra-badge ' + sevCls + '" title="' + esc(tp.name) + '">' +
+               esc(shortPerm(tp.name)) + '</span>';
+    var bits = [];
+    var extraCrit = (r.crit || 0) - (tp.sev === 'critical' ? 1 : 0);
+    var extraHigh = (r.high || 0) - (tp.sev === 'high'     ? 1 : 0);
+    var extraMed  = (r.med  || 0) - (tp.sev === 'medium'   ? 1 : 0);
+    if (extraCrit > 0) bits.push(extraCrit + ' more crit');
+    if (extraHigh > 0) bits.push(extraHigh + ' high');
+    if (extraMed  > 0) bits.push(extraMed  + ' med');
+    if (bits.length) {
+      html += ' <span class="dim small azureenum-findings-overflow">+ ' + bits.join(' &middot; ') + '</span>';
+    }
+    if (r.admin) html += ' <span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">Owner</span>';
+    return html;
   }
 
   function renderResults() {
@@ -1437,25 +1521,20 @@ var gAzureEnumData = [];
     rows = sortBySeverity(rows, window.azureEnumSev, 'name');
     countBadge.textContent = rows.length + ' / ' + (gAzureEnumData || []).length;
     if (rows.length === 0) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No results</td></tr>';
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="3">No results</td></tr>';
       return;
     }
     var html = '';
     rows.forEach(function(r) {
       var sev = window.azureEnumSev(r);
       var rowCls = entraRowCls(sev);
-      var admin = r.admin
-        ? ' <span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">Admin</span>'
-        : '';
       html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
         ' data-row-id="' + esc(r.id || '') + '" data-cat="azureenum">' +
-        '<td><span class="entra-badge-row">' + sevBadge(sev) + admin + '</span></td>' +
-        '<td><b>' + esc(r.name || '') + '</b></td>' +
-        '<td class="dim mono small">' + esc(r.type || '') + '</td>' +
-        '<td style="text-align:right">' + (r.crit  > 0 ? esc(String(r.crit))  : '<span class="dim small">—</span>') + '</td>' +
-        '<td style="text-align:right">' + (r.high  > 0 ? esc(String(r.high))  : '<span class="dim small">—</span>') + '</td>' +
-        '<td style="text-align:right">' + (r.med   > 0 ? esc(String(r.med))   : '<span class="dim small">—</span>') + '</td>' +
-        '<td style="text-align:right"><b>' + esc(String(r.total || 0)) + '</b></td></tr>';
+        '<td>' + sevBubble(sev) + '</td>' +
+        '<td><div class="azureenum-resource-name"><b>' + esc(r.name || '') + '</b></div>' +
+              '<div class="azureenum-resource-type dim small">' + esc(humanType(r.type)) + '</div></td>' +
+        '<td class="azureenum-findings-cell">' + findingsCell(r) + '</td>' +
+        '</tr>';
     });
     tbody.innerHTML = html;
   }
