@@ -2298,6 +2298,7 @@ var ENTRA_DATA_ACCESSORS = {
   tenantpolicy:function() { return [gTenantPolicyData].filter(Boolean); },
   logicapps:   function() { return gLogicAppsData || []; },
   storagerecon:function() { return gStorageReconData || []; },
+  kvrecon:     function() { return gKVReconData || []; },
 };
 
 window.downloadEntra = function(cat, format) {
@@ -2386,7 +2387,9 @@ document.addEventListener('click', function(e) {
 
 function entraDetailFor(cat, rowId) {
   var data = (ENTRA_DATA_ACCESSORS[cat] || function() { return []; })();
-  var row = data.find(function(r) { return r && (r.id === rowId || r.appId === rowId || r.groupId === rowId); });
+  var row = data.find(function(r) {
+    return r && (r.id === rowId || r.appId === rowId || r.groupId === rowId || r.name === rowId);
+  });
   if (!row) return null;
 
   // Logic Apps detail is bespoke — portal chip links + inline lazy-loaded
@@ -2439,6 +2442,42 @@ function entraDetailFor(cat, rowId) {
       html += '<div class="entra-detail-meta"><span class="dim">Declares dangerous Graph perms:</span> ' + perms.map(function(p) {
         return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
       }).join(' ') + '</div>';
+    }
+  } else if (cat === 'kvrecon') {
+    // Show secrets + certs with severity badges so the operator can
+    // scan dangerous items without clicking into the drill-down card.
+    var nowSec = Math.floor(Date.now() / 1000);
+    var secrets = (row.secrets || []);
+    var certs   = (row.certs   || []);
+    if (secrets.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Secrets (' + secrets.length + '):</span> <span class="entra-badge-row">' +
+        secrets.slice(0, 24).map(function(s) {
+          var sev = (typeof kvSecretSev === 'function') ? kvSecretSev(s) : 'none';
+          var dangerName = /password|key|secret|token|pwd|cred/i.test(s.name || '');
+          var cls = sev === 'critical' ? 'entra-badge entra-badge-danger'
+                  : sev === 'high'     ? 'entra-badge entra-badge-danger'
+                  : sev === 'medium'   ? 'entra-badge entra-badge-warn'
+                  : 'entra-badge';
+          var tip = s.exp === 0 ? 'no expiry' : ('expires ' + (s.expDisplay || ''));
+          if (dangerName) tip += ' • name matches dangerous pattern';
+          return '<span class="' + cls + '" title="' + esc(tip) + '">' + esc(s.name) + '</span>';
+        }).join(' ') +
+        (secrets.length > 24 ? '<span class="dim small"> +' + (secrets.length - 24) + '</span>' : '') +
+        '</span></div>';
+    }
+    if (certs.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Certificates (' + certs.length + '):</span> <span class="entra-badge-row">' +
+        certs.slice(0, 16).map(function(c) {
+          var expCls = (c.exp > 0 && c.exp < nowSec) ? 'entra-badge entra-badge-warn' : 'entra-badge entra-badge-accent';
+          var tip = (c.expDisplay ? 'expires ' + c.expDisplay : 'no expiry') +
+                    (c.thumbprint ? ' • ' + c.thumbprint : '');
+          return '<span class="' + expCls + '" title="' + esc(tip) + '">' + esc(c.name) + '</span>';
+        }).join(' ') +
+        (certs.length > 16 ? '<span class="dim small"> +' + (certs.length - 16) + '</span>' : '') +
+        '</span></div>';
+    }
+    if (row.vaultUri) {
+      html += '<div class="entra-detail-meta"><span class="dim">Vault URI:</span> <code>' + esc(row.vaultUri) + '</code></div>';
     }
   } else if (cat === 'storagerecon') {
     var props = row.properties || {};

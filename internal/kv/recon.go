@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"azprowl/internal/arm"
 	"azprowl/internal/auth"
@@ -21,9 +22,129 @@ type Config struct {
 	KVAPIVersion string
 }
 
-// Run orchestrates Key Vault enumeration end-to-end.
-// All output is streamed to logCh as human-readable lines.
+// SecretRow is the structured per-secret record exposed to the UI. The
+// log box still gets the human-readable streaming lines via logCh — this
+// is the side-channel the inline KV Recon table renders from.
+type SecretRow struct {
+	Name        string `json:"name"`
+	Enabled     bool   `json:"enabled"`
+	Exp         int64  `json:"exp"`         // unix epoch; 0 = no expiry
+	ExpDisplay  string `json:"expDisplay"`  // "No expiry" / "2026-04-12"
+	ContentType string `json:"contentType"`
+	Error       string `json:"error,omitempty"`
+}
+
+// CertRow is the structured per-certificate record exposed to the UI.
+type CertRow struct {
+	Name        string `json:"name"`
+	Thumbprint  string `json:"thumbprint"`
+	Enabled     bool   `json:"enabled"`
+	Nbf         int64  `json:"nbf"`
+	Exp         int64  `json:"exp"`
+	NbfDisplay  string `json:"nbfDisplay"`
+	ExpDisplay  string `json:"expDisplay"`
+	ContentType string `json:"contentType"`
+	Error       string `json:"error,omitempty"`
+}
+
+// VaultRow is the structured per-vault record. Aggregates secrets + certs +
+// metadata so the renderFn can severity-bucket each vault at a glance.
+type VaultRow struct {
+	Name                  string      `json:"name"`
+	ResourceGroup         string      `json:"resourceGroup"`
+	Location              string      `json:"location"`
+	VaultURI              string      `json:"vaultUri"`
+	EnableSoftDelete      *bool       `json:"enableSoftDelete"`
+	EnablePurgeProtection *bool       `json:"enablePurgeProtection"`
+	RBACError             string      `json:"rbacError,omitempty"`
+	Secrets               []SecretRow `json:"secrets"`
+	Certs                 []CertRow   `json:"certs"`
+	SecretsError          string      `json:"secretsError,omitempty"`
+	CertsError            string      `json:"certsError,omitempty"`
+}
+
+// Result is the structured output of a Run, populated alongside the log
+// stream. UI fetches this after the SSE `done` event.
+type Result struct {
+	mu             sync.Mutex
+	SubscriptionID string     `json:"subscriptionId"`
+	TenantID       string     `json:"tenantId"`
+	Vaults         []VaultRow `json:"vaults"`
+	Error          string     `json:"error,omitempty"`
+}
+
+// ResultSnapshot is a copy of Result safe to marshal (no embedded mutex)
+// — returned from Snapshot() so the JSON encoder can't trigger
+// "copies lock value" vet warnings.
+type ResultSnapshot struct {
+	SubscriptionID string     `json:"subscriptionId"`
+	TenantID       string     `json:"tenantId"`
+	Vaults         []VaultRow `json:"vaults"`
+	Error          string     `json:"error,omitempty"`
+}
+
+// addVault appends a vault row under lock — Run is single-goroutine today
+// but the lock keeps the API safe if it ever fans out.
+func (r *Result) addVault(v VaultRow) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.Vaults = append(r.Vaults, v)
+	r.mu.Unlock()
+}
+
+func (r *Result) setMeta(sub, tenant string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.SubscriptionID = sub
+	r.TenantID = tenant
+	r.mu.Unlock()
+}
+
+func (r *Result) setError(msg string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.Error = msg
+	r.mu.Unlock()
+}
+
+// Snapshot returns a copy of the result safe for JSON marshalling without
+// holding the lock.
+func (r *Result) Snapshot() ResultSnapshot {
+	if r == nil {
+		return ResultSnapshot{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := ResultSnapshot{
+		SubscriptionID: r.SubscriptionID,
+		TenantID:       r.TenantID,
+		Error:          r.Error,
+	}
+	if len(r.Vaults) > 0 {
+		out.Vaults = append([]VaultRow{}, r.Vaults...)
+	}
+	return out
+}
+
+// Run orchestrates Key Vault enumeration end-to-end. The log stream is
+// preserved (collapsible <details> in the UI); structured rows for the
+// inline tables are returned via the optional *Result. Pass nil for
+// log-only behaviour (legacy callers).
 func Run(cfg Config, logCh chan<- string) {
+	RunWithResult(cfg, logCh, nil)
+}
+
+// RunWithResult is Run that also populates a *Result for the inline UI
+// tables. Errors are recorded both as log lines and on the matching
+// Result field so the UI can render partial output even after a phase
+// fails.
+func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 
 	sse.Banner(logCh, "PHASE 1 — TOKEN ACQUISITION")
 
@@ -34,6 +155,7 @@ func Run(cfg Config, logCh chan<- string) {
 	)
 	if err != nil {
 		sse.Fail(logCh, "ARM token failed: %v", err)
+		res.setError("ARM token failed: " + err.Error())
 		return
 	}
 	sse.OK(logCh, "ARM token acquired. Preview: %s", auth.Preview(armToken))
@@ -45,6 +167,7 @@ func Run(cfg Config, logCh chan<- string) {
 	)
 	if err != nil {
 		sse.Fail(logCh, "Key Vault token failed: %v", err)
+		res.setError("Key Vault token failed: " + err.Error())
 		return
 	}
 	sse.OK(logCh, "Key Vault token acquired. Preview: %s", auth.Preview(kvToken))
@@ -54,10 +177,12 @@ func Run(cfg Config, logCh chan<- string) {
 	sub, err := arm.GetSubscription(armToken)
 	if err != nil {
 		sse.Fail(logCh, "Subscription discovery failed: %v", err)
+		res.setError("Subscription discovery failed: " + err.Error())
 		return
 	}
 	sse.OK(logCh, "Subscription : %s (%s)", sub.DisplayName, sub.SubscriptionID)
 	sse.OK(logCh, "Tenant       : %s", sub.TenantID)
+	res.setMeta(sub.SubscriptionID, sub.TenantID)
 
 	sse.Banner(logCh, "PHASE 3 — VAULT ENUMERATION")
 
@@ -65,6 +190,7 @@ func Run(cfg Config, logCh chan<- string) {
 	vaults, err := arm.ListVaults(armToken, sub.SubscriptionID, cfg.VaultName)
 	if err != nil {
 		sse.Fail(logCh, "Vault enumeration failed: %v", err)
+		res.setError("Vault enumeration failed: " + err.Error())
 		return
 	}
 	if len(vaults) == 0 {
@@ -84,6 +210,7 @@ func Run(cfg Config, logCh chan<- string) {
 
 	if err := output.EnsureDir(cfg.OutputPath); err != nil {
 		sse.Fail(logCh, "Cannot create output directory: %v", err)
+		res.setError("Cannot create output directory: " + err.Error())
 		return
 	}
 	sse.OK(logCh, "Output directory: %s", cfg.OutputPath)
@@ -92,6 +219,18 @@ func Run(cfg Config, logCh chan<- string) {
 		vaultName := vault.Name
 		vaultURI := strings.TrimRight(vault.Properties.VaultURI, "/")
 		resourceGroup := arm.ResourceGroupFromID(vault.ID)
+
+		// Per-vault row populated as the phases progress; appended to
+		// the result only at the bottom of this loop iteration so a
+		// `continue` mid-phase still ships partial data to the UI.
+		vrow := VaultRow{
+			Name:                  vaultName,
+			ResourceGroup:         resourceGroup,
+			Location:              vault.Location,
+			VaultURI:              vault.Properties.VaultURI,
+			EnableSoftDelete:      vault.Properties.EnableSoftDelete,
+			EnablePurgeProtection: vault.Properties.EnablePurgeProtection,
+		}
 
 		logCh <- ""
 		logCh <- strings.Repeat("=", 63)
@@ -103,6 +242,7 @@ func Run(cfg Config, logCh chan<- string) {
 		perms, err := arm.GetRBACPermissions(armToken, sub.SubscriptionID, resourceGroup, vaultName)
 		if err != nil {
 			sse.Fail(logCh, "RBAC check failed: %v", err)
+			vrow.RBACError = err.Error()
 		} else if len(perms) == 0 {
 			sse.Warn(logCh, "No RBAC permissions returned.")
 		} else {
@@ -131,6 +271,7 @@ func Run(cfg Config, logCh chan<- string) {
 		secretNames, err := ListSecretNames(kvToken, vaultURI, cfg.KVAPIVersion)
 		if err != nil {
 			sse.Fail(logCh, "Secret enumeration failed: %v", err)
+			vrow.SecretsError = err.Error()
 		} else if len(secretNames) == 0 {
 			sse.Warn(logCh, "No secrets found.")
 		} else {
@@ -152,6 +293,7 @@ func Run(cfg Config, logCh chan<- string) {
 						"Value        : [RETRIEVAL FAILED - "+err.Error()+"]",
 						"",
 					)
+					vrow.Secrets = append(vrow.Secrets, SecretRow{Name: name, Error: err.Error()})
 					continue
 				}
 				ct := sr.ContentType
@@ -173,6 +315,13 @@ func Run(cfg Config, logCh chan<- string) {
 					"Content Type : "+ct,
 					"",
 				)
+				vrow.Secrets = append(vrow.Secrets, SecretRow{
+					Name:        name,
+					Enabled:     sr.Attributes.Enabled,
+					Exp:         sr.Attributes.Exp,
+					ExpDisplay:  FormatExpiry(sr.Attributes.Exp),
+					ContentType: ct,
+				})
 			}
 
 			outFile := filepath.Join(cfg.OutputPath, vaultName+"-secrets.txt")
@@ -188,10 +337,13 @@ func Run(cfg Config, logCh chan<- string) {
 		certNames, err := ListCertNames(kvToken, vaultURI, cfg.KVAPIVersion)
 		if err != nil {
 			sse.Fail(logCh, "Certificate enumeration failed: %v", err)
+			vrow.CertsError = err.Error()
+			res.addVault(vrow)
 			continue
 		}
 		if len(certNames) == 0 {
 			sse.Warn(logCh, "No certificates found.")
+			res.addVault(vrow)
 			continue
 		}
 		sse.OK(logCh, "Found %d certificate(s):", len(certNames))
@@ -200,6 +352,7 @@ func Run(cfg Config, logCh chan<- string) {
 			meta, err := GetCert(kvToken, vaultURI, certName, cfg.KVAPIVersion)
 			if err != nil {
 				sse.Fail(logCh, "Could not retrieve cert metadata '%s': %v", certName, err)
+				vrow.Certs = append(vrow.Certs, CertRow{Name: certName, Error: err.Error()})
 				continue
 			}
 
@@ -209,6 +362,16 @@ func Run(cfg Config, logCh chan<- string) {
 			logCh <- fmt.Sprintf("    Valid From   : %s", FormatExpiry(meta.Attributes.Nbf))
 			logCh <- fmt.Sprintf("    Expires      : %s", FormatExpiry(meta.Attributes.Exp))
 			logCh <- fmt.Sprintf("    Content Type : %s", meta.Policy.SecretProperties.ContentType)
+			vrow.Certs = append(vrow.Certs, CertRow{
+				Name:        certName,
+				Thumbprint:  meta.X5T,
+				Enabled:     meta.Attributes.Enabled,
+				Nbf:         meta.Attributes.Nbf,
+				Exp:         meta.Attributes.Exp,
+				NbfDisplay:  FormatExpiry(meta.Attributes.Nbf),
+				ExpDisplay:  FormatExpiry(meta.Attributes.Exp),
+				ContentType: meta.Policy.SecretProperties.ContentType,
+			})
 
 			bundle, contentType, err := GetCertBundle(kvToken, vaultURI, certName, cfg.KVAPIVersion)
 			if err != nil {
@@ -278,6 +441,9 @@ func Run(cfg Config, logCh chan<- string) {
 
 			logCh <- ""
 		}
+
+		// All phases done for this vault — ship the row to the result.
+		res.addVault(vrow)
 	}
 
 	sse.Banner(logCh, "RECON COMPLETE — Output: "+cfg.OutputPath)
