@@ -47,11 +47,11 @@
       <div class="nav-group-body">
         <button class="nav-link active" data-section="tokens">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-          <span>Tokens and Auth</span>
+          <span>Tokens</span>
         </button>
         <button class="nav-link" data-section="certauth">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="10" cy="15" r="2"/><path d="M10 17v3l-1.5-1L7 20v-3"/></svg>
-          <span>Cert Auth (PFX)</span>
+          <span>Cert (PFX)</span>
         </button>
       </div>
     </div>
@@ -920,7 +920,7 @@
         <div class="card-body">
           <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Authenticate as an app registration using a stolen PFX certificate (OAuth 2.0 <strong>client credentials</strong> + signed JWT client assertion). The resulting access token is saved to the token store.</p>
           <form id="certForm" autocomplete="off" enctype="multipart/form-data">
-            <div class="form-grid">
+            <div class="form-grid form-grid-stack">
               <div class="field full">
                 <label>PFX File <em>*</em></label>
                 <input type="file" id="certPfxFile" accept=".pfx,.p12" style="padding:6px 10px;cursor:pointer">

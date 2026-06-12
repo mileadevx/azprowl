@@ -2354,7 +2354,11 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
    • Body: bg-1 card with markdown rendered inside, accent left rail
    • H2 chip with bucket-colored pill + group/title kicker
    ═══════════════════════════════════════════════════════════════════ */
-#sec-resources {
+/* Note: scope to .active so we don't override `.section { display: none }`
+   on inactive sections. Earlier rule bled Resources through onto every
+   other page because both selectors had the same specificity (0,1,0)
+   and this one came later in the cascade. */
+#sec-resources.active {
   display: flex;
   flex-direction: column;
   min-height: 0;
