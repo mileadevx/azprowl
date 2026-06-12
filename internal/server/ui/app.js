@@ -3189,20 +3189,46 @@ async function runRolesEnum() {
     renderFn: function(rows) {
       gRolesData = rows;
       window.rolesByOid = {};
+      var totalMembers = 0;
+      var rolesWithMembers = 0;
       rows.forEach(function(r) {
         var tier0 = !!TIER0_ROLE_TEMPLATES[r.roleTemplateId];
+        var memberCount = (r.members || []).length;
+        if (memberCount) rolesWithMembers++;
         (r.members || []).forEach(function(m) {
           if (!m.id) return;
+          totalMembers++;
           if (!window.rolesByOid[m.id]) window.rolesByOid[m.id] = [];
           window.rolesByOid[m.id].push({ name: r.displayName || '?', tier0: tier0 });
         });
       });
+      // Dev Log: surface the cross-reference state so we can tell whether
+      // the Risk/Roles columns staying empty is "no members" (token can't
+      // list role members) vs "id mismatch" (users.id ≠ members.id).
+      if (window.devLog) {
+        var keys = Object.keys(window.rolesByOid);
+        var sample = keys.slice(0, 3).map(function(k) {
+          return k + ' → ' + (window.rolesByOid[k] || []).map(function(r) { return r.name; }).join(', ');
+        }).join('\n');
+        window.devLog.push('nav', 'roles → rolesByOid built',
+          rows.length + ' roles · ' + rolesWithMembers + ' with members · ' +
+          totalMembers + ' total assignments · ' + keys.length + ' principals\n' +
+          (sample || '(no entries)'));
+      }
       clearFindings('Directory Roles');
-      // rolesByOid is rebuilt above this line by the time we get here. Re-
-      // render Users so the Risk + Roles columns pick up the tier-0 / role
-      // cross-reference even when Users finished first in allSettled.
       if (gUsersData && gUsersData.length && typeof renderUsersTable === 'function') {
         renderUsersTable(gUsersData);
+        if (window.devLog) {
+          // Compare a few user ids against rolesByOid so we can tell
+          // immediately whether the keys actually match.
+          var match = 0, miss = 0;
+          gUsersData.slice(0, 20).forEach(function(u) {
+            if (window.rolesByOid[u.id]) match++; else miss++;
+          });
+          window.devLog.push('nav', 'roles → users cross-reference',
+            'first 20 users: ' + match + ' matched a role, ' + miss + ' did not. ' +
+            'gUsersData.length=' + gUsersData.length + ', rolesByOid keys=' + Object.keys(window.rolesByOid).length);
+        }
       }
       rows = sortBySeverity(rows, roleSev, 'displayName');
       var html = '';

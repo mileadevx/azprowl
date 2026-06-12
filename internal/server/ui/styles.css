@@ -937,13 +937,12 @@ a.tbl-link:hover { text-decoration: underline; }
 .entra-users-table td.dim { color: var(--color-fg-dim); }
 .entra-users-table .small { font-size: 11px; }
 
-/* Risk tints on Entra table rows. Subtle background only — don't fight
-   the column-level badges that carry the actual signal. */
-tr.risk-critical td { background: rgba(248, 113, 113, 0.08); }
-tr.risk-critical:hover td { background: rgba(248, 113, 113, 0.14); }
-tr.risk-high td     { background: rgba(245, 158, 11, 0.06); }
-tr.risk-high:hover td { background: rgba(245, 158, 11, 0.12); }
-tr.risk-medium td   { background: rgba(92, 200, 255, 0.04); }
+/* Risk tints — REMOVED. The earlier global td-level paint here ignored
+   the later "remove all row highlighting" pass because it set
+   background on td (specificity 0,1,2) while the neutralisation set
+   background on tr (any specificity), so the cell-level paint still
+   won. Severity is carried by the badges in the cells everywhere now.
+   .risk-disabled stays a state cue (dim + italic) at the tr level. */
 tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 /* ───── Run bar (token select + action button, used in panels) ───── */
