@@ -562,7 +562,7 @@ body {
   color: rgba(255, 255, 255, 0.5);
   transition: color 0.15s ease;
 }
-.nav-link:hover svg { color: rgba(252, 165, 165, 0.85); }
+.nav-link:hover svg { color: rgba(108, 182, 255, 0.85); }
 .nav-link.active svg { color: #6cb6ff; }
 
 /* Section separators — solid crimson hairline + soft glow so groups are
@@ -3002,6 +3002,33 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
   flex-wrap: wrap;
   gap: 3px;
   align-items: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FORM STACK — for forms where the operator wants fields top-to-bottom
+   left-aligned rather than spread across a 2-column grid. Drop
+   `form-grid-stack` next to `form-grid`. All children collapse to a
+   single column capped at 480 px so the scope dropdown doesn't
+   stretch the full card width.
+   ═══════════════════════════════════════════════════════════════════ */
+.form-grid.form-grid-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-5);
+  max-width: 100%;
+}
+.form-grid.form-grid-stack .field,
+.form-grid.form-grid-stack .field.full {
+  width: 100%;
+  max-width: 480px;
+  grid-column: auto;
+}
+.form-grid.form-grid-stack .field > input,
+.form-grid.form-grid-stack .field > select,
+.form-grid.form-grid-stack .field > textarea {
+  width: 100%;
+  max-width: 480px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
