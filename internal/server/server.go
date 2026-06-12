@@ -119,8 +119,10 @@ func Start(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/api/blob/download", handleBlobDownload)
 	mux.HandleFunc("/api/blob/view", handleBlobView)
 
-	fmt.Printf("[*] azprowl web UI → %s\n", baseURL)
-	fmt.Println("[*] Press Ctrl+C to stop.")
+	fmt.Print(startupBanner)
+	fmt.Printf("  Server:  %s\n", baseURL)
+	fmt.Println("  Press Ctrl+C to stop.")
+	fmt.Println()
 
 	if openBrowser {
 		go func() {
