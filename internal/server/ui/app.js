@@ -6084,7 +6084,7 @@ window.downloadStorageExplorerView = function(view, format) {
       document.getElementById('blobContainersCount').textContent = containers.length;
       var tbody = document.getElementById('blobContainersTbody');
       if (containers.length === 0) {
-        tbody.innerHTML = emptyRow(5, 'No containers found.');
+        tbody.innerHTML = emptyRow(5, 'No containers in ' + esc(currentAccount.name) + '. Click Browse on another account to switch.');
       } else {
         tbody.innerHTML = sorted.map(function(c) {
           var pa = (c.properties && c.properties.publicAccess) || 'None';
@@ -6121,7 +6121,12 @@ window.downloadStorageExplorerView = function(view, format) {
       showStatus('blob', 'error', '✗ ' + e.message);
     }
     document.getElementById('blobContainersLoading').style.display = 'none';
-    containersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Don't scrollIntoView — the accounts table stays visible above
+    // (since the prior fix removed the accountsCard hide) and yanking
+    // the scroll to the containers card pushes accounts out of the
+    // viewport, which the operator perceives as the parent collapsing
+    // and Browse disappearing — especially noticeable when containers
+    // is empty and the card is short.
   }
 
   // ── Browse a container → load blobs ─────────────────────────
@@ -6179,7 +6184,9 @@ window.downloadStorageExplorerView = function(view, format) {
       showStatus('blob', 'error', '✗ ' + e.message);
     }
     document.getElementById('blobListLoading').style.display = 'none';
-    listCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Same reasoning as loadContainers — let the page stay where it is
+    // so the parent (containers / accounts) stays in view for one-click
+    // pivots instead of scrolling away.
   }
 
   function renderBlobTable(filter) {
