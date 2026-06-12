@@ -24,7 +24,7 @@ type Config struct {
 
 // SecretRow is the structured per-secret record exposed to the UI. The
 // log box still gets the human-readable streaming lines via logCh — this
-// is the side-channel the inline KV Recon table renders from.
+// is the side-channel the inline Key Vault table renders from.
 type SecretRow struct {
 	Name        string `json:"name"`
 	Enabled     bool   `json:"enabled"`

@@ -40,7 +40,7 @@
   <nav class="shell-nav" id="nav">
     <!-- Two-tier nav: Auth + Post-Auth (with Graph + ARM sub-groups) + Meta.
          Phase-of-engagement framing — Auth gets you a token, Post-Auth uses
-         it to recon either Microsoft Graph or Azure Resource Manager. -->
+         it to enumerate either Microsoft Graph or Azure Resource Manager. -->
     <div class="nav-group-head">Auth</div>
     <button class="nav-link active" data-section="tokens">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
@@ -70,11 +70,11 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <span>Azure Enum</span>
     </button>
-    <button class="nav-link nav-link-nested" data-section="kvrecon">
+    <button class="nav-link nav-link-nested" data-section="kv">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a4 4 0 0 1 4-4h7a4 4 0 0 1 0 8H6a4 4 0 0 1-4-4Z"/><circle cx="16" cy="12" r="2"/><path d="M18 11V3"/><path d="M22 8h-4"/></svg>
       <span>Key Vault</span>
     </button>
-    <button class="nav-link nav-link-nested" data-section="storagerecon">
+    <button class="nav-link nav-link-nested" data-section="storage">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1"/><rect x="2" y="14" width="20" height="6" rx="1"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
       <span>Storage</span>
     </button>
@@ -375,7 +375,7 @@
                   <div id="fociResultCard" style="display:none;margin-top:16px;padding:12px;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:6px">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                       <div style="font-size:12px;font-weight:600;color:var(--color-ok)">&#10003; New token saved to the stored list on the left</div><!-- ✓ kept: status-line semantic -->
-                      <button class="btn-primary btn-sm" id="fociUseTokenBtn" style="font-size:11px" title="Set the new token active for every recon panel">Set Active</button>
+                      <button class="btn-primary btn-sm" id="fociUseTokenBtn" style="font-size:11px" title="Set the new token active for every service panel">Set Active</button>
                     </div>
                     <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px;margin-bottom:8px"></div>
                     <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--color-fg-dim)">
@@ -526,10 +526,10 @@
     </div>
 
     <!-- ═══════════════════════════════════ KV RECON ═════════════════════════════════ -->
-    <div class="section" id="sec-kvrecon">
+    <div class="section" id="sec-kv">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>Key Vault Recon</span>
-        <button class="btn-primary" id="kvRunBtn" form="kvForm" style="margin-left:auto">Run Recon</button>
+        <span>Key Vault</span>
+        <button class="btn-primary" id="kvRunBtn" form="kvForm" style="margin-left:auto">Enumerate</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="kvStatus">
@@ -549,7 +549,7 @@
               </div>
               <div class="field">
                 <label>Output Path</label>
-                <input type="text" id="kvOutputPath" value="./KVReconOutput" spellcheck="false">
+                <input type="text" id="kvOutputPath" value="./KVOutput" spellcheck="false">
               </div>
             </div>
           </form>
@@ -557,18 +557,18 @@
       </div>
 
       <!-- Results toolbar &mdash; breadcrumb + per-tab exports -->
-      <div class="toolbar" id="kvReconToolbar">
-        <span class="dim small" id="kvReconBreadcrumb">No vaults enumerated yet.</span>
+      <div class="toolbar" id="kvToolbar">
+        <span class="dim small" id="kvBreadcrumb">No vaults enumerated yet.</span>
         <span style="margin-left:auto"></span>
-        <button class="btn-ghost btn-sm" onclick="downloadEntra('kvrecon','json')" title="Export current view as JSON">JSON</button>
-        <button class="btn-ghost btn-sm" onclick="downloadEntra('kvrecon','csv')" title="Export current view as CSV">CSV</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('kv','json')" title="Export current view as JSON">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('kv','csv')" title="Export current view as CSV">CSV</button>
       </div>
 
       <!-- Vaults inline table (click row to drill into Secrets + Certs) -->
-      <div class="card" id="kvReconVaultsCard" style="display:none">
+      <div class="card" id="kvVaultsCard" style="display:none">
         <div class="card-header">
           <h2>Vaults</h2>
-          <span class="count-badge" id="kvReconVaultsCount">0</span>
+          <span class="count-badge" id="kvVaultsCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
           <div class="tbl-wrap entra-table-wrap">
@@ -585,17 +585,17 @@
                   <th style="width:90px">Severity</th>
                 </tr>
               </thead>
-              <tbody id="kvReconVaultsBody"></tbody>
+              <tbody id="kvVaultsBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
       <!-- Secrets drill-down (set by clicking a vault) -->
-      <div class="card" id="kvReconSecretsCard" style="display:none">
+      <div class="card" id="kvSecretsCard" style="display:none">
         <div class="card-header">
-          <h2 id="kvReconSecretsTitle">Secrets</h2>
-          <span class="count-badge" id="kvReconSecretsCount">0</span>
+          <h2 id="kvSecretsTitle">Secrets</h2>
+          <span class="count-badge" id="kvSecretsCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
           <div class="tbl-wrap entra-table-wrap">
@@ -609,17 +609,17 @@
                   <th style="width:90px">Severity</th>
                 </tr>
               </thead>
-              <tbody id="kvReconSecretsBody"></tbody>
+              <tbody id="kvSecretsBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
       <!-- Certificates drill-down (set by clicking a vault) -->
-      <div class="card" id="kvReconCertsCard" style="display:none">
+      <div class="card" id="kvCertsCard" style="display:none">
         <div class="card-header">
-          <h2 id="kvReconCertsTitle">Certificates</h2>
-          <span class="count-badge" id="kvReconCertsCount">0</span>
+          <h2 id="kvCertsTitle">Certificates</h2>
+          <span class="count-badge" id="kvCertsCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
           <div class="tbl-wrap entra-table-wrap">
@@ -633,14 +633,14 @@
                   <th>Content Type</th>
                 </tr>
               </thead>
-              <tbody id="kvReconCertsBody"></tbody>
+              <tbody id="kvCertsBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
       <!-- Streaming log demoted to collapsible <details> below the tables -->
-      <details class="kv-recon-log-details" id="kvReconLogDetails">
+      <details class="kv-log-details" id="kvLogDetails">
         <summary>
           <span>Streaming log</span>
           <span class="log-meta" id="kvLogMeta"></span>
@@ -651,10 +651,10 @@
     </div>
 
     <!-- ══════════════════════════ STORAGE RECON ══════════════════════════ -->
-    <div class="section" id="sec-storagerecon">
+    <div class="section" id="sec-storage">
       <div class="page-title" style="display:flex;align-items:center;gap:14px">
-        <span>Storage Recon</span>
-        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">Run Recon</button>
+        <span>Storage</span>
+        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">Enumerate</button>
       </div>
       <div class="entra-status-row">
         <span class="status" id="storageStatus">
@@ -674,7 +674,7 @@
               </div>
               <div class="field">
                 <label>Output Path</label>
-                <input type="text" id="storageOutputPath" value="./StorageReconOutput" spellcheck="false">
+                <input type="text" id="storageOutputPath" value="./StorageOutput" spellcheck="false">
               </div>
               <div class="field full">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
@@ -688,17 +688,17 @@
       </div>
 
       <!-- Results toolbar — exports + breadcrumb -->
-      <div class="toolbar" id="storageReconToolbar">
-        <span class="dim small" id="storageReconBreadcrumb">No accounts enumerated yet.</span>
-        <button class="btn-ghost btn-sm" onclick="downloadEntra('storagerecon','json')" title="Export accounts as JSON" style="margin-left:auto">JSON</button>
-        <button class="btn-ghost btn-sm" onclick="downloadEntra('storagerecon','csv')" title="Export accounts as CSV">CSV</button>
+      <div class="toolbar" id="storageToolbar">
+        <span class="dim small" id="storageBreadcrumb">No accounts enumerated yet.</span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storage','json')" title="Export accounts as JSON" style="margin-left:auto">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storage','csv')" title="Export accounts as CSV">CSV</button>
       </div>
 
       <!-- Storage Accounts inline table (Entra-shape: click row to expand) -->
-      <div class="card" id="storageReconAccountsCard" style="display:none">
+      <div class="card" id="storageAccountsCard" style="display:none">
         <div class="card-header">
           <h2>Storage Accounts</h2>
-          <span class="count-badge" id="storageReconAccountsCount">0</span>
+          <span class="count-badge" id="storageAccountsCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
           <div class="tbl-wrap entra-table-wrap">
@@ -715,17 +715,17 @@
                   <th style="width:80px">Severity</th>
                 </tr>
               </thead>
-              <tbody id="storageReconAccountsBody"></tbody>
+              <tbody id="storageAccountsBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
       <!-- Containers drill-down (set by clicking "Browse" on an account) -->
-      <div class="card" id="storageReconContainersCard" style="display:none">
+      <div class="card" id="storageContainersCard" style="display:none">
         <div class="card-header">
-          <h2 id="storageReconContainersTitle">Containers</h2>
-          <span class="count-badge" id="storageReconContainersCount">0</span>
+          <h2 id="storageContainersTitle">Containers</h2>
+          <span class="count-badge" id="storageContainersCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
           <div class="tbl-wrap entra-table-wrap">
@@ -739,17 +739,17 @@
                   <th style="width:90px">Browse</th>
                 </tr>
               </thead>
-              <tbody id="storageReconContainersBody"></tbody>
+              <tbody id="storageContainersBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
       <!-- Blobs drill-down (only populated if "Enumerate blobs" was checked) -->
-      <div class="card" id="storageReconBlobsCard" style="display:none">
+      <div class="card" id="storageBlobsCard" style="display:none">
         <div class="card-header">
-          <h2 id="storageReconBlobsTitle">Blobs</h2>
-          <span class="count-badge" id="storageReconBlobsCount">0</span>
+          <h2 id="storageBlobsTitle">Blobs</h2>
+          <span class="count-badge" id="storageBlobsCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
           <div class="tbl-wrap entra-table-wrap">
@@ -762,14 +762,14 @@
                   <th style="width:160px">Last Modified</th>
                 </tr>
               </thead>
-              <tbody id="storageReconBlobsBody"></tbody>
+              <tbody id="storageBlobsBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
       <!-- Streaming log demoted to collapsible <details> below the table -->
-      <details class="storage-recon-log-details" id="storageReconLogDetails">
+      <details class="storage-log-details" id="storageLogDetails">
         <summary>
           <span>Streaming log</span>
           <span class="log-meta" id="storageLogMeta"></span>
@@ -1254,11 +1254,11 @@
 
     <!-- ═══════════════════════════════════ ONEDRIVE ═════════════════════════════════ -->
     <div class="section" id="sec-onedrive">
-      <div class="page-title">OneDrive Files</div>
-      <div class="run-bar">
-        <div class="actions">
-          <button class="btn-primary" id="onedriveRunBtn">Enumerate</button>
-        </div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>OneDrive Files</span>
+        <button class="btn-primary" id="onedriveRunBtn" style="margin-left:auto">Enumerate</button>
+      </div>
+      <div class="entra-status-row">
         <span class="status" id="onedriveStatus"><span class="spinner"></span><span id="onedriveStatusText"></span></span>
       </div>
       <div class="toolbar">

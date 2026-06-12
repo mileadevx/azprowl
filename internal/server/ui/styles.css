@@ -1739,23 +1739,23 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-logicapps tbody tr.entra-medium {
 
 /* ════════════════════════════════════════════════════════════════════
-   STORAGE RECON — scoped to #sec-storagerecon
+   STORAGE RECON — scoped to #sec-storage
    Mirrors the Entra density block + badge palette + click-to-detail
    styling so the tab matches the gold-standard reference. No row
    background paint — severity reads off the badges in the cells.
    ════════════════════════════════════════════════════════════════════ */
-#sec-storagerecon table       { font-size: 13px; }
-#sec-storagerecon thead th    { padding: 5px 8px; font-size: 11px; }
-#sec-storagerecon tbody td    { padding: 4px 8px; line-height: 1.35; }
-#sec-storagerecon .badge      { font-size: 10px; padding: 1px 5px; }
+#sec-storage table       { font-size: 13px; }
+#sec-storage thead th    { padding: 5px 8px; font-size: 11px; }
+#sec-storage tbody td    { padding: 4px 8px; line-height: 1.35; }
+#sec-storage .badge      { font-size: 10px; padding: 1px 5px; }
 
 /* Severity row classes — transparent backgrounds; the badge in the
    severity column carries the signal. .entra-low (state cue) keeps the
-   opacity dim it gets in #sec-entra; storagerecon doesn't currently
+   opacity dim it gets in #sec-entra; storage doesn't currently
    emit .entra-low since "disabled" isn't on the Account struct. */
-#sec-storagerecon tbody tr.entra-critical,
-#sec-storagerecon tbody tr.entra-high,
-#sec-storagerecon tbody tr.entra-medium {
+#sec-storage tbody tr.entra-critical,
+#sec-storage tbody tr.entra-high,
+#sec-storage tbody tr.entra-medium {
 /* ═════════════════════ Azure Enum (section-scoped) ═════════════════════
    Mirrors the #sec-entra density + click-to-detail rules per the style
    contract. The shared .entra-badge / .entra-row-selected / .entra-detail-*
@@ -1830,22 +1830,22 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 /* Detail content card — h4 + kv grid + meta chips, same look as Entra. */
 #sec-logicapps .entra-detail-content h4 {
-#sec-storagerecon tbody tr.entra-critical td:first-child,
-#sec-storagerecon tbody tr.entra-high    td:first-child,
-#sec-storagerecon tbody tr.entra-medium  td:first-child {
+#sec-storage tbody tr.entra-critical td:first-child,
+#sec-storage tbody tr.entra-high    td:first-child,
+#sec-storage tbody tr.entra-medium  td:first-child {
   color: var(--color-fg);
   font-weight: 600;
 }
-#sec-storagerecon tbody tr.entra-low { opacity: 0.65; }
+#sec-storage tbody tr.entra-low { opacity: 0.65; }
 
 /* Click-to-detail support — the scoped handler in app.js mirrors the
    one in #sec-entra. Same selected/expansion styling. */
-#sec-storagerecon tbody tr[data-row-id] { cursor: pointer; }
-#sec-storagerecon tbody tr.entra-row-selected {
+#sec-storage tbody tr[data-row-id] { cursor: pointer; }
+#sec-storage tbody tr.entra-row-selected {
   background: rgba(83, 155, 245, 0.08) !important;
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
-#sec-storagerecon tbody tr.entra-detail-row td {
+#sec-storage tbody tr.entra-detail-row td {
 #sec-azureenum tbody tr.entra-critical td:first-child,
 #sec-azureenum tbody tr.entra-high     td:first-child,
 #sec-azureenum tbody tr.entra-medium   td:first-child {
@@ -1876,7 +1876,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   padding: 12px 16px !important;
   border-bottom: 1px solid var(--color-border);
 }
-#sec-storagerecon .entra-detail-content h4 {
+#sec-storage .entra-detail-content h4 {
 #sec-azureenum .entra-detail-content h4 {
 #sec-blobbrowser .entra-detail-content h4 {
   margin: 0 0 8px;
@@ -1885,7 +1885,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-accent);
 }
 #sec-logicapps .entra-detail-kv {
-#sec-storagerecon .entra-detail-kv {
+#sec-storage .entra-detail-kv {
 #sec-azureenum .entra-detail-kv {
 #sec-blobbrowser .entra-detail-kv {
   display: grid;
@@ -1897,7 +1897,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-logicapps .entra-detail-kv dt {
   margin: 0;
 }
-#sec-storagerecon .entra-detail-kv dt {
+#sec-storage .entra-detail-kv dt {
 #sec-azureenum .entra-detail-kv dt {
   margin: 0;
 }
@@ -1908,7 +1908,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   letter-spacing: 0.02em;
 }
 #sec-logicapps .entra-detail-kv dd {
-#sec-storagerecon .entra-detail-kv dd {
+#sec-storage .entra-detail-kv dd {
 #sec-azureenum .entra-detail-kv dd {
 #sec-blobbrowser .entra-detail-kv dd {
   margin: 0;
@@ -1916,7 +1916,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-fg);
 }
 #sec-logicapps .entra-detail-kv code {
-#sec-storagerecon .entra-detail-kv code {
+#sec-storage .entra-detail-kv code {
 #sec-azureenum .entra-detail-kv code {
 #sec-blobbrowser .entra-detail-kv code {
   font-family: var(--font-mono);
@@ -1928,7 +1928,7 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 }
 #sec-logicapps .entra-detail-meta {
   margin: 8px 0 12px;
-#sec-storagerecon .entra-detail-meta {
+#sec-storage .entra-detail-meta {
 #sec-blobbrowser .entra-detail-meta {
   margin-top: 10px;
   font-size: 12px;
@@ -2083,34 +2083,34 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
    density block per the style contract; row severity classes inherit
    the Entra rules (no per-row background paint — badges carry signal).
    */
-#sec-kvrecon table       { font-size: 13px; }
-#sec-kvrecon thead th    { padding: 5px 8px; font-size: 11px; }
-#sec-kvrecon tbody td    { padding: 4px 8px; line-height: 1.35; }
-#sec-kvrecon .badge      { font-size: 10px; padding: 1px 5px; }
+#sec-kv table       { font-size: 13px; }
+#sec-kv thead th    { padding: 5px 8px; font-size: 11px; }
+#sec-kv tbody td    { padding: 4px 8px; line-height: 1.35; }
+#sec-kv .badge      { font-size: 10px; padding: 1px 5px; }
 
 /* Severity classes used in app.js (entraRowCls). Contract forbids any
    background paint on row severity classes — badges paint, rows stay
    flat. .entra-low retains opacity (state cue), matching Entra. */
-#sec-kvrecon tbody tr.entra-critical,
-#sec-kvrecon tbody tr.entra-high,
-#sec-kvrecon tbody tr.entra-medium {
+#sec-kv tbody tr.entra-critical,
+#sec-kv tbody tr.entra-high,
+#sec-kv tbody tr.entra-medium {
   background: transparent;
   border-left: none;
   box-shadow: none;
 }
-#sec-kvrecon tbody tr.entra-critical td:first-child,
-#sec-kvrecon tbody tr.entra-high     td:first-child,
-#sec-kvrecon tbody tr.entra-medium   td:first-child {
+#sec-kv tbody tr.entra-critical td:first-child,
+#sec-kv tbody tr.entra-high     td:first-child,
+#sec-kv tbody tr.entra-medium   td:first-child {
   color: var(--color-fg);
   font-weight: 600;
 }
-#sec-kvrecon tbody tr.entra-low { opacity: 0.65; }
+#sec-kv tbody tr.entra-low { opacity: 0.65; }
 
 /* Click selection — only vault rows are clickable; secret/cert rows
    don't carry data-row-id, so they sit flush and don't get the
    cursor:pointer affordance. */
-#sec-kvrecon tbody tr[data-row-id][data-cat="kvrecon"] { cursor: pointer; }
-#sec-kvrecon tbody tr.kv-row-selected {
+#sec-kv tbody tr[data-row-id][data-cat="kv"] { cursor: pointer; }
+#sec-kv tbody tr.kv-row-selected {
   background: rgba(83, 155, 245, 0.08) !important;
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
@@ -2118,37 +2118,37 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 /* Uniform cell typography inside KV tables — mirrors the Entra block
    so dim / mono / small cells read identically. No bespoke per-cell
    inline styles needed for any of the renderFn output. */
-#sec-kvrecon tbody td b   { font-weight: 600; color: var(--color-fg); }
-#sec-kvrecon tbody td.dim { color: var(--color-fg-dim); }
-#sec-kvrecon tbody td.mono {
+#sec-kv tbody td b   { font-weight: 600; color: var(--color-fg); }
+#sec-kv tbody td.dim { color: var(--color-fg-dim); }
+#sec-kv tbody td.mono {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
-#sec-kvrecon tbody td.mono.dim { color: var(--color-fg-dim); }
-#sec-kvrecon tbody .small { font-size: 11px; }
-#sec-kvrecon tbody .dim   { color: var(--color-fg-dim); }
+#sec-kv tbody td.mono.dim { color: var(--color-fg-dim); }
+#sec-kv tbody .small { font-size: 11px; }
+#sec-kv tbody .dim   { color: var(--color-fg-dim); }
 
 /* ARK-style entra badges scoped into the KV section — keeps the
    colored bubble + underglow available wherever a vault/secret row
-   surfaces severity. Same shape Storage Recon/Entra use. */
-#sec-kvrecon .entra-badge {
-#sec-storagerecon .entra-detail-meta .entra-badge { margin: 0; }
+   surfaces severity. Same shape Storage/Entra use. */
+#sec-kv .entra-badge {
+#sec-storage .entra-detail-meta .entra-badge { margin: 0; }
 
 /* Cell typography mirrors #sec-entra. */
-#sec-storagerecon tbody td b   { font-weight: 600; color: var(--color-fg); }
-#sec-storagerecon tbody td.dim { color: var(--color-fg-dim); }
-#sec-storagerecon tbody td.mono {
+#sec-storage tbody td b   { font-weight: 600; color: var(--color-fg); }
+#sec-storage tbody td.dim { color: var(--color-fg-dim); }
+#sec-storage tbody td.mono {
   font-family: var(--font-mono);
   font-size: 12px;
 }
-#sec-storagerecon tbody td.mono.dim { color: var(--color-fg-dim); }
-#sec-storagerecon tbody .small { font-size: 11px; }
-#sec-storagerecon tbody .dim   { color: var(--color-fg-dim); }
+#sec-storage tbody td.mono.dim { color: var(--color-fg-dim); }
+#sec-storage tbody .small { font-size: 11px; }
+#sec-storage tbody .dim   { color: var(--color-fg-dim); }
 
 /* Scoped copy of the entra-badge palette so colored bubbles glow the
    same in this section. */
-#sec-storagerecon .entra-badge {
+#sec-storage .entra-badge {
 
 /* ARK-style entra badges — scoped copy of the #sec-entra rules so the
    underglow paints inside this section. Same palette, same shadow recipe. */
@@ -2171,10 +2171,10 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   letter-spacing: 0.08em;
   font-weight: 600;
 }
-#sec-kvrecon .entra-badge:first-child { margin-left: 0; }
-#sec-kvrecon .entra-badge-accent {
-#sec-storagerecon .entra-badge:first-child { margin-left: 0; }
-#sec-storagerecon .entra-badge-accent {
+#sec-kv .entra-badge:first-child { margin-left: 0; }
+#sec-kv .entra-badge-accent {
+#sec-storage .entra-badge:first-child { margin-left: 0; }
+#sec-storage .entra-badge-accent {
 #sec-azureenum .entra-badge:first-child { margin-left: 0; }
 #sec-azureenum .entra-badge-accent {
 #sec-blobbrowser .entra-badge:first-child { margin-left: 0; }
@@ -2184,8 +2184,8 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-color: var(--color-accent);
   box-shadow: 0 0 8px -2px var(--color-accent);
 }
-#sec-kvrecon .entra-badge-warn {
-#sec-storagerecon .entra-badge-warn {
+#sec-kv .entra-badge-warn {
+#sec-storage .entra-badge-warn {
 #sec-azureenum .entra-badge-warn {
 #sec-blobbrowser .entra-badge-warn {
   background: var(--color-warn-bg);
@@ -2193,8 +2193,8 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-color: var(--color-warn);
   box-shadow: 0 0 8px -2px var(--color-warn);
 }
-#sec-kvrecon .entra-badge-danger {
-#sec-storagerecon .entra-badge-danger {
+#sec-kv .entra-badge-danger {
+#sec-storage .entra-badge-danger {
 #sec-azureenum .entra-badge-danger {
 #sec-blobbrowser .entra-badge-danger {
   background: var(--color-danger-bg);
@@ -2202,8 +2202,8 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-color: var(--color-danger);
   box-shadow: 0 0 10px -2px var(--color-danger);
 }
-#sec-kvrecon .entra-badge-ok {
-#sec-storagerecon .entra-badge-ok {
+#sec-kv .entra-badge-ok {
+#sec-storage .entra-badge-ok {
 #sec-azureenum .entra-badge-ok {
 #sec-blobbrowser .entra-badge-ok {
   background: var(--color-ok-bg);
@@ -2211,8 +2211,8 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-color: var(--color-ok);
   box-shadow: 0 0 8px -2px var(--color-ok);
 }
-#sec-kvrecon .entra-badge-row {
-#sec-storagerecon .entra-badge-row {
+#sec-kv .entra-badge-row {
+#sec-storage .entra-badge-row {
 #sec-azureenum .entra-badge-row {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2222,13 +2222,13 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 /* Collapsible log details — demoted out of the way of the table.
    summary stays compact with the line-count badge + Clear button. */
-#sec-kvrecon .kv-recon-log-details {
+#sec-kv .kv-log-details {
   margin-top: var(--sp-4);
   border: 1px solid var(--color-border);
   border-radius: var(--r-md);
   background: var(--color-bg-1);
 }
-#sec-kvrecon .kv-recon-log-details > summary {
+#sec-kv .kv-log-details > summary {
   list-style: none;
   cursor: pointer;
   padding: 8px 12px;
@@ -2239,23 +2239,23 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-fg-dim);
   user-select: none;
 }
-#sec-kvrecon .kv-recon-log-details > summary::-webkit-details-marker { display: none; }
-#sec-kvrecon .kv-recon-log-details > summary::before {
+#sec-kv .kv-log-details > summary::-webkit-details-marker { display: none; }
+#sec-kv .kv-log-details > summary::before {
   content: '▸';
   display: inline-block;
   width: 10px;
   font-size: 10px;
   color: var(--color-fg-dim);
 }
-#sec-kvrecon .kv-recon-log-details[open] > summary::before { content: '▾'; }
-#sec-kvrecon .kv-recon-log-details > summary .log-meta {
+#sec-kv .kv-log-details[open] > summary::before { content: '▾'; }
+#sec-kv .kv-log-details > summary .log-meta {
   font-size: 11px;
   color: var(--color-fg-dim);
 }
-#sec-kvrecon .kv-recon-log-details > summary > button {
+#sec-kv .kv-log-details > summary > button {
   margin-left: auto;
 }
-#sec-kvrecon .kv-recon-log-details .log-box {
+#sec-kv .kv-log-details .log-box {
   border-top: 1px solid var(--color-border);
   border-radius: 0 0 var(--r-md) var(--r-md);
   max-height: 360px;
@@ -2263,18 +2263,18 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 
 /* Toolbar above the inline tables — breadcrumb on left, export buttons
    on right. Inherits .toolbar layout; just tightens spacing here. */
-#sec-storagerecon #storageReconToolbar {
+#sec-storage #storageToolbar {
   padding: 6px 0;
   gap: 10px;
 }
-#sec-storagerecon #storageReconBreadcrumb a {
+#sec-storage #storageBreadcrumb a {
   color: var(--color-accent);
   text-decoration: none;
 }
-#sec-storagerecon #storageReconBreadcrumb a:hover { text-decoration: underline; }
+#sec-storage #storageBreadcrumb a:hover { text-decoration: underline; }
 
 /* Demoted streaming log — collapsible <details> below the tables. */
-#sec-storagerecon .storage-recon-log-details {
+#sec-storage .storage-log-details {
   margin-top: 12px;
 /* Per-bucket permission collapsibles inside the detail panel. */
 #sec-azureenum details.azureenum-perm-section {
@@ -2310,14 +2310,14 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   color: var(--color-fg-dim);
 }
 
-/* Collapsible streaming log — same recipe Storage Recon uses. */
+/* Collapsible streaming log — same recipe Storage uses. */
 #sec-azureenum details.azureenum-log-details {
   margin-top: var(--sp-5);
   border: 1px solid var(--color-border);
   border-radius: var(--r-sm);
   background: var(--color-bg-1);
 }
-#sec-storagerecon .storage-recon-log-details > summary {
+#sec-storage .storage-log-details > summary {
   cursor: pointer;
   padding: 8px 12px;
   font-size: 12px;
@@ -2329,24 +2329,24 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   user-select: none;
   list-style: none;
 }
-#sec-storagerecon .storage-recon-log-details > summary::-webkit-details-marker { display: none; }
-#sec-storagerecon .storage-recon-log-details > summary::before {
+#sec-storage .storage-log-details > summary::-webkit-details-marker { display: none; }
+#sec-storage .storage-log-details > summary::before {
   content: '▸';
   font-size: 10px;
   color: var(--color-fg-dim);
   transition: transform 120ms ease;
 }
-#sec-storagerecon .storage-recon-log-details[open] > summary::before { content: '▾'; }
-#sec-storagerecon .storage-recon-log-details > summary .log-meta {
+#sec-storage .storage-log-details[open] > summary::before { content: '▾'; }
+#sec-storage .storage-log-details > summary .log-meta {
   font-weight: 400;
   font-size: 11px;
   color: var(--color-fg-dim);
   margin-left: auto;
 }
-#sec-storagerecon .storage-recon-log-details > summary button {
+#sec-storage .storage-log-details > summary button {
   margin-left: 8px;
 }
-#sec-storagerecon .storage-recon-log-details .log-box {
+#sec-storage .storage-log-details .log-box {
   border-top: 1px solid var(--color-border);
   border-radius: 0 0 var(--r-sm) var(--r-sm);
   margin: 0;

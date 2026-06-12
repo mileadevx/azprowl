@@ -11,7 +11,7 @@ import (
 	"azprowl/internal/sse"
 )
 
-// Config holds all parameters for a Storage Recon run.
+// Config holds all parameters for a Storage enumeration run.
 type Config struct {
 	RefreshToken       string
 	ClientID           string

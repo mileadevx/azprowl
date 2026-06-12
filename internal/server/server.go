@@ -43,9 +43,9 @@ func uiFile(name string) []byte {
 
 type runRecord struct {
 	logCh chan string
-	// kvResult is populated by handleRun (KV recon) so /api/kv/result/:id
-	// can return the structured table data after the SSE `done` event.
-	// Nil for non-KV runs.
+	// kvResult is populated by handleRun (Key Vault enumeration) so
+	// /api/kv/result/:id can return the structured table data after the
+	// SSE `done` event. Nil for non-KV runs.
 	kvResult *kv.Result
 }
 
@@ -259,8 +259,8 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck
 }
 
-// handleKVResult returns the structured KV recon result for a run, used by
-// the inline KV Recon tables after the SSE `done` event fires. Result is
+// handleKVResult returns the structured Key Vault result for a run, used by
+// the inline Key Vault tables after the SSE `done` event fires. Result is
 // kept in memory for 5 minutes after Run completes (same TTL as the run
 // record itself).
 func handleKVResult(w http.ResponseWriter, r *http.Request) {

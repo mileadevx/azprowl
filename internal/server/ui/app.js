@@ -187,7 +187,7 @@ window.copyWithFeedback = function(text, label) {
       document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
       document.getElementById('sec-' + id).classList.add('active');
       document.querySelector('.content').scrollTop = 0;
-      if (id !== 'tokens' && id !== 'kvrecon' && id !== 'storagerecon') {
+      if (id !== 'tokens' && id !== 'kv' && id !== 'storage') {
         refreshTokenSelectors();
       }
       if (window.devLog) window.devLog.push('nav', 'Navigated to: ' + id, '');
@@ -802,7 +802,7 @@ async function loadTokens() {
 }
 
 // Locally-selected token id — drives the JWT Inspector center panel.
-// Separate from window.azpToken.getActiveId() which drives every recon panel.
+// Separate from window.azpToken.getActiveId() which drives every service panel.
 var jwtSelectedId = null;
 
 window.doSelectTokenRow = function(id) {
@@ -829,7 +829,7 @@ function renderTokenRows() {
 
     var activeBtn = isActive
       ? "<button class='token-active-btn token-active-btn-on' title='Click to clear active' onclick='event.stopPropagation();doSetActive(\"\")'>Active</button>"
-      : "<button class='token-active-btn' title='Use this token for every recon panel' onclick='event.stopPropagation();doSetActive(" + JSON.stringify(t.id) + ")'>Set Active</button>";
+      : "<button class='token-active-btn' title='Use this token for every service panel' onclick='event.stopPropagation();doSetActive(" + JSON.stringify(t.id) + ")'>Set Active</button>";
 
     var exp = '';
     if (t.expiresAt) {
@@ -1089,7 +1089,7 @@ window.renderJWT = function() {
     var isActiveSelected = t.id === activeIdNow;
     var activeBtn = isActiveSelected
       ? "<button class=\"btn-ghost btn-sm\" onclick='doSetActive(\"\")' title=\"Clear active token\">\u2605 Clear active</button>"
-      : "<button class=\"btn-primary btn-sm\" onclick='doSetActive(" + JSON.stringify(t.id) + ")' title=\"Set this token as the active token for every recon panel\">\u2606 Set Active</button>";
+      : "<button class=\"btn-primary btn-sm\" onclick='doSetActive(" + JSON.stringify(t.id) + ")' title=\"Set this token as the active token for every service panel\">\u2606 Set Active</button>";
     var labelCell = esc(t.label || 'unknown') +
       " <button class='token-rename-btn' title='Rename this token' onclick='doRenameToken(" + JSON.stringify(t.id) + ")'>edit</button>";
     info.innerHTML =
@@ -1593,10 +1593,10 @@ ENTRA_DATA_ACCESSORS['azureenum'] = function() { return gAzureEnumData || []; };
    contract. Backend still streams human log lines to the <details> log
    box; the structured Result is fetched from /api/kv/result/:id after
    the SSE done event and pumped into the inline tables. */
-var gKVReconData = [];           // [{vault, secrets[], certs[]}] - vault rows
-var gKVReconActiveVault = null;  // currently-drilled vault name (string)
+var gKVData = [];           // [{vault, secrets[], certs[]}] - vault rows
+var gKVActiveVault = null;  // currently-drilled vault name (string)
 
-(function initKVRecon() {
+(function initKV() {
   var logEl    = document.getElementById('kvLog');
   var logMeta  = document.getElementById('kvLogMeta');
   var runBtn   = document.getElementById('kvRunBtn');
@@ -1648,7 +1648,7 @@ var gKVReconActiveVault = null;  // currently-drilled vault name (string)
   async function startRun() {
     var tokenId    = window.azpToken.getActiveId();
     var vaultName  = document.getElementById('kvVaultName').value.trim();
-    var outputPath = document.getElementById('kvOutputPath').value.trim() || './KVReconOutput';
+    var outputPath = document.getElementById('kvOutputPath').value.trim() || './KVOutput';
 
     if (!tokenId) {
       toast('No active token — set one on the Tokens page.', 'warn');
@@ -1664,12 +1664,12 @@ var gKVReconActiveVault = null;  // currently-drilled vault name (string)
     clearInterval(timerIv);
 
     // Clear previous render so the operator sees the new run start fresh.
-    gKVReconData = [];
-    gKVReconActiveVault = null;
-    document.getElementById('kvReconVaultsCard').style.display = 'none';
-    document.getElementById('kvReconSecretsCard').style.display = 'none';
-    document.getElementById('kvReconCertsCard').style.display = 'none';
-    document.getElementById('kvReconBreadcrumb').textContent = 'Enumerating vaults via ARM + data-plane…';
+    gKVData = [];
+    gKVActiveVault = null;
+    document.getElementById('kvVaultsCard').style.display = 'none';
+    document.getElementById('kvSecretsCard').style.display = 'none';
+    document.getElementById('kvCertsCard').style.display = 'none';
+    document.getElementById('kvBreadcrumb').textContent = 'Enumerating vaults via ARM + data-plane…';
     clearFindings('Key Vault');
 
     timerIv = setInterval(function() {
@@ -1705,7 +1705,7 @@ var gKVReconActiveVault = null;  // currently-drilled vault name (string)
           var rr = await fetch('/api/kv/result/' + encodeURIComponent(activeRunId));
           if (!rr.ok) throw new Error('result fetch failed: HTTP ' + rr.status);
           var result = await rr.json();
-          renderKVRecon(result, elapsed);
+          renderKV(result, elapsed);
         } catch (err) {
           showStatus('kv', 'error', '✗ Result fetch failed — ' + err.message + ' (' + elapsed + 's)');
         }
@@ -1726,7 +1726,7 @@ var gKVReconActiveVault = null;  // currently-drilled vault name (string)
   }
 })();
 
-/* KV Recon severity helpers
+/* Key Vault severity helpers
    Per-row severity buckets follow the contract. The bubbles paint, the
    row itself stays flat - same rule the Entra section enforces.
 
@@ -1787,10 +1787,10 @@ function kvBoolBadge(b) {
 // Main render invoked once the SSE done event fires and the structured
 // result is fetched. Populates the vaults table, surfaces Most-Interesting
 // candidates, and writes the action-narrative status line.
-function renderKVRecon(result, elapsedSec) {
+function renderKV(result, elapsedSec) {
   var vaults = (result && result.vaults) || [];
-  gKVReconData = vaults.slice();
-  gKVReconActiveVault = null;
+  gKVData = vaults.slice();
+  gKVActiveVault = null;
 
   clearFindings('Key Vault');
   var nowSec = Math.floor(Date.now() / 1000);
@@ -1838,7 +1838,7 @@ function renderKVRecon(result, elapsedSec) {
 
   // Vaults table - sort by severity (high->low) then alpha on name.
   var sortedVaults = sortBySeverity(vaults, kvVaultSev, 'name');
-  var tbody = document.getElementById('kvReconVaultsBody');
+  var tbody = document.getElementById('kvVaultsBody');
   if (sortedVaults.length === 0) {
     tbody.innerHTML = '<tr class="empty-row"><td colspan="8" class="dim" style="text-align:center;padding:24px">No vaults found.</td></tr>';
   } else {
@@ -1850,7 +1850,7 @@ function renderKVRecon(result, elapsedSec) {
       var sd = v.enableSoftDelete;
       var pp = v.enablePurgeProtection;
       return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
-        ' data-row-id="' + esc(v.name || '') + '" data-cat="kvrecon"' +
+        ' data-row-id="' + esc(v.name || '') + '" data-cat="kv"' +
         ' data-kv-vault="' + esc(v.name || '') + '">' +
         '<td><b>' + esc(v.name || '') + '</b></td>' +
         '<td class="dim">' + fmt(v.resourceGroup) + '</td>' +
@@ -1863,33 +1863,33 @@ function renderKVRecon(result, elapsedSec) {
         '</tr>';
     }).join('');
   }
-  document.getElementById('kvReconVaultsCard').style.display = '';
-  document.getElementById('kvReconVaultsCount').textContent = vaults.length;
-  document.getElementById('kvReconBreadcrumb').textContent =
+  document.getElementById('kvVaultsCard').style.display = '';
+  document.getElementById('kvVaultsCount').textContent = vaults.length;
+  document.getElementById('kvBreadcrumb').textContent =
     vaults.length + ' vault(s) enumerated. Click a row to view its secrets and certificates.';
 }
 
-// Click-to-drill scoped to #sec-kvrecon. The shared #sec-entra delegated
-// click handler is scoped to that section, so KV Recon needs its own.
+// Click-to-drill scoped to #sec-kv. The shared #sec-entra delegated
+// click handler is scoped to that section, so Key Vault needs its own.
 // Clicking a vault row swaps the active drill-down + selection state.
 document.addEventListener('click', function(e) {
-  var tr = e.target.closest('#sec-kvrecon tr[data-row-id][data-cat="kvrecon"]');
+  var tr = e.target.closest('#sec-kv tr[data-row-id][data-cat="kv"]');
   if (!tr) return;
   if (e.target.closest('button, a, [onclick]')) return;
   var name = tr.getAttribute('data-kv-vault') || tr.getAttribute('data-row-id');
   if (!name) return;
 
-  if (gKVReconActiveVault === name) {
-    gKVReconActiveVault = null;
-    document.querySelectorAll('#sec-kvrecon tr.kv-row-selected').forEach(function(r) {
+  if (gKVActiveVault === name) {
+    gKVActiveVault = null;
+    document.querySelectorAll('#sec-kv tr.kv-row-selected').forEach(function(r) {
       r.classList.remove('kv-row-selected');
     });
-    document.getElementById('kvReconSecretsCard').style.display = 'none';
-    document.getElementById('kvReconCertsCard').style.display = 'none';
+    document.getElementById('kvSecretsCard').style.display = 'none';
+    document.getElementById('kvCertsCard').style.display = 'none';
     return;
   }
-  gKVReconActiveVault = name;
-  document.querySelectorAll('#sec-kvrecon tr.kv-row-selected').forEach(function(r) {
+  gKVActiveVault = name;
+  document.querySelectorAll('#sec-kv tr.kv-row-selected').forEach(function(r) {
     r.classList.remove('kv-row-selected');
   });
   tr.classList.add('kv-row-selected');
@@ -1897,11 +1897,11 @@ document.addEventListener('click', function(e) {
 });
 
 function renderKVVaultDrillDown(vaultName) {
-  var v = gKVReconData.find(function(x) { return x.name === vaultName; });
+  var v = gKVData.find(function(x) { return x.name === vaultName; });
   if (!v) return;
 
   // Secrets table.
-  var sBody = document.getElementById('kvReconSecretsBody');
+  var sBody = document.getElementById('kvSecretsBody');
   var secrets = (v.secrets || []).slice().sort(function(a, b) {
     var as = ENTRA_SEV_ORDER[kvSecretSev(a)];
     var bs = ENTRA_SEV_ORDER[kvSecretSev(b)];
@@ -1930,12 +1930,12 @@ function renderKVVaultDrillDown(vaultName) {
         '</tr>';
     }).join('');
   }
-  document.getElementById('kvReconSecretsCount').textContent = secrets.length;
-  document.getElementById('kvReconSecretsTitle').textContent = 'Secrets — ' + vaultName;
-  document.getElementById('kvReconSecretsCard').style.display = '';
+  document.getElementById('kvSecretsCount').textContent = secrets.length;
+  document.getElementById('kvSecretsTitle').textContent = 'Secrets — ' + vaultName;
+  document.getElementById('kvSecretsCard').style.display = '';
 
   // Certificates table.
-  var cBody = document.getElementById('kvReconCertsBody');
+  var cBody = document.getElementById('kvCertsBody');
   var certs = (v.certs || []).slice().sort(function(a, b) {
     return String(a.name || '').toLowerCase().localeCompare(String(b.name || '').toLowerCase());
   });
@@ -1956,18 +1956,18 @@ function renderKVVaultDrillDown(vaultName) {
         '</tr>';
     }).join('');
   }
-  document.getElementById('kvReconCertsCount').textContent = certs.length;
-  document.getElementById('kvReconCertsTitle').textContent = 'Certificates — ' + vaultName;
-  document.getElementById('kvReconCertsCard').style.display = '';
+  document.getElementById('kvCertsCount').textContent = certs.length;
+  document.getElementById('kvCertsTitle').textContent = 'Certificates — ' + vaultName;
+  document.getElementById('kvCertsCard').style.display = '';
 
-  document.getElementById('kvReconSecretsCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+  document.getElementById('kvSecretsCard').scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 
 /* ══ STORAGE RECON ══ */
 /* STORAGE RECON */
-(function initStorageRecon() {
+(function initStorage() {
   /* Inline 3-level table (Accounts -> Containers -> Blobs), Entra-shape:
-     - severity buckets via storageReconSev (defined below the IIFE)
+     - severity buckets via storageSev (defined below the IIFE)
      - click-to-detail on account rows via the scoped delegated handler
      - per-tab JSON/CSV export wired through ENTRA_DATA_ACCESSORS
      - findings push to gFindings['Storage'] for Most Interesting roll-up
@@ -2012,22 +2012,22 @@ function renderKVVaultDrillDown(vaultName) {
   }
 
   function setBreadcrumb(html) {
-    var el = document.getElementById('storageReconBreadcrumb');
+    var el = document.getElementById('storageBreadcrumb');
     if (el) el.innerHTML = html;
   }
 
   function renderAccountsTable() {
-    var rows = sortBySeverity(gStorageReconData, storageReconSev, 'name');
-    var tbody = document.getElementById('storageReconAccountsBody');
+    var rows = sortBySeverity(gStorageData, storageSev, 'name');
+    var tbody = document.getElementById('storageAccountsBody');
     if (!tbody) return;
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="8" class="dim" style="padding:18px;text-align:center;font-style:italic">No storage accounts returned.</td></tr>';
-      document.getElementById('storageReconAccountsCard').style.display = '';
+      document.getElementById('storageAccountsCard').style.display = '';
       return;
     }
     var html = '';
     rows.forEach(function(a) {
-      var sev = storageReconSev(a);
+      var sev = storageSev(a);
       var rowCls = entraRowCls(sev);
       var props = a.properties || {};
       var pubAcct = props.allowBlobPublicAccess === true;
@@ -2038,12 +2038,12 @@ function renderKVVaultDrillDown(vaultName) {
       var httpsBadge = httpsOnly === false
         ? '<span class="entra-badge entra-badge-warn">Off</span>'
         : '<span class="entra-badge entra-badge-ok">On</span>';
-      var containers = gStorageReconContainersByAccount[a.name];
+      var containers = gStorageContainersByAccount[a.name];
       var containersCell = containers
         ? '<span class="entra-badge entra-badge-accent">' + containers.length + '</span>'
-        : '<button class="btn-ghost btn-sm" onclick="storageReconBrowse(\'' + esc(a.name) + '\')" title="Load containers">Browse</button>';
+        : '<button class="btn-ghost btn-sm" onclick="storageBrowse(\'' + esc(a.name) + '\')" title="Load containers">Browse</button>';
       html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
-        ' data-row-id="' + esc(a.id || a.name) + '" data-cat="storagerecon">' +
+        ' data-row-id="' + esc(a.id || a.name) + '" data-cat="storage">' +
         '<td class="mono"><b>' + esc(a.name) + '</b></td>' +
         '<td class="dim">' + esc(a.resourceGroup || '') + '</td>' +
         '<td class="dim">' + esc(a.location || '') + '</td>' +
@@ -2051,20 +2051,20 @@ function renderKVVaultDrillDown(vaultName) {
         '<td>' + pubBadge + '</td>' +
         '<td>' + httpsBadge + '</td>' +
         '<td>' + containersCell + '</td>' +
-        '<td>' + storageReconBadge(sev) + '</td>' +
+        '<td>' + storageBadge(sev) + '</td>' +
       '</tr>';
     });
     tbody.innerHTML = html;
-    var countEl = document.getElementById('storageReconAccountsCount');
+    var countEl = document.getElementById('storageAccountsCount');
     if (countEl) countEl.textContent = String(rows.length);
-    document.getElementById('storageReconAccountsCard').style.display = '';
+    document.getElementById('storageAccountsCard').style.display = '';
   }
 
   function pushStorageFindings(a) {
     var name = a.name || '';
     var props = a.properties || {};
     var pubAcct = props.allowBlobPublicAccess === true;
-    var containers = gStorageReconContainersByAccount[name] || [];
+    var containers = gStorageContainersByAccount[name] || [];
     var publicContainers = containers.filter(function(c) {
       var pa = c && c.properties && c.properties.publicAccess;
       return pa && pa !== 'None' && pa !== '';
@@ -2090,20 +2090,20 @@ function renderKVVaultDrillDown(vaultName) {
   }
 
   // Container drill-down (lazy-loaded on Browse click).
-  window.storageReconBrowse = async function(accountName) {
+  window.storageBrowse = async function(accountName) {
     var tokenId = window.azpToken.getActiveId();
     if (!tokenId) { toast('No active token.', 'warn'); return; }
-    var acct = (gStorageReconData || []).find(function(a) { return a.name === accountName; });
+    var acct = (gStorageData || []).find(function(a) { return a.name === accountName; });
     if (!acct) return;
-    var card  = document.getElementById('storageReconContainersCard');
-    var title = document.getElementById('storageReconContainersTitle');
-    var count = document.getElementById('storageReconContainersCount');
-    var body  = document.getElementById('storageReconContainersBody');
+    var card  = document.getElementById('storageContainersCard');
+    var title = document.getElementById('storageContainersTitle');
+    var count = document.getElementById('storageContainersCount');
+    var body  = document.getElementById('storageContainersBody');
     title.textContent = 'Containers — ' + accountName;
     body.innerHTML = '<tr><td colspan="5" class="dim" style="padding:18px;text-align:center"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading containers…</td></tr>';
     card.style.display = '';
-    document.getElementById('storageReconBlobsCard').style.display = 'none';
-    setBreadcrumb('<a href="#" onclick="storageReconBackToAccounts();return false">Storage Accounts</a> <span class="dim">›</span> <strong>' + esc(accountName) + '</strong>');
+    document.getElementById('storageBlobsCard').style.display = 'none';
+    setBreadcrumb('<a href="#" onclick="storageBackToAccounts();return false">Storage Accounts</a> <span class="dim">›</span> <strong>' + esc(accountName) + '</strong>');
     try {
       var resp = await fetch('/api/blob/containers', {
         method: 'POST',
@@ -2118,7 +2118,7 @@ function renderKVVaultDrillDown(vaultName) {
       var data = await resp.json();
       if (data && data.error) throw new Error(data.error);
       var containers = Array.isArray(data) ? data : [];
-      gStorageReconContainersByAccount[accountName] = containers;
+      gStorageContainersByAccount[accountName] = containers;
       count.textContent = String(containers.length);
       if (!containers.length) {
         body.innerHTML = '<tr><td colspan="5" class="dim" style="padding:18px;text-align:center;font-style:italic">No containers in this account.</td></tr>';
@@ -2130,7 +2130,7 @@ function renderKVVaultDrillDown(vaultName) {
             ? '<span class="entra-badge entra-badge-danger">' + esc(pa) + '</span>'
             : '<span class="entra-badge entra-badge-ok">None</span>';
           var lm = (c.properties && c.properties.lastModifiedTime) || '';
-          var blobsCache = gStorageReconBlobsByKey[accountName + '/' + c.name];
+          var blobsCache = gStorageBlobsByKey[accountName + '/' + c.name];
           var blobsCell = blobsCache
             ? '<span class="entra-badge entra-badge-accent">' + blobsCache.length + '</span>'
             : '<span class="dim small">—</span>';
@@ -2139,7 +2139,7 @@ function renderKVVaultDrillDown(vaultName) {
             '<td>' + pubBadge + '</td>' +
             '<td class="dim">' + (lm ? esc(lm) : '<span class="dim small">—</span>') + '</td>' +
             '<td>' + blobsCell + '</td>' +
-            '<td><button class="btn-ghost btn-sm" onclick="storageReconBrowseBlobs(\'' + esc(accountName) + '\',\'' + esc(c.name) + '\')">Browse</button></td>' +
+            '<td><button class="btn-ghost btn-sm" onclick="storageBrowseBlobs(\'' + esc(accountName) + '\',\'' + esc(c.name) + '\')">Browse</button></td>' +
           '</tr>';
         }).join('');
       }
@@ -2153,20 +2153,20 @@ function renderKVVaultDrillDown(vaultName) {
   };
 
   // Blob drill-down (lazy-loaded on Browse click).
-  window.storageReconBrowseBlobs = async function(accountName, containerName) {
+  window.storageBrowseBlobs = async function(accountName, containerName) {
     var tokenId = window.azpToken.getActiveId();
     if (!tokenId) { toast('No active token.', 'warn'); return; }
-    var card  = document.getElementById('storageReconBlobsCard');
-    var title = document.getElementById('storageReconBlobsTitle');
-    var count = document.getElementById('storageReconBlobsCount');
-    var body  = document.getElementById('storageReconBlobsBody');
+    var card  = document.getElementById('storageBlobsCard');
+    var title = document.getElementById('storageBlobsTitle');
+    var count = document.getElementById('storageBlobsCount');
+    var body  = document.getElementById('storageBlobsBody');
     title.textContent = 'Blobs — ' + accountName + ' / ' + containerName;
     body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading blobs…</td></tr>';
     card.style.display = '';
     setBreadcrumb(
-      '<a href="#" onclick="storageReconBackToAccounts();return false">Storage Accounts</a> ' +
+      '<a href="#" onclick="storageBackToAccounts();return false">Storage Accounts</a> ' +
       '<span class="dim">›</span> ' +
-      '<a href="#" onclick="storageReconBrowse(\'' + esc(accountName) + '\');return false">' + esc(accountName) + '</a> ' +
+      '<a href="#" onclick="storageBrowse(\'' + esc(accountName) + '\');return false">' + esc(accountName) + '</a> ' +
       '<span class="dim">›</span> <strong>' + esc(containerName) + '</strong>'
     );
     try {
@@ -2183,7 +2183,7 @@ function renderKVVaultDrillDown(vaultName) {
       var data = await resp.json();
       if (data && data.error) throw new Error(data.error);
       var blobs = (data && data.blobs) || [];
-      gStorageReconBlobsByKey[accountName + '/' + containerName] = blobs;
+      gStorageBlobsByKey[accountName + '/' + containerName] = blobs;
       count.textContent = String(blobs.length);
       if (!blobs.length) {
         body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center;font-style:italic">No blobs in this container.</td></tr>';
@@ -2206,17 +2206,17 @@ function renderKVVaultDrillDown(vaultName) {
     }
   };
 
-  window.storageReconBackToAccounts = function() {
-    document.getElementById('storageReconContainersCard').style.display = 'none';
-    document.getElementById('storageReconBlobsCard').style.display = 'none';
+  window.storageBackToAccounts = function() {
+    document.getElementById('storageContainersCard').style.display = 'none';
+    document.getElementById('storageBlobsCard').style.display = 'none';
     setBreadcrumb('Showing all accounts.');
   };
 
   // Scoped click-to-detail handler (mirrors the #sec-entra one).
   // The global handler only matches #sec-entra rows, so we wire an
-  // analogous handler scoped to #sec-storagerecon's account tbody.
+  // analogous handler scoped to #sec-storage's account tbody.
   document.addEventListener('click', function(e) {
-    var tr = e.target.closest('#sec-storagerecon #storageReconAccountsBody tr[data-row-id]');
+    var tr = e.target.closest('#sec-storage #storageAccountsBody tr[data-row-id]');
     if (!tr) return;
     if (e.target.closest('button, a, [onclick]')) return;
     var rowId = tr.dataset.rowId;
@@ -2225,11 +2225,11 @@ function renderKVVaultDrillDown(vaultName) {
     var key = cat + ':' + rowId;
     tbody.querySelectorAll('tr.entra-detail-row').forEach(function(d) { d.remove(); });
     tbody.querySelectorAll('tr.entra-row-selected').forEach(function(r) { r.classList.remove('entra-row-selected'); });
-    if (window.__storageReconExpandedKey === key) { window.__storageReconExpandedKey = null; return; }
-    window.__storageReconExpandedKey = key;
+    if (window.__storageExpandedKey === key) { window.__storageExpandedKey = null; return; }
+    window.__storageExpandedKey = key;
     tr.classList.add('entra-row-selected');
     var html = entraDetailFor(cat, rowId);
-    if (!html) { window.__storageReconExpandedKey = null; tr.classList.remove('entra-row-selected'); return; }
+    if (!html) { window.__storageExpandedKey = null; tr.classList.remove('entra-row-selected'); return; }
     var detailTr = document.createElement('tr');
     detailTr.className = 'entra-detail-row';
     var td = document.createElement('td');
@@ -2245,7 +2245,7 @@ function renderKVVaultDrillDown(vaultName) {
     e.preventDefault();
     var tokenId            = window.azpToken.getActiveId();
     var storageAccountName = document.getElementById('storageAccountName').value.trim();
-    var outputPath         = document.getElementById('storageOutputPath').value.trim() || './StorageReconOutput';
+    var outputPath         = document.getElementById('storageOutputPath').value.trim() || './StorageOutput';
     var listBlobs          = document.getElementById('storageListBlobs').checked;
 
     if (!tokenId) {
@@ -2261,12 +2261,12 @@ function renderKVVaultDrillDown(vaultName) {
     startTime = Date.now();
     clearInterval(timerIv);
     // Re-running clears prior data + findings (replaces, not appends).
-    gStorageReconData = [];
-    gStorageReconContainersByAccount = {};
-    gStorageReconBlobsByKey = {};
+    gStorageData = [];
+    gStorageContainersByAccount = {};
+    gStorageBlobsByKey = {};
     if (gFindings['Storage']) delete gFindings['Storage'];
-    document.getElementById('storageReconContainersCard').style.display = 'none';
-    document.getElementById('storageReconBlobsCard').style.display = 'none';
+    document.getElementById('storageContainersCard').style.display = 'none';
+    document.getElementById('storageBlobsCard').style.display = 'none';
     showStatus('storage', 'running', 'Enumerating storage accounts via ARM…');
 
     // (a) Fetch accounts directly for the inline table.
@@ -2282,7 +2282,7 @@ function renderKVVaultDrillDown(vaultName) {
       if (storageAccountName) {
         all = all.filter(function(a) { return a.name === storageAccountName; });
       }
-      gStorageReconData = all;
+      gStorageData = all;
       renderAccountsTable();
       all.forEach(pushStorageFindings);
       try { renderInteresting(); } catch(_) {}
@@ -2347,17 +2347,17 @@ function renderKVVaultDrillDown(vaultName) {
   });
 })();
 
-// gStorageReconData + helpers — hoisted to module scope so the
+// gStorageData + helpers — hoisted to module scope so the
 // ENTRA_DATA_ACCESSORS entry + entraDetailFor branch can see them.
-var gStorageReconData = [];
-var gStorageReconContainersByAccount = {};
-var gStorageReconBlobsByKey = {};
+var gStorageData = [];
+var gStorageContainersByAccount = {};
+var gStorageBlobsByKey = {};
 
-function storageReconSev(a) {
+function storageSev(a) {
   if (!a || !a.properties) return 'none';
   var pubAccount = a.properties.allowBlobPublicAccess === true;
   var httpsOnly = a.properties.supportsHttpsTrafficOnly;
-  var containers = gStorageReconContainersByAccount[a.name] || null;
+  var containers = gStorageContainersByAccount[a.name] || null;
   var hasPublicContainer = containers && containers.some(function(c) {
     var pa = c && c.properties && c.properties.publicAccess;
     return pa && pa !== 'None' && pa !== '';
@@ -2368,7 +2368,7 @@ function storageReconSev(a) {
   return 'none';
 }
 
-function storageReconBadge(sev) {
+function storageBadge(sev) {
   if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">CRITICAL</span>';
   if (sev === 'high')     return '<span class="entra-badge entra-badge-warn">HIGH</span>';
   if (sev === 'medium')   return '<span class="entra-badge entra-badge-accent">MEDIUM</span>';
@@ -2705,9 +2705,9 @@ var ENTRA_DATA_ACCESSORS = {
   oauthgrants: function() { return gOAuthGrantsData || []; },
   tenantpolicy:function() { return [gTenantPolicyData].filter(Boolean); },
   logicapps:   function() { return gLogicAppsData || []; },
-  storagerecon:function() { return gStorageReconData || []; },
-  kvrecon:     function() { return gKVReconData || []; },
-  storagerecon:function() { return gStorageReconData || []; },
+  storage:function() { return gStorageData || []; },
+  kv:     function() { return gKVData || []; },
+  storage:function() { return gStorageData || []; },
 };
 
 window.downloadEntra = function(cat, format) {
@@ -2900,7 +2900,7 @@ function entraDetailFor(cat, rowId) {
         return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
       }).join(' ') + '</div>';
     }
-  } else if (cat === 'kvrecon') {
+  } else if (cat === 'kv') {
     // Show secrets + certs with severity badges so the operator can
     // scan dangerous items without clicking into the drill-down card.
     var nowSec = Math.floor(Date.now() / 1000);
@@ -2936,7 +2936,7 @@ function entraDetailFor(cat, rowId) {
     if (row.vaultUri) {
       html += '<div class="entra-detail-meta"><span class="dim">Vault URI:</span> <code>' + esc(row.vaultUri) + '</code></div>';
     }
-  } else if (cat === 'storagerecon') {
+  } else if (cat === 'storage') {
     var props = row.properties || {};
     var pubAcct = props.allowBlobPublicAccess === true;
     var httpsOnly = props.supportsHttpsTrafficOnly;
@@ -2948,7 +2948,7 @@ function entraDetailFor(cat, rowId) {
     if (flagBadges.length) {
       html += '<div class="entra-detail-meta"><span class="dim">Security flags:</span> <span class="entra-badge-row">' + flagBadges.join(' ') + '</span></div>';
     }
-    var containers = (typeof gStorageReconContainersByAccount !== 'undefined' && gStorageReconContainersByAccount[row.name]) || null;
+    var containers = (typeof gStorageContainersByAccount !== 'undefined' && gStorageContainersByAccount[row.name]) || null;
     if (containers && containers.length) {
       var pubContainers = containers.filter(function(c) {
         var pa = c && c.properties && c.properties.publicAccess;
@@ -3710,7 +3710,7 @@ var GRAPH_ERR_HINTS = {
     "click Refresh in the top bar to mint a fresh access token via the refresh token",
   // 429 — productivity-app FOCI quota.
   'TooManyRequests':
-    "client is on the productivity-app Graph quota (Office/Teams/OneDrive Sync). Use Microsoft Graph PowerShell or Azure CLI for bulk recon",
+    "client is on the productivity-app Graph quota (Office/Teams/OneDrive Sync). Use Microsoft Graph PowerShell or Azure CLI for bulk enumeration",
 };
 
 function rerenderUsers() {
