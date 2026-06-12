@@ -789,6 +789,9 @@
           <span class="count-badge" id="storageBlobsCount">0</span>
         </div>
         <div class="card-body" style="padding:0">
+          <div class="toolbar" style="padding:10px 16px;">
+            <input type="search" id="storageBlobSearch" placeholder="Filter blobs…">
+          </div>
           <div class="tbl-wrap entra-table-wrap">
             <table class="entra-users-table">
               <thead>
@@ -797,11 +800,33 @@
                   <th style="width:110px">Size</th>
                   <th>Content Type</th>
                   <th style="width:160px">Last Modified</th>
+                  <th style="width:90px">Findings</th>
+                  <th style="width:130px">Actions</th>
                 </tr>
               </thead>
               <tbody id="storageBlobsBody"></tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      <!-- Blob viewer — opens when the operator clicks View on a blob row.
+           Fetches the content via /api/blob/view, runs the same sensitive-
+           data scan Logic Apps uses on action I/O, marks the row + caches
+           the findings so re-navigation re-paints the badge. -->
+      <div class="card" id="storageViewCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="storageViewTitle">Blob Content</h2>
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" id="storageViewClose">&times; Close</button>
+        </div>
+        <div class="card-body">
+          <div id="storageViewLoading" style="display:none;padding:16px;color:var(--color-fg-dim);">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading content…
+          </div>
+          <div id="storageViewMeta" style="font-size:11px;color:var(--color-fg-dim);margin-bottom:8px;"></div>
+          <div id="storageViewFindings" style="display:none;margin-bottom:10px"></div>
+          <pre id="storageViewContent" style="background:var(--color-bg-0);padding:12px;border-radius:6px;overflow:auto;max-height:600px;font-size:12px;white-space:pre-wrap;word-break:break-all;border:1px solid var(--color-border);"></pre>
         </div>
       </div>
 

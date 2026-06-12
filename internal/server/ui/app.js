@@ -2403,23 +2403,65 @@ function renderKVVaultDrillDown(vaultName) {
     }
   };
 
-  // Blob drill-down (lazy-loaded on Browse click).
-  window.storageBrowseBlobs = async function(accountName, containerName) {
+  // Current blob-browser position. Source of truth for the table + the
+  // viewer + the breadcrumb + the search filter so each of those four
+  // sites doesn't have to thread state through function args.
+  var gStorageBrowse = {
+    account: null,
+    container: null,
+    prefix: '',
+    blobs: [],
+    folders: [],
+    filter: '',
+  };
+
+  function shortStorageName(fullName, prefix) {
+    if (prefix && fullName && fullName.indexOf(prefix) === 0) return fullName.substring(prefix.length);
+    return fullName || '';
+  }
+
+  function setStorageBlobBreadcrumb() {
+    var parts = ['<a href="#" onclick="storageBackToAccounts();return false">Storage Accounts</a>'];
+    parts.push(' <span class="dim">›</span> <a href="#" onclick="storageBrowse(\'' + esc(gStorageBrowse.account) + '\');return false">' + esc(gStorageBrowse.account) + '</a>');
+    parts.push(' <span class="dim">›</span> <a href="#" onclick="storageBrowseBlobs(\'' + esc(gStorageBrowse.account) + '\',\'' + esc(gStorageBrowse.container) + '\');return false">' + esc(gStorageBrowse.container) + '</a>');
+    if (gStorageBrowse.prefix) {
+      var segments = gStorageBrowse.prefix.replace(/\/$/, '').split('/');
+      for (var i = 0; i < segments.length; i++) {
+        var partial = segments.slice(0, i + 1).join('/') + '/';
+        if (i < segments.length - 1) {
+          parts.push(' <span class="dim">›</span> <a href="#" onclick="storageBrowseFolder(\'' + esc(partial) + '\');return false">' + esc(segments[i]) + '</a>');
+        } else {
+          parts.push(' <span class="dim">›</span> <strong>' + esc(segments[i]) + '</strong>');
+        }
+      }
+    }
+    setBreadcrumb(parts.join(''));
+  }
+
+  // Blob drill-down. Loads /api/blob/list for (account, container, prefix)
+  // and lays out virtual folders + real blobs in the same table, with the
+  // sensitive-data findings count + a View / Get action column. Severity
+  // sort floats blobs with known secrets to the top so the operator can
+  // act on them without paging.
+  window.storageBrowseBlobs = async function(accountName, containerName, prefix) {
+    prefix = prefix || '';
     var tokenId = window.azpToken.getActiveId();
     if (!tokenId) { toast('No active token.', 'warn'); return; }
+    gStorageBrowse.account = accountName;
+    gStorageBrowse.container = containerName;
+    gStorageBrowse.prefix = prefix;
+    gStorageBrowse.filter = '';
+    var searchEl = document.getElementById('storageBlobSearch');
+    if (searchEl) searchEl.value = '';
     var card  = document.getElementById('storageBlobsCard');
     var title = document.getElementById('storageBlobsTitle');
-    var count = document.getElementById('storageBlobsCount');
     var body  = document.getElementById('storageBlobsBody');
-    title.textContent = 'Blobs — ' + accountName + ' / ' + containerName;
-    body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading blobs…</td></tr>';
+    title.textContent = 'Blobs — ' + accountName + ' / ' + containerName + (prefix ? ' / ' + prefix : '');
+    body.innerHTML = '<tr><td colspan="6" class="dim" style="padding:18px;text-align:center"><span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading blobs…</td></tr>';
     card.style.display = '';
-    setBreadcrumb(
-      '<a href="#" onclick="storageBackToAccounts();return false">Storage Accounts</a> ' +
-      '<span class="dim">›</span> ' +
-      '<a href="#" onclick="storageBrowse(\'' + esc(accountName) + '\');return false">' + esc(accountName) + '</a> ' +
-      '<span class="dim">›</span> <strong>' + esc(containerName) + '</strong>'
-    );
+    var viewCard = document.getElementById('storageViewCard');
+    if (viewCard) viewCard.style.display = 'none';
+    setStorageBlobBreadcrumb();
     try {
       var resp = await fetch('/api/blob/list', {
         method: 'POST',
@@ -2428,40 +2470,181 @@ function renderKVVaultDrillDown(vaultName) {
           tokenId: tokenId,
           accountName: accountName,
           containerName: containerName,
-          prefix: '',
+          prefix: prefix,
         }),
       });
       var data = await resp.json();
       if (data && data.error) throw new Error(data.error);
-      var blobs = (data && data.blobs) || [];
-      gStorageBlobsByKey[accountName + '/' + containerName] = blobs;
-      count.textContent = String(blobs.length);
-      if (!blobs.length) {
-        body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center;font-style:italic">No blobs in this container.</td></tr>';
-      } else {
-        body.innerHTML = blobs.map(function(b) {
-          var size = (b.ContentLength != null) ? b.ContentLength : (b.contentLength != null ? b.contentLength : '');
-          var ct   = b.ContentType || b.contentType || '';
-          var name = b.Name || b.name || '';
-          var lm   = b.LastModified || b.lastModified || '';
-          return '<tr>' +
-            '<td class="mono"><b>' + esc(name) + '</b></td>' +
-            '<td class="dim">' + (size === '' ? '<span class="dim small">—</span>' : esc(String(size))) + '</td>' +
-            '<td class="dim">' + (ct ? esc(ct) : '<span class="dim small">—</span>') + '</td>' +
-            '<td class="dim">' + (lm ? esc(lm) : '<span class="dim small">—</span>') + '</td>' +
-          '</tr>';
-        }).join('');
-      }
+      var blobs   = (data && data.blobs)    || [];
+      var folders = (data && data.prefixes) || [];
+      // Re-attach any previously-scanned findings so the SECRETS badge
+      // survives re-navigation without forcing the operator to re-view.
+      blobs.forEach(function(b) {
+        var k = blobFindingKey(accountName, containerName, b.Name || b.name);
+        b.findings = gBlobFindings[k] || null;
+      });
+      gStorageBrowse.blobs   = blobs;
+      gStorageBrowse.folders = folders;
+      gStorageBlobsByKey[accountName + '/' + containerName + (prefix ? '/' + prefix : '')] = blobs;
+      renderStorageBlobTable();
     } catch(e) {
-      body.innerHTML = '<tr><td colspan="4" class="dim" style="padding:18px;text-align:center;color:var(--danger,#cf3737)">Failed: ' + esc(e.message) + '</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" class="dim" style="padding:18px;text-align:center;color:var(--danger,#cf3737)">Failed: ' + esc(e.message) + '</td></tr>';
     }
+  };
+
+  // Folder drill — same account + container, deeper prefix.
+  window.storageBrowseFolder = function(prefix) {
+    window.storageBrowseBlobs(gStorageBrowse.account, gStorageBrowse.container, prefix);
+  };
+
+  function renderStorageBlobTable() {
+    var body  = document.getElementById('storageBlobsBody');
+    var count = document.getElementById('storageBlobsCount');
+    var rows  = [];
+    var total = 0;
+    var lc    = (gStorageBrowse.filter || '').toLowerCase();
+    var prefix    = gStorageBrowse.prefix;
+    var account   = gStorageBrowse.account;
+    var container = gStorageBrowse.container;
+    var tokenId   = window.azpToken.getActiveId();
+
+    (gStorageBrowse.folders || []).forEach(function(p) {
+      var pName = (p && (p.Name || p.name)) || '';
+      var label = shortStorageName(pName, prefix);
+      if (lc && label.toLowerCase().indexOf(lc) === -1) return;
+      total++;
+      rows.push('<tr>' +
+        '<td><a href="#" onclick="storageBrowseFolder(\'' + esc(pName).replace(/\'/g, '\\\'') + '\');return false" style="text-decoration:none;font-weight:600;">' + esc(label) + '/</a></td>' +
+        '<td class="dim">—</td>' +
+        '<td class="dim">Folder</td>' +
+        '<td class="dim">—</td>' +
+        '<td class="dim">—</td>' +
+        '<td class="dim">—</td>' +
+      '</tr>');
+    });
+
+    var sortedBlobs = sortBySeverity(gStorageBrowse.blobs.slice(), storageBlobSev, 'Name');
+    sortedBlobs.forEach(function(b) {
+      var name  = b.Name || b.name || '';
+      var label = shortStorageName(name, prefix);
+      if (lc && label.toLowerCase().indexOf(lc) === -1) return;
+      total++;
+      var size = (b.ContentLength != null) ? b.ContentLength : (b.contentLength != null ? b.contentLength : null);
+      var ct   = b.ContentType || b.contentType || '';
+      var lm   = b.LastModified || b.lastModified || '';
+      var sev    = storageBlobSev(b);
+      var rowCls = entraRowCls(sev);
+      var nFindings = (b.findings || []).length;
+      var findingsCell = nFindings > 0
+        ? '<span class="entra-badge entra-badge-danger" title="' + esc((b.findings || []).map(function(f){return f.type;}).join(', ')) + '">' + nFindings + ' SECRET' + (nFindings === 1 ? '' : 'S') + '</span>'
+        : '<span class="dim small">—</span>';
+      var dlUrl = '/api/blob/download?tokenId=' + encodeURIComponent(tokenId) +
+                  '&account=' + encodeURIComponent(account) +
+                  '&container=' + encodeURIComponent(container) +
+                  '&blob=' + encodeURIComponent(name);
+      var nameCell = '<b>' + esc(label) + '</b>';
+      if (nFindings > 0) {
+        nameCell += ' <span class="entra-badge entra-badge-danger" title="' + esc((b.findings || []).map(function(f){return f.type;}).join(', ')) + '">SECRETS</span>';
+      }
+      rows.push('<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + ' title="' + esc(name) + '">' +
+        '<td>' + nameCell + '</td>' +
+        '<td class="dim">' + (size != null ? esc(fmtSize(size)) : '<span class="dim small">—</span>') + '</td>' +
+        '<td class="dim">' + (ct ? esc(ct) : '<span class="dim small">—</span>') + '</td>' +
+        '<td class="dim">' + (lm ? fmtDate(lm) : '<span class="dim small">—</span>') + '</td>' +
+        '<td>' + findingsCell + '</td>' +
+        '<td>' +
+          '<button class="btn-ghost btn-sm" onclick="storageViewBlob(\'' + esc(name).replace(/\'/g, '\\\'') + '\')" title="View + scan">View</button> ' +
+          '<a class="btn-ghost btn-sm" href="' + esc(dlUrl) + '" style="text-decoration:none;" title="Download">Get</a>' +
+        '</td>' +
+      '</tr>');
+    });
+
+    if (rows.length === 0) {
+      body.innerHTML = '<tr><td colspan="6" class="dim" style="padding:18px;text-align:center;font-style:italic">' + (gStorageBrowse.filter ? 'No matches for filter.' : 'No blobs at this path.') + '</td></tr>';
+    } else {
+      body.innerHTML = rows.join('');
+    }
+    count.textContent = String(total);
+  }
+
+  // View the contents of a blob + run the sensitive-data scan against
+  // them. Findings cache survives the navigation so the SECRETS chip
+  // persists across folder hops and search filters.
+  window.storageViewBlob = async function(blobName) {
+    var tokenId = window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token.', 'warn'); return; }
+    var b = gStorageBrowse.blobs.find(function(x) { return (x.Name || x.name) === blobName; });
+    if (!b) return;
+    document.getElementById('storageViewTitle').textContent = shortStorageName(blobName, gStorageBrowse.prefix);
+    document.getElementById('storageViewLoading').style.display = '';
+    document.getElementById('storageViewContent').textContent = '';
+    document.getElementById('storageViewMeta').textContent = '';
+    var fEl = document.getElementById('storageViewFindings');
+    fEl.style.display = 'none';
+    fEl.innerHTML = '';
+    document.getElementById('storageViewCard').style.display = '';
+    try {
+      var resp = await fetch('/api/blob/view', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          tokenId: tokenId,
+          accountName: gStorageBrowse.account,
+          containerName: gStorageBrowse.container,
+          blobName: blobName,
+        }),
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' — ' + (await resp.text() || 'no body'));
+      var data = await resp.json();
+      if (data && data.error) throw new Error(data.error);
+      if (data == null) data = {};
+      var meta = fmtSize(data.size != null ? data.size : 0) + '  •  ' + (data.contentType || 'unknown');
+      if (data.truncated) meta += '  •  (truncated to 1 MB)';
+      document.getElementById('storageViewMeta').textContent = meta;
+      document.getElementById('storageViewContent').textContent = data.content || '';
+      var findings = scanForSensitiveData(data.content || '');
+      var key = blobFindingKey(gStorageBrowse.account, gStorageBrowse.container, blobName);
+      gBlobFindings[key] = findings;
+      b.findings = findings;
+      if (findings.length) {
+        var fHtml = '<span class="entra-badge entra-badge-danger">' + findings.length + ' SENSITIVE FINDING' + (findings.length === 1 ? '' : 'S') + '</span> ';
+        fHtml += findings.slice(0, 8).map(function(f) {
+          return '<span class="entra-badge entra-badge-warn" title="' + esc(f.context) + '">' + esc(f.type) + '</span>';
+        }).join(' ');
+        if (findings.length > 8) fHtml += ' <span class="dim small">+' + (findings.length - 8) + ' more</span>';
+        fEl.innerHTML = fHtml;
+        fEl.style.display = 'block';
+      }
+      renderStorageBlobTable();
+    } catch(e) {
+      document.getElementById('storageViewContent').textContent = 'Error: ' + e.message;
+    }
+    document.getElementById('storageViewLoading').style.display = 'none';
   };
 
   window.storageBackToAccounts = function() {
     document.getElementById('storageContainersCard').style.display = 'none';
     document.getElementById('storageBlobsCard').style.display = 'none';
+    var v = document.getElementById('storageViewCard');
+    if (v) v.style.display = 'none';
     setBreadcrumb('Showing all accounts.');
   };
+
+  (function() {
+    var searchEl = document.getElementById('storageBlobSearch');
+    if (searchEl) {
+      searchEl.addEventListener('input', function() {
+        gStorageBrowse.filter = this.value;
+        renderStorageBlobTable();
+      });
+    }
+    var closeEl = document.getElementById('storageViewClose');
+    if (closeEl) {
+      closeEl.addEventListener('click', function() {
+        document.getElementById('storageViewCard').style.display = 'none';
+      });
+    }
+  })();
 
   // Scoped click-to-detail handler (mirrors the #sec-entra one).
   // The global handler only matches #sec-entra rows, so we wire an
