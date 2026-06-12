@@ -1489,6 +1489,14 @@ window.copyJWT = function(which) {
 /* ════════════════════════════════════════════════════════════════════
    KV RECON (log streaming)
    ════════════════════════════════════════════════════════════════════ */
+/* KEY VAULT RECON
+   Inline 2-level navigable table (Vaults -> Secrets/Certs) per the style
+   contract. Backend still streams human log lines to the <details> log
+   box; the structured Result is fetched from /api/kv/result/:id after
+   the SSE done event and pumped into the inline tables. */
+var gKVReconData = [];           // [{vault, secrets[], certs[]}] - vault rows
+var gKVReconActiveVault = null;  // currently-drilled vault name (string)
+
 (function initKVRecon() {
   var logEl    = document.getElementById('kvLog');
   var logMeta  = document.getElementById('kvLogMeta');
@@ -1496,6 +1504,7 @@ window.copyJWT = function(which) {
   var clearBtn = document.getElementById('kvClearBtn');
   var lineCount = 0;
   var activeES  = null;
+  var activeRunId = null;
   var startTime = null;
   var timerIv   = null;
 
@@ -1524,11 +1533,20 @@ window.copyJWT = function(which) {
     logEl.textContent = '';
     lineCount = 0;
     logMeta.textContent = '';
-    hideStatus('kv');
   });
 
+  // The Run button sits in the page-title header (outside the form),
+  // associated via form="kvForm". Submit fires the same flow whether the
+  // operator clicks the button or hits Enter inside the form.
   document.getElementById('kvForm').addEventListener('submit', async function(e) {
     e.preventDefault();
+    await startRun();
+  });
+  runBtn.addEventListener('click', function(e) {
+    if (runBtn.type !== 'submit') { e.preventDefault(); startRun(); }
+  });
+
+  async function startRun() {
     var tokenId    = window.azpToken.getActiveId();
     var vaultName  = document.getElementById('kvVaultName').value.trim();
     var outputPath = document.getElementById('kvOutputPath').value.trim() || './KVReconOutput';
@@ -1545,51 +1563,306 @@ window.copyJWT = function(which) {
     logMeta.textContent = '';
     startTime = Date.now();
     clearInterval(timerIv);
+
+    // Clear previous render so the operator sees the new run start fresh.
+    gKVReconData = [];
+    gKVReconActiveVault = null;
+    document.getElementById('kvReconVaultsCard').style.display = 'none';
+    document.getElementById('kvReconSecretsCard').style.display = 'none';
+    document.getElementById('kvReconCertsCard').style.display = 'none';
+    document.getElementById('kvReconBreadcrumb').textContent = 'Enumerating vaults via ARM + data-plane…';
+    clearFindings('Key Vault');
+
     timerIv = setInterval(function() {
       var s = ((Date.now() - startTime)/1000).toFixed(0);
-      document.getElementById('kvStatusText').textContent = 'Running \u2014 ' + s + 's';
+      document.getElementById('kvStatusText').textContent = 'Enumerating vaults via ARM + data-plane… ' + s + 's';
     }, 1000);
-    showStatus('kv', 'running', 'Running \u2014 0s');
+    showStatus('kv', 'running', 'Enumerating vaults via ARM + data-plane… 0s');
 
     try {
       var resp = await fetch('/run', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({tokenId, vaultName, outputPath}),
+        body: JSON.stringify({tokenId: tokenId, vaultName: vaultName, outputPath: outputPath}),
       });
       if (!resp.ok) {
         clearInterval(timerIv);
         appendLine('[-] Server error: ' + await resp.text());
-        showStatus('kv', 'error', '\u2717 Error');
+        showStatus('kv', 'error', '✗ Error');
         runBtn.disabled = false;
         return;
       }
       var data = await resp.json();
+      activeRunId = data.id;
       activeES = new EventSource('/stream/' + data.id);
       activeES.onmessage = function(ev) {
         try { appendLine(JSON.parse(ev.data)); } catch(_) { appendLine(ev.data); }
       };
-      activeES.addEventListener('done', function() {
+      activeES.addEventListener('done', async function() {
         activeES.close(); activeES = null;
         clearInterval(timerIv);
         var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
-        showStatus('kv', 'done', '\u2713 Complete \u2014 ' + elapsed + 's');
+        try {
+          var rr = await fetch('/api/kv/result/' + encodeURIComponent(activeRunId));
+          if (!rr.ok) throw new Error('result fetch failed: HTTP ' + rr.status);
+          var result = await rr.json();
+          renderKVRecon(result, elapsed);
+        } catch (err) {
+          showStatus('kv', 'error', '✗ Result fetch failed — ' + err.message + ' (' + elapsed + 's)');
+        }
         runBtn.disabled = false;
       });
       activeES.onerror = function() {
         if (activeES) { activeES.close(); activeES = null; }
         clearInterval(timerIv);
-        showStatus('kv', 'error', '\u2717 Connection lost');
+        showStatus('kv', 'error', '✗ Connection lost');
         runBtn.disabled = false;
       };
     } catch(err) {
       clearInterval(timerIv);
       appendLine('[-] ' + err.message);
-      showStatus('kv', 'error', '\u2717 Error');
+      showStatus('kv', 'error', '✗ Error');
       runBtn.disabled = false;
     }
-  });
+  }
 })();
+
+/* KV Recon severity helpers
+   Per-row severity buckets follow the contract. The bubbles paint, the
+   row itself stays flat - same rule the Entra section enforces.
+
+   Vault buckets:
+     critical: vault has secrets with no expiry set
+     high:     accessible + holds 50+ secrets (large blast radius)
+     medium:   vault has expired secrets (config drift)
+     low:      no enabled secrets at all (deleted/disabled signal)
+     none:     rest
+
+   Secret buckets:
+     critical: name matches /password|key|secret|token|pwd|cred/i AND no expiry
+     high:     no expiry set
+     medium:   expired or expires within 30 days
+     none:     rest
+*/
+function kvVaultSev(v) {
+  var secrets = (v && v.secrets) || [];
+  var anyEnabledSecret = secrets.some(function(s) { return s.enabled; });
+  if (secrets.length > 0 && !anyEnabledSecret) return 'low';
+
+  var nowSec = Math.floor(Date.now() / 1000);
+  var hasNoExpiry = secrets.some(function(s) { return !s.error && s.exp === 0; });
+  if (hasNoExpiry) return 'critical';
+  if (secrets.length >= 50) return 'high';
+  var hasExpired = secrets.some(function(s) { return !s.error && s.exp > 0 && s.exp < nowSec; });
+  if (hasExpired) return 'medium';
+  return 'none';
+}
+
+function kvSecretSev(s) {
+  if (!s) return 'none';
+  if (s.error) return 'medium';   // retrieval failure = config drift signal
+  var nowSec = Math.floor(Date.now() / 1000);
+  var dangerName = /password|key|secret|token|pwd|cred/i.test(s.name || '');
+  var noExpiry = s.exp === 0;
+  if (dangerName && noExpiry)                                return 'critical';
+  if (noExpiry)                                              return 'high';
+  if (s.exp > 0 && s.exp < nowSec)                           return 'medium';
+  if (s.exp > 0 && s.exp - nowSec < 30 * 86400)              return 'medium';
+  return 'none';
+}
+
+function kvSevBadge(sev) {
+  if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">CRITICAL</span>';
+  if (sev === 'high')     return '<span class="entra-badge entra-badge-danger">HIGH</span>';
+  if (sev === 'medium')   return '<span class="entra-badge entra-badge-warn">MEDIUM</span>';
+  if (sev === 'low')      return '<span class="entra-badge">LOW</span>';
+  return '<span class="dim small">—</span>';
+}
+
+function kvBoolBadge(b) {
+  if (b === true  || b === 'true')  return '<span class="entra-badge entra-badge-ok">YES</span>';
+  if (b === false || b === 'false') return '<span class="entra-badge entra-badge-warn">NO</span>';
+  return '<span class="dim small">—</span>';
+}
+
+// Main render invoked once the SSE done event fires and the structured
+// result is fetched. Populates the vaults table, surfaces Most-Interesting
+// candidates, and writes the action-narrative status line.
+function renderKVRecon(result, elapsedSec) {
+  var vaults = (result && result.vaults) || [];
+  gKVReconData = vaults.slice();
+  gKVReconActiveVault = null;
+
+  clearFindings('Key Vault');
+  var nowSec = Math.floor(Date.now() / 1000);
+  var noExpiryVaults = 0;
+  var expiredVaults  = 0;
+  vaults.forEach(function(v) {
+    var secrets = v.secrets || [];
+    var noExp = secrets.filter(function(s) { return !s.error && s.exp === 0; });
+    var exp   = secrets.filter(function(s) { return !s.error && s.exp > 0 && s.exp < nowSec; });
+    if (noExp.length) noExpiryVaults++;
+    if (exp.length)   expiredVaults++;
+    var sev = kvVaultSev(v);
+    var extras = { vaultUri: v.vaultUri || '', resourceGroup: v.resourceGroup || '', location: v.location || '' };
+    if (sev === 'critical') {
+      var dangerous = secrets.filter(function(s) { return kvSecretSev(s) === 'critical'; });
+      var why = noExp.length + ' secret(s) without expiry';
+      if (dangerous.length) why += ' (incl. ' + dangerous.length + ' password/key-named)';
+      pushFinding('Key Vault', 'critical', v.name, why, extras);
+    } else if (sev === 'high') {
+      pushFinding('Key Vault', 'high', v.name, secrets.length + ' secrets in a single vault — large blast radius', extras);
+    } else if (sev === 'medium' && exp.length) {
+      pushFinding('Key Vault', 'medium', v.name, exp.length + ' expired secret(s) — config drift', extras);
+    }
+  });
+  // renderInteresting reads gFindings globally; refresh so the Entra
+  // Most Interesting tab picks up Key Vault rollups on its next view.
+  try { if (typeof renderInteresting === 'function') renderInteresting(); } catch (_) {}
+
+  // Action-narrative status line per the contract.
+  var msg;
+  if (result && result.error) {
+    msg = '✗ ' + result.error + ' (' + elapsedSec + 's)';
+    showStatus('kv', 'error', msg);
+  } else if (vaults.length === 0) {
+    msg = '⚠ No Key Vaults found (' + elapsedSec + 's)';
+    showStatus('kv', 'done', msg);
+  } else {
+    var summary = [];
+    if (noExpiryVaults) summary.push(noExpiryVaults + ' with no-expiry secrets');
+    if (expiredVaults)  summary.push(expiredVaults + ' with expired');
+    var tail = summary.length ? ' (' + summary.join(', ') + ')' : '';
+    msg = '✓ Enumerated ' + vaults.length + ' vault(s)' + tail + ' — ' + elapsedSec + 's';
+    showStatus('kv', 'done', msg);
+  }
+
+  // Vaults table - sort by severity (high->low) then alpha on name.
+  var sortedVaults = sortBySeverity(vaults, kvVaultSev, 'name');
+  var tbody = document.getElementById('kvReconVaultsBody');
+  if (sortedVaults.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="8" class="dim" style="text-align:center;padding:24px">No vaults found.</td></tr>';
+  } else {
+    tbody.innerHTML = sortedVaults.map(function(v) {
+      var sev = kvVaultSev(v);
+      var rowCls = entraRowCls(sev);
+      var sn = (v.secrets || []).length;
+      var cn = (v.certs   || []).length;
+      var sd = v.enableSoftDelete;
+      var pp = v.enablePurgeProtection;
+      return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
+        ' data-row-id="' + esc(v.name || '') + '" data-cat="kvrecon"' +
+        ' data-kv-vault="' + esc(v.name || '') + '">' +
+        '<td><b>' + esc(v.name || '') + '</b></td>' +
+        '<td class="dim">' + fmt(v.resourceGroup) + '</td>' +
+        '<td class="dim">' + fmt(v.location) + '</td>' +
+        '<td>' + kvBoolBadge(sd) + '</td>' +
+        '<td>' + kvBoolBadge(pp) + '</td>' +
+        '<td class="dim">' + sn + '</td>' +
+        '<td class="dim">' + cn + '</td>' +
+        '<td>' + kvSevBadge(sev) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+  document.getElementById('kvReconVaultsCard').style.display = '';
+  document.getElementById('kvReconVaultsCount').textContent = vaults.length;
+  document.getElementById('kvReconBreadcrumb').textContent =
+    vaults.length + ' vault(s) enumerated. Click a row to view its secrets and certificates.';
+}
+
+// Click-to-drill scoped to #sec-kvrecon. The shared #sec-entra delegated
+// click handler is scoped to that section, so KV Recon needs its own.
+// Clicking a vault row swaps the active drill-down + selection state.
+document.addEventListener('click', function(e) {
+  var tr = e.target.closest('#sec-kvrecon tr[data-row-id][data-cat="kvrecon"]');
+  if (!tr) return;
+  if (e.target.closest('button, a, [onclick]')) return;
+  var name = tr.getAttribute('data-kv-vault') || tr.getAttribute('data-row-id');
+  if (!name) return;
+
+  if (gKVReconActiveVault === name) {
+    gKVReconActiveVault = null;
+    document.querySelectorAll('#sec-kvrecon tr.kv-row-selected').forEach(function(r) {
+      r.classList.remove('kv-row-selected');
+    });
+    document.getElementById('kvReconSecretsCard').style.display = 'none';
+    document.getElementById('kvReconCertsCard').style.display = 'none';
+    return;
+  }
+  gKVReconActiveVault = name;
+  document.querySelectorAll('#sec-kvrecon tr.kv-row-selected').forEach(function(r) {
+    r.classList.remove('kv-row-selected');
+  });
+  tr.classList.add('kv-row-selected');
+  renderKVVaultDrillDown(name);
+});
+
+function renderKVVaultDrillDown(vaultName) {
+  var v = gKVReconData.find(function(x) { return x.name === vaultName; });
+  if (!v) return;
+
+  // Secrets table.
+  var sBody = document.getElementById('kvReconSecretsBody');
+  var secrets = (v.secrets || []).slice().sort(function(a, b) {
+    var as = ENTRA_SEV_ORDER[kvSecretSev(a)];
+    var bs = ENTRA_SEV_ORDER[kvSecretSev(b)];
+    if (as !== bs) return as - bs;
+    return String(a.name || '').toLowerCase().localeCompare(String(b.name || '').toLowerCase());
+  });
+  if (secrets.length === 0) {
+    sBody.innerHTML = '<tr class="empty-row"><td colspan="5" class="dim" style="text-align:center;padding:18px">' +
+      esc(v.secretsError ? v.secretsError : 'No secrets in this vault.') + '</td></tr>';
+  } else {
+    sBody.innerHTML = secrets.map(function(s) {
+      var sev = kvSecretSev(s);
+      var rowCls = entraRowCls(sev);
+      var ct = s.contentType || '—';
+      var expCell = s.error
+        ? '<span class="entra-badge entra-badge-warn">ERROR</span>'
+        : (s.exp === 0
+            ? '<span class="entra-badge entra-badge-danger">NO EXPIRY</span>'
+            : esc(s.expDisplay || ''));
+      return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
+        '<td><b>' + esc(s.name || '') + '</b></td>' +
+        '<td>' + kvBoolBadge(s.enabled) + '</td>' +
+        '<td>' + expCell + '</td>' +
+        '<td class="dim">' + esc(ct) + '</td>' +
+        '<td>' + kvSevBadge(sev) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+  document.getElementById('kvReconSecretsCount').textContent = secrets.length;
+  document.getElementById('kvReconSecretsTitle').textContent = 'Secrets — ' + vaultName;
+  document.getElementById('kvReconSecretsCard').style.display = '';
+
+  // Certificates table.
+  var cBody = document.getElementById('kvReconCertsBody');
+  var certs = (v.certs || []).slice().sort(function(a, b) {
+    return String(a.name || '').toLowerCase().localeCompare(String(b.name || '').toLowerCase());
+  });
+  if (certs.length === 0) {
+    cBody.innerHTML = '<tr class="empty-row"><td colspan="5" class="dim" style="text-align:center;padding:18px">' +
+      esc(v.certsError ? v.certsError : 'No certificates in this vault.') + '</td></tr>';
+  } else {
+    cBody.innerHTML = certs.map(function(c) {
+      var ct = c.contentType || '—';
+      var thumb = (c.thumbprint || '');
+      if (thumb.length > 16) thumb = thumb.slice(0, 8) + '…' + thumb.slice(-8);
+      return '<tr>' +
+        '<td><b>' + esc(c.name || '') + '</b></td>' +
+        '<td class="mono dim" title="' + esc(c.thumbprint || '') + '">' + esc(thumb) + '</td>' +
+        '<td class="dim">' + esc(c.nbfDisplay || '') + '</td>' +
+        '<td class="dim">' + esc(c.expDisplay || '') + '</td>' +
+        '<td class="dim">' + esc(ct) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+  document.getElementById('kvReconCertsCount').textContent = certs.length;
+  document.getElementById('kvReconCertsTitle').textContent = 'Certificates — ' + vaultName;
+  document.getElementById('kvReconCertsCard').style.display = '';
+
+  document.getElementById('kvReconSecretsCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
 
 /* ══ STORAGE RECON ══ */
 (function initStorageRecon() {
@@ -2009,6 +2282,7 @@ var gGroupsData = [];
 var gDevicesData = [];
 var gAppsData = [];
 var gCapsData = [];
+var gLogicAppsData = [];
 
 var ENTRA_DATA_ACCESSORS = {
   users:       function() { return gUsersData || []; },
@@ -2022,6 +2296,8 @@ var ENTRA_DATA_ACCESSORS = {
   groupowners: function() { return gGroupOwnersData || []; },
   oauthgrants: function() { return gOAuthGrantsData || []; },
   tenantpolicy:function() { return [gTenantPolicyData].filter(Boolean); },
+  logicapps:   function() { return gLogicAppsData || []; },
+  storagerecon:function() { return gStorageReconData || []; },
 };
 
 window.downloadEntra = function(cat, format) {
@@ -2073,7 +2349,12 @@ function toCSV(rows) {
 var __entraExpandedKey = null;
 
 document.addEventListener('click', function(e) {
-  var tr = e.target.closest('#sec-entra tr[data-row-id]');
+  // Scoped to Entra + Logic Apps for now — both sections share the same
+  // click-to-detail UX. Other tabs that adopt the contract just need to add
+  // their own `#sec-<name>` to this selector and an entraDetailFor branch.
+  // The nested Logic Apps run-history rows (data-cat="logicappsrun") inside
+  // the detail expansion get their own handler defined inside the IIFE.
+  var tr = e.target.closest('#sec-entra tr[data-row-id], #sec-logicapps tr[data-row-id][data-cat="logicapps"]');
   if (!tr) return;
   // Don't hijack clicks on action buttons inside the row.
   if (e.target.closest('button, a, .dlog-copy, .copy-code-btn, [onclick]')) return;
@@ -2107,6 +2388,11 @@ function entraDetailFor(cat, rowId) {
   var data = (ENTRA_DATA_ACCESSORS[cat] || function() { return []; })();
   var row = data.find(function(r) { return r && (r.id === rowId || r.appId === rowId || r.groupId === rowId); });
   if (!row) return null;
+
+  // Logic Apps detail is bespoke — portal chip links + inline lazy-loaded
+  // run history table whose rows expand to show sensitive-data findings.
+  // Generic key-value dump of an ARM resource is noise; pivot to action.
+  if (cat === 'logicapps') return logicAppsDetailHTML(row);
 
   var html = '<div class="entra-detail-content">';
   html += '<h4>' + esc(row.displayName || row.userPrincipalName || rowId) + '</h4>';
@@ -2153,6 +2439,40 @@ function entraDetailFor(cat, rowId) {
       html += '<div class="entra-detail-meta"><span class="dim">Declares dangerous Graph perms:</span> ' + perms.map(function(p) {
         return '<span class="entra-badge entra-badge-danger">' + esc(p) + '</span>';
       }).join(' ') + '</div>';
+    }
+  } else if (cat === 'storagerecon') {
+    var props = row.properties || {};
+    var pubAcct = props.allowBlobPublicAccess === true;
+    var httpsOnly = props.supportsHttpsTrafficOnly;
+    var flagBadges = [];
+    if (pubAcct) flagBadges.push('<span class="entra-badge entra-badge-danger">Public blob access enabled</span>');
+    else         flagBadges.push('<span class="entra-badge entra-badge-ok">Public blob access disabled</span>');
+    if (httpsOnly === false) flagBadges.push('<span class="entra-badge entra-badge-warn">HTTPS-only off</span>');
+    else if (httpsOnly === true) flagBadges.push('<span class="entra-badge entra-badge-ok">HTTPS-only on</span>');
+    if (flagBadges.length) {
+      html += '<div class="entra-detail-meta"><span class="dim">Security flags:</span> <span class="entra-badge-row">' + flagBadges.join(' ') + '</span></div>';
+    }
+    var containers = (typeof gStorageReconContainersByAccount !== 'undefined' && gStorageReconContainersByAccount[row.name]) || null;
+    if (containers && containers.length) {
+      var pubContainers = containers.filter(function(c) {
+        var pa = c && c.properties && c.properties.publicAccess;
+        return pa && pa !== 'None' && pa !== '';
+      });
+      html += '<div class="entra-detail-meta"><span class="dim">Containers (' + containers.length + ', ' + pubContainers.length + ' public):</span> ' +
+        containers.slice(0, 12).map(function(c) {
+          var pa = (c.properties && c.properties.publicAccess) || '';
+          var isPublic = pa && pa !== 'None' && pa !== '';
+          var cls = isPublic ? 'entra-badge entra-badge-danger' : 'entra-badge entra-badge-accent';
+          return '<span class="' + cls + '" title="' + esc(pa || 'Private') + '">' + esc(c.name) + '</span>';
+        }).join(' ') +
+        (containers.length > 12 ? '<span class="dim small"> +' + (containers.length - 12) + '</span>' : '') +
+        '</div>';
+    } else {
+      html += '<div class="entra-detail-meta"><span class="dim">Containers:</span> <em>not loaded — click "Browse" on the row to fetch</em></div>';
+    }
+    var endpoints = (props.primaryEndpoints && props.primaryEndpoints.blob) || '';
+    if (endpoints) {
+      html += '<div class="entra-detail-meta"><span class="dim">Blob endpoint:</span> <code>' + esc(endpoints) + '</code></div>';
     }
   }
 
@@ -4065,96 +4385,335 @@ document.addEventListener('DOMContentLoaded', function() {
 /* ════════════════════════════════════════════════════════════════════
    LOGIC APPS ENUMERATION
    ════════════════════════════════════════════════════════════════════ */
+/* Logic Apps severity. Follows the contract's 5-bucket model:
+   - critical: enabled + a recent run had a high-signal finding (only known
+               once the user expands a row, then the row gets upgraded).
+   - high:     enabled + managed identity attached  (privesc surface — code
+               paths can mint tokens for the assigned identity).
+   - medium:   enabled + public trigger (HTTP / webhook).
+   - low:      disabled.
+   - none:     rest.
+   _hasFindings is populated lazily by the action fetcher when the operator
+   expands a run row; subsequent re-renders pick the upgrade up. */
+function logicAppSev(la) {
+  if (!la) return 'none';
+  var enabled = (la.state || '').toLowerCase() === 'enabled';
+  if (!enabled) return 'low';
+  if (la._hasFindings)        return 'critical';
+  if (la.managedIdentityType) return 'high';
+  if (la.hasPublicTrigger)    return 'medium';
+  return 'none';
+}
+
+/* High-signal categories from logicapps.ScanForSensitiveData. Tenant IDs /
+   App IDs / Usernames are often public metadata embedded in workflow
+   definitions, so they're recorded but skipped from the critical-bucket
+   upgrade + Most Interesting. Only credentials an attacker can reuse for
+   impersonation get top billing. */
+var LA_HIGH_SIGNAL_FINDINGS = {
+  'API Key': true,
+  'Password / Secret': true,
+  'Bearer Token': true,
+  'Connection String': true,
+};
+
 (function initLogicApps() {
-  var resultsCard  = document.getElementById('logicappsResultsCard');
-  var runsCard     = document.getElementById('logicappsRunsCard');
-  var actionsCard  = document.getElementById('logicappsActionsCard');
-  var tbody        = document.getElementById('logicappsTbody');
-  var countBadge   = document.getElementById('logicappsCount');
-  var searchInput  = document.getElementById('logicappsSearch');
-  var runsTbody    = document.getElementById('logicappsRunsTbody');
-  var actionsContent = document.getElementById('logicappsActionsContent');
-  var cachedApps   = [];
-  var currentAppId = '';
+  var tbody      = document.getElementById('logicappsTbody');
+  var countBadge = document.getElementById('logicappsCount');
+  var btn        = document.getElementById('logicappsRunBtn');
 
-  function statusBadge(s) {
-    if (!s) return '<span class="badge badge-gray">Unknown</span>';
+  /* Caches keep us from re-fetching when the user collapses + re-expands.
+     gLogicAppsData is the source of truth (module-global; downloadEntra +
+     entraDetailFor read it). Per-app run / per-run action caches are kept
+     inside the IIFE — nothing else needs them. */
+  var runsCacheByApp    = {};
+  var actionsCacheByRun = {};
+
+  function stateBadge(s) {
+    if (!s) return '<span class="entra-badge">Unknown</span>';
     var sl = s.toLowerCase();
-    if (sl === 'succeeded')  return '<span class="badge badge-green">Succeeded</span>';
-    if (sl === 'failed')     return '<span class="badge badge-red">Failed</span>';
-    if (sl === 'running')    return '<span class="badge badge-blue">Running</span>';
-    if (sl === 'cancelled' || sl === 'canceled')  return '<span class="badge badge-gray">Cancelled</span>';
-    if (sl === 'waiting')    return '<span class="badge badge-yellow">Waiting</span>';
-    if (sl === 'enabled')    return '<span class="badge badge-green">Enabled</span>';
-    if (sl === 'disabled')   return '<span class="badge badge-gray">Disabled</span>';
-    return '<span class="badge badge-gray">' + esc(s) + '</span>';
+    if (sl === 'enabled')  return '<span class="entra-badge entra-badge-ok">Enabled</span>';
+    if (sl === 'disabled') return '<span class="entra-badge">Disabled</span>';
+    return '<span class="entra-badge">' + esc(s) + '</span>';
+  }
+  function runStatusBadge(s) {
+    if (!s) return '<span class="entra-badge">Unknown</span>';
+    var sl = s.toLowerCase();
+    if (sl === 'succeeded') return '<span class="entra-badge entra-badge-ok">Succeeded</span>';
+    if (sl === 'failed')    return '<span class="entra-badge entra-badge-danger">Failed</span>';
+    if (sl === 'running')   return '<span class="entra-badge entra-badge-accent">Running</span>';
+    if (sl === 'waiting')   return '<span class="entra-badge entra-badge-warn">Waiting</span>';
+    if (sl === 'cancelled' || sl === 'canceled') return '<span class="entra-badge">Cancelled</span>';
+    return '<span class="entra-badge">' + esc(s) + '</span>';
   }
 
-  function sensitiveClass(type) {
-    var t = type.toLowerCase();
-    if (t.indexOf('api key') !== -1)       return 'sensitive-apikey';
-    if (t.indexOf('password') !== -1 || t.indexOf('secret') !== -1) return 'sensitive-password';
-    if (t.indexOf('bearer') !== -1)        return 'sensitive-bearer';
-    if (t.indexOf('connection') !== -1)    return 'sensitive-connection';
-    if (t.indexOf('tenant') !== -1)        return 'sensitive-tenantid';
-    if (t.indexOf('app') !== -1 || t.indexOf('client') !== -1) return 'sensitive-appid';
-    if (t.indexOf('username') !== -1 || t.indexOf('email') !== -1) return 'sensitive-username';
-    return 'sensitive-apikey';
-  }
-
-  function highlightSensitive(text, findings) {
-    if (!findings || findings.length === 0) return esc(text);
-    var escaped = esc(text);
-    findings.forEach(function(f) {
-      var safeVal = esc(f.value);
-      if (safeVal.length > 0) {
-        var cls = sensitiveClass(f.type);
-        // Only replace the first occurrence to avoid false positives.
-        escaped = escaped.replace(safeVal,
-          '<mark class="' + cls + '" title="' + esc(f.type) + ': ' + esc(f.key) + '">' + safeVal + '</mark>');
-      }
+  function findingsCountByCategory(actions) {
+    var byCat = {};
+    (actions || []).forEach(function(a) {
+      (a.sensitiveFindings || []).forEach(function(f) {
+        byCat[f.type] = (byCat[f.type] || 0) + 1;
+      });
     });
-    return escaped;
+    return byCat;
+  }
+  function totalFindings(actions) {
+    var n = 0;
+    (actions || []).forEach(function(a) { n += (a.sensitiveFindings || []).length; });
+    return n;
   }
 
-  function renderApps() {
-    var q = (searchInput.value || '').toLowerCase();
-    var filtered = cachedApps.filter(function(a) {
-      return !q || a.name.toLowerCase().indexOf(q) !== -1 || a.location.toLowerCase().indexOf(q) !== -1;
-    });
-    countBadge.textContent = filtered.length + ' / ' + cachedApps.length;
-    if (filtered.length === 0) {
-      tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No Logic Apps found.</td></tr>';
-      return;
-    }
+  function cssEscape(s) {
+    if (window.CSS && typeof CSS.escape === 'function') return CSS.escape(s);
+    return String(s).replace(/[^a-zA-Z0-9_\-]/g, function(c) { return '\\' + c; });
+  }
+
+  function riskBadgeHTML(la) {
+    var sev = logicAppSev(la);
+    if (sev === 'critical') return '<span class="entra-badge entra-badge-danger" title="Recent run contained a sensitive value">CRITICAL</span>';
+    if (sev === 'high')     return '<span class="entra-badge entra-badge-danger" title="Managed identity attached - privesc surface">HIGH</span>';
+    if (sev === 'medium')   return '<span class="entra-badge entra-badge-warn" title="Public trigger (HTTP / webhook)">MEDIUM</span>';
+    if (sev === 'low')      return '<span class="entra-badge" title="Workflow disabled">LOW</span>';
+    return '<span class="dim small">-</span>';
+  }
+
+  function refreshRiskCell(la) {
+    var tr = document.querySelector('#sec-logicapps tr[data-row-id="' + cssEscape(la.id) + '"]');
+    if (!tr) return;
+    var keepSelected = tr.classList.contains('entra-row-selected');
+    tr.className = (entraRowCls(logicAppSev(la)) + (keepSelected ? ' entra-row-selected' : '')).trim();
+    var riskCell = tr.querySelector('.la-risk-cell');
+    if (riskCell) riskCell.innerHTML = riskBadgeHTML(la);
+  }
+
+  function renderLogicAppsTable(rows) {
+    gLogicAppsData = rows || [];
+    clearFindings('Logic Apps');
+    var sorted = sortBySeverity(gLogicAppsData, logicAppSev, 'name');
     var html = '';
-    filtered.forEach(function(a, idx) {
-      html += '<tr>' +
-        '<td><strong>' + esc(a.name) + '</strong></td>' +
-        '<td>' + statusBadge(a.state) + '</td>' +
-        '<td>' + esc(a.location) + '</td>' +
-        '<td>' + fmtDate(a.createdTime) + '</td>' +
-        '<td><button class="btn-ghost btn-sm" onclick="laViewRuns(' + idx + ')">&#128270; View Runs</button></td>' +
+    sorted.forEach(function(la) {
+      var sev    = logicAppSev(la);
+      var rowCls = entraRowCls(sev);
+      var enabled = (la.state || '').toLowerCase() === 'enabled';
+      if (enabled && la.managedIdentityType) {
+        pushFinding('Logic Apps', 'high', la.name,
+          'Managed identity attached (' + la.managedIdentityType + ') - workflow can mint tokens for the assigned identity',
+          { resourceId: la.id, designerUrl: la.designerUrl, runsUrl: la.runsUrl });
+      } else if (enabled && la.hasPublicTrigger) {
+        pushFinding('Logic Apps', 'medium', la.name,
+          'Public trigger (' + (la.triggerTypes || []).join(', ') + ') - accepts external input',
+          { resourceId: la.id, designerUrl: la.designerUrl, runsUrl: la.runsUrl });
+      }
+      var triggerHTML = (la.triggerTypes && la.triggerTypes.length)
+        ? la.triggerTypes.map(function(t) {
+            var dangerous = (t === 'Request' || t === 'HttpWebhook' || t === 'ApiConnectionWebhook' || t === 'Http');
+            return '<span class="entra-badge ' + (dangerous ? 'entra-badge-warn' : '') + '">' + esc(t) + '</span>';
+          }).join(' ')
+        : '<span class="dim small">-</span>';
+      var identityHTML = la.managedIdentityType
+        ? '<span class="entra-badge entra-badge-danger" title="Privesc surface - workflow can mint tokens for this identity">' + esc(la.managedIdentityType) + '</span>'
+        : '<span class="dim small">none</span>';
+      html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
+        ' data-row-id="' + esc(la.id || '') + '" data-cat="logicapps">' +
+        '<td><b>' + esc(la.name) + '</b></td>' +
+        '<td>' + stateBadge(la.state) + '</td>' +
+        '<td class="dim">' + esc(la.location || '-') + '</td>' +
+        '<td>' + triggerHTML + '</td>' +
+        '<td>' + identityHTML + '</td>' +
+        '<td class="la-risk-cell">' + riskBadgeHTML(la) + '</td>' +
+        '<td class="dim">' + esc(fmtDate(la.changedTime || la.createdTime)) + '</td>' +
         '</tr>';
     });
-    tbody.innerHTML = html;
+    if (html === '') {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="7" class="dim" style="text-align:center;padding:20px;font-style:italic">No Logic Apps found.</td></tr>';
+    } else {
+      tbody.innerHTML = html;
+    }
+    countBadge.textContent = String(gLogicAppsData.length);
+    if (typeof renderInteresting === 'function') renderInteresting();
   }
 
-  searchInput.addEventListener('input', renderApps);
+  async function laFetchRunsForHost(host, la) {
+    var appId = la.id;
+    if (runsCacheByApp[appId]) {
+      host.innerHTML = renderRunsTableHTML(runsCacheByApp[appId]);
+      return;
+    }
+    var tokenId = window.azpToken && window.azpToken.getActiveId && window.azpToken.getActiveId();
+    if (!tokenId) {
+      host.innerHTML = '<div class="dim small" style="padding:8px 0">No active token - set one on the Tokens page.</div>';
+      return;
+    }
+    try {
+      var r = await fetch('/api/logicapps/runs', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ tokenId: tokenId, resourceId: appId }),
+      });
+      if (!r.ok) {
+        var msg = await r.text();
+        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+        throw new Error(msg);
+      }
+      var runs = (await r.json()) || [];
+      runs = runs.slice(0, 10);
+      runsCacheByApp[appId] = runs;
+      host.innerHTML = renderRunsTableHTML(runs);
+    } catch (e) {
+      host.innerHTML = '<div class="entra-badge entra-badge-danger" style="margin:6px 0">' + esc(e.message) + '</div>';
+    }
+  }
 
-  // Enumerate Logic Apps
-  document.getElementById('logicappsRunBtn').addEventListener('click', async function() {
-    var tokenId = window.azpToken.getActiveId();
-    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
+  function renderRunsTableHTML(runs) {
+    if (!runs || runs.length === 0) {
+      return '<div class="dim small" style="padding:8px 0">No runs recorded for this Logic App.</div>';
+    }
+    var rows = '';
+    runs.forEach(function(run) {
+      var nm = run.name || '';
+      var shortName = nm.length > 24 ? (nm.slice(0, 24) + '…') : (nm || '-');
+      rows += '<tr data-run-id="' + esc(run.id || '') + '" data-cat="logicappsrun">' +
+        '<td class="mono"><b>' + esc(shortName) + '</b></td>' +
+        '<td>' + runStatusBadge(run.status) + '</td>' +
+        '<td class="dim">' + esc(run.trigger || '-') + '</td>' +
+        '<td class="dim">' + esc(fmtDate(run.startTime)) + '</td>' +
+        '<td class="dim">' + esc(fmtDate(run.endTime)) + '</td>' +
+        '<td class="la-run-findings dim small">click to scan</td>' +
+        '</tr>';
+    });
+    return '<div class="tbl-wrap la-runs-tablewrap"><table class="la-runs-table">' +
+      '<thead><tr>' +
+        '<th>Run</th><th style="width:100px">Status</th><th>Trigger</th>' +
+        '<th style="width:130px">Start</th><th style="width:130px">End</th>' +
+        '<th>Findings</th>' +
+      '</tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+    '</table></div>';
+  }
 
-    var btn = document.getElementById('logicappsRunBtn');
+  async function laFetchActionsForRun(runRowTr, la, run) {
+    var runId = run.id;
+    var host = runRowTr.querySelector('.la-run-findings');
+    if (actionsCacheByRun[runId]) {
+      return toggleActionsDetail(runRowTr, la, run, actionsCacheByRun[runId]);
+    }
+    if (host) host.innerHTML = '<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px"></span>scanning…';
+    var tokenId = window.azpToken && window.azpToken.getActiveId && window.azpToken.getActiveId();
+    if (!tokenId) {
+      if (host) host.innerHTML = '<span class="entra-badge entra-badge-warn">no token</span>';
+      return;
+    }
+    try {
+      var r = await fetch('/api/logicapps/actions', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ tokenId: tokenId, runResourceId: runId }),
+      });
+      if (!r.ok) {
+        var msg = await r.text();
+        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
+        throw new Error(msg);
+      }
+      var actions = (await r.json()) || [];
+      actionsCacheByRun[runId] = actions;
+      var n = totalFindings(actions);
+      if (host) {
+        host.innerHTML = n > 0
+          ? '<span class="entra-badge entra-badge-danger">' + n + ' sensitive</span>'
+          : '<span class="dim small">none</span>';
+      }
+      if (n > 0) {
+        var bumped = false;
+        actions.forEach(function(a) {
+          (a.sensitiveFindings || []).forEach(function(f) {
+            if (LA_HIGH_SIGNAL_FINDINGS[f.type]) bumped = true;
+          });
+        });
+        if (bumped) {
+          la._hasFindings = true;
+          var cats = Object.keys(findingsCountByCategory(actions)).join(', ');
+          pushFinding('Logic Apps', 'critical', la.name,
+            'Recent run "' + (run.name || run.id) + '" contained sensitive values (' + cats + ')',
+            { resourceId: la.id, designerUrl: la.designerUrl, runsUrl: la.runsUrl, runId: run.id });
+          refreshRiskCell(la);
+          if (typeof renderInteresting === 'function') renderInteresting();
+        }
+      }
+      toggleActionsDetail(runRowTr, la, run, actions);
+    } catch (e) {
+      if (host) host.innerHTML = '<span class="entra-badge entra-badge-danger" title="' + esc(e.message) + '">error</span>';
+    }
+  }
+
+  function toggleActionsDetail(runRowTr, la, run, actions) {
+    var nestedTbody = runRowTr.parentElement;
+    var existing = nestedTbody.querySelector('tr.la-actions-detail-row[data-run-id="' + cssEscape(run.id) + '"]');
+    if (existing) {
+      existing.remove();
+      runRowTr.classList.remove('la-run-selected');
+      return;
+    }
+    nestedTbody.querySelectorAll('tr.la-actions-detail-row').forEach(function(n) { n.remove(); });
+    nestedTbody.querySelectorAll('tr.la-run-selected').forEach(function(n) { n.classList.remove('la-run-selected'); });
+    runRowTr.classList.add('la-run-selected');
+    var detailTr = document.createElement('tr');
+    detailTr.className = 'la-actions-detail-row';
+    detailTr.setAttribute('data-run-id', run.id);
+    var td = document.createElement('td');
+    td.colSpan = runRowTr.children.length;
+    td.innerHTML = renderActionsDetailHTML(la, run, actions);
+    detailTr.appendChild(td);
+    runRowTr.after(detailTr);
+  }
+
+  function renderActionsDetailHTML(la, run, actions) {
+    var n = totalFindings(actions);
+    var nm = run.name || '';
+    var html = '<div class="la-actions-detail">';
+    html += '<div class="la-subhead">Sensitive-data findings <span class="dim small">(run ' + esc(nm.slice(0, 16)) + '…)</span></div>';
+    if (n === 0) {
+      html += '<div class="dim small" style="padding:6px 0">No sensitive values detected in this run\'s action inputs / outputs.</div>';
+      html += '</div>';
+      return html;
+    }
+    var byCat = findingsCountByCategory(actions);
+    html += '<div class="entra-detail-meta" style="margin:6px 0 12px">';
+    Object.keys(byCat).forEach(function(cat) {
+      var hi = LA_HIGH_SIGNAL_FINDINGS[cat];
+      html += '<span class="entra-badge ' + (hi ? 'entra-badge-danger' : 'entra-badge-warn') + '">' + esc(cat) + ': ' + byCat[cat] + '</span>';
+    });
+    html += '</div>';
+    (actions || []).forEach(function(a) {
+      var findings = a.sensitiveFindings || [];
+      if (!findings.length) return;
+      html += '<div class="la-action-block">';
+      html += '<div class="la-action-block-header"><b>' + esc(a.name) + '</b>' +
+        ' <span class="dim small">' + esc(a.status || '') + ' · ' + esc(fmtDate(a.startTime)) + '</span></div>';
+      html += '<div class="entra-detail-meta">';
+      findings.forEach(function(f) {
+        var hi = LA_HIGH_SIGNAL_FINDINGS[f.type];
+        var val = (f.value || '');
+        var shown = val.length > 60 ? (val.slice(0, 60) + '…') : val;
+        html += '<span class="entra-badge ' + (hi ? 'entra-badge-danger' : 'entra-badge-warn') +
+          '" title="' + esc(f.context || '') + '">' +
+            esc(f.type) + ': <code>' + esc(f.key) + '=' + esc(shown) + '</code>' +
+          '</span>';
+      });
+      html += '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  /* ── Wire-up ─────────────────────────────────────────────────────────── */
+
+  btn.addEventListener('click', async function() {
+    var tokenId = window.azpToken && window.azpToken.getActiveId && window.azpToken.getActiveId();
+    if (!tokenId) { toast('No active token - set one on the Tokens page.', 'warn'); return; }
     btn.disabled = true;
-    showStatus('logicapps', 'running', 'Enumerating…');
-    resultsCard.style.display = 'none';
-    runsCard.style.display = 'none';
-    actionsCard.style.display = 'none';
-    cachedApps = [];
-
+    showStatus('logicapps', 'running', 'Enumerating Logic Apps via ARM…');
+    runsCacheByApp = {};
+    actionsCacheByRun = {};
     try {
       var r = await fetch('/api/logicapps/list', {
         method: 'POST',
@@ -4166,180 +4725,114 @@ document.addEventListener('DOMContentLoaded', function() {
         try { msg = JSON.parse(msg).error || msg; } catch(_) {}
         throw new Error(msg);
       }
-      cachedApps = await r.json() || [];
-      resultsCard.style.display = '';
-      renderApps();
-      showStatus('logicapps', 'done', '\u2713 ' + cachedApps.length + ' Logic App' + (cachedApps.length !== 1 ? 's' : '') + ' found');
-    } catch(e) {
-      showStatus('logicapps', 'error', '\u2717 ' + e.message);
+      var apps = (await r.json()) || [];
+      renderLogicAppsTable(apps);
+      var enabledN = apps.filter(function(a) { return (a.state || '').toLowerCase() === 'enabled'; }).length;
+      var miN      = apps.filter(function(a) { return !!a.managedIdentityType; }).length;
+      var pubN     = apps.filter(function(a) { return a.hasPublicTrigger; }).length;
+      var parts = ['✓ Enumerated ' + apps.length + ' app' + (apps.length !== 1 ? 's' : '')];
+      if (enabledN < apps.length) parts.push((apps.length - enabledN) + ' disabled');
+      if (miN > 0)  parts.push(miN + ' with managed identity');
+      if (pubN > 0) parts.push(pubN + ' with public trigger');
+      showStatus('logicapps', 'done', parts.join(' · '));
+    } catch (e) {
+      showStatus('logicapps', 'error', '✗ ' + e.message);
     }
     btn.disabled = false;
   });
 
-  // View Runs for a Logic App
-  var cachedRuns = [];
-  window.laViewRuns = async function(appIdx) {
-    var a = cachedApps[appIdx];
-    if (!a) return;
-    var resourceId = a.id;
-    var appName = a.name;
-    var tokenId = window.azpToken.getActiveId();
-    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
-
-    currentAppId = resourceId;
-    runsCard.style.display = '';
-    actionsCard.style.display = 'none';
-    document.getElementById('logicappsRunsTitle').textContent = 'Run History — ' + appName;
-    runsTbody.innerHTML = '';
-    document.getElementById('logicappsRunsLoading').style.display = '';
-
-    try {
-      var r = await fetch('/api/logicapps/runs', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ tokenId: tokenId, resourceId: resourceId }),
-      });
-      if (!r.ok) {
-        var msg = await r.text();
-        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
-        throw new Error(msg);
-      }
-      cachedRuns = await r.json() || [];
-      document.getElementById('logicappsRunsLoading').style.display = 'none';
-
-      if (cachedRuns.length === 0) {
-        runsTbody.innerHTML = '<tr class="empty-row"><td colspan="6">No runs found for this Logic App.</td></tr>';
-        return;
-      }
-      var html = '';
-      cachedRuns.forEach(function(run, idx) {
-        html += '<tr>' +
-          '<td><span class="token-id" title="' + esc(run.id) + '">' + esc(run.name.substring(0, 16)) + '…</span></td>' +
-          '<td>' + statusBadge(run.status) + '</td>' +
-          '<td>' + fmt(run.trigger) + '</td>' +
-          '<td>' + fmtDate(run.startTime) + '</td>' +
-          '<td>' + fmtDate(run.endTime) + '</td>' +
-          '<td><button class="btn-ghost btn-sm" onclick="laViewActions(' + idx + ')">&#128269; Inspect Actions</button></td>' +
-          '</tr>';
-      });
-      runsTbody.innerHTML = html;
-    } catch(e) {
-      document.getElementById('logicappsRunsLoading').style.display = 'none';
-      runsTbody.innerHTML = '<tr class="empty-row"><td colspan="6">Error: ' + esc(e.message) + '</td></tr>';
-    }
-
-    // Scroll to runs card.
-    runsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  // Inspect Actions for a Run
-  window.laViewActions = async function(runIdx) {
-    var run = cachedRuns[runIdx];
-    if (!run) return;
-    var runResourceId = run.id;
-    var runName = run.name;
-    var tokenId = window.azpToken.getActiveId();
-    if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
-
-    actionsCard.style.display = '';
-    document.getElementById('logicappsActionsTitle').textContent = 'Actions — Run ' + runName.substring(0, 16) + '…';
-    actionsContent.innerHTML = '';
-    document.getElementById('logicappsActionsLoading').style.display = '';
-
-    try {
-      var r = await fetch('/api/logicapps/actions', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ tokenId: tokenId, runResourceId: runResourceId }),
-      });
-      if (!r.ok) {
-        var msg = await r.text();
-        try { msg = JSON.parse(msg).error || msg; } catch(_) {}
-        throw new Error(msg);
-      }
-      var actions = await r.json() || [];
-      document.getElementById('logicappsActionsLoading').style.display = 'none';
-
-      if (actions.length === 0) {
-        actionsContent.innerHTML = '<p style="color:var(--muted);font-size:13px;">No actions found for this run.</p>';
-        return;
-      }
-
-      // Count total findings across all actions.
-      var totalFindings = 0;
-      actions.forEach(function(a) {
-        totalFindings += (a.sensitiveFindings || []).length;
-      });
-
-      var summaryHtml = '';
-      if (totalFindings > 0) {
-        summaryHtml = '<div style="margin-bottom:14px;padding:10px 14px;background:rgba(248,81,73,0.08);border:1px solid rgba(248,81,73,0.3);border-radius:6px;">' +
-          '<span style="color:var(--red);font-weight:600;">&#9888; ' + totalFindings + ' sensitive value' + (totalFindings !== 1 ? 's' : '') + ' found in this run</span></div>';
-      }
-
-      var cardsHtml = '';
-      actions.forEach(function(a, idx) {
-        var findings = a.sensitiveFindings || [];
-        var findingsBadge = findings.length > 0
-          ? ' <span class="badge badge-red" style="font-size:9px;">' + findings.length + ' sensitive</span>'
-          : '';
-
-        cardsHtml += '<div class="la-action-card">' +
-          '<div class="la-action-header" onclick="this.nextElementSibling.classList.toggle(\'open\')">' +
-            statusBadge(a.status) +
-            ' <strong>' + esc(a.name) + '</strong>' +
-            ' <span style="color:var(--muted);font-size:11px;margin-left:auto;">' + fmtDate(a.startTime) + '</span>' +
-            findingsBadge +
-          '</div>' +
-          '<div class="la-action-body">';
-
-        // Sensitive findings summary for this action.
-        if (findings.length > 0) {
-          cardsHtml += '<div class="la-findings-bar">';
-          findings.forEach(function(f) {
-            var cls = sensitiveClass(f.type);
-            cardsHtml += '<mark class="' + cls + '" title="' + esc(f.key) + '">' + esc(f.type) + ': ' + esc(f.value.substring(0, 40)) + (f.value.length > 40 ? '…' : '') + '</mark> ';
+  /* The global click handler in app.js dispatches Logic App rows to
+     entraDetailFor('logicapps', rowId), which calls logicAppsDetailHTML().
+     That returns the shell with a .la-runs-wrap placeholder; this observer
+     watches for the inject and kicks off the lazy run fetch. */
+  var laObserveTarget = document.getElementById('sec-logicapps');
+  if (laObserveTarget) {
+    var mo = new MutationObserver(function(records) {
+      records.forEach(function(rec) {
+        rec.addedNodes && rec.addedNodes.forEach(function(node) {
+          if (!(node instanceof HTMLElement)) return;
+          var hosts = node.matches && node.matches('.la-runs-wrap')
+            ? [node]
+            : (node.querySelectorAll ? Array.from(node.querySelectorAll('.la-runs-wrap')) : []);
+          hosts.forEach(function(wrap) {
+            var appId = wrap.dataset.laId;
+            var la    = (gLogicAppsData || []).find(function(x) { return x.id === appId; });
+            var host  = wrap.querySelector('.la-runs-host');
+            if (la && host) laFetchRunsForHost(host, la);
           });
-          cardsHtml += '</div>';
-        }
-
-        // Inputs
-        if (a.inputs) {
-          cardsHtml += '<div class="la-io-label">Inputs</div>' +
-            '<div class="la-io-box">' + highlightSensitive(a.inputs, findings) + '</div>';
-        }
-
-        // Outputs
-        if (a.outputs) {
-          cardsHtml += '<div class="la-io-label">Outputs</div>' +
-            '<div class="la-io-box">' + highlightSensitive(a.outputs, findings) + '</div>';
-        }
-
-        if (!a.inputs && !a.outputs) {
-          cardsHtml += '<p style="color:var(--muted);font-size:12px;">No input/output data available.</p>';
-        }
-
-        cardsHtml += '</div></div>';
+        });
       });
+    });
+    mo.observe(laObserveTarget, { childList: true, subtree: true });
+  }
 
-      actionsContent.innerHTML = summaryHtml + cardsHtml;
-    } catch(e) {
-      document.getElementById('logicappsActionsLoading').style.display = 'none';
-      actionsContent.innerHTML = '<p style="color:var(--red);font-size:13px;">Error: ' + esc(e.message) + '</p>';
-    }
-
-    actionsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  // Back buttons
-  document.getElementById('logicappsRunsBack').addEventListener('click', function() {
-    runsCard.style.display = 'none';
-    actionsCard.style.display = 'none';
-  });
-  document.getElementById('logicappsActionsBack').addEventListener('click', function() {
-    actionsCard.style.display = 'none';
+  /* Nested run-row click handler - distinct from the global entra handler
+     because nested rows have different semantics (fetch actions, third-
+     level detail). Bubbling is stopped so the outer logic-app row doesn't
+     collapse. */
+  document.addEventListener('click', function(e) {
+    var tr = e.target.closest('#sec-logicapps tr[data-run-id][data-cat="logicappsrun"]');
+    if (!tr) return;
+    if (e.target.closest('button, a, [onclick]')) return;
+    e.stopPropagation();
+    var runId = tr.dataset.runId;
+    var outer = tr.closest('tr.entra-detail-row');
+    if (!outer) return;
+    var laRow = outer.previousElementSibling;
+    if (!laRow) return;
+    var appId = laRow.dataset.rowId;
+    var la    = (gLogicAppsData || []).find(function(x) { return x.id === appId; });
+    if (!la) return;
+    var runs  = runsCacheByApp[appId] || [];
+    var run   = runs.find(function(r) { return r.id === runId; });
+    if (!run) return;
+    laFetchActionsForRun(tr, la, run);
   });
 })();
+
+/* Module-level Logic Apps detail renderer - called by entraDetailFor when
+   the operator clicks a logicapps row. Returns the shell HTML; the
+   MutationObserver inside the IIFE picks up the .la-runs-wrap injection
+   and fires the lazy run fetch. */
+function logicAppsDetailHTML(la) {
+  var designerUrl = la.designerUrl || '';
+  var runsUrl     = la.runsUrl     || '';
+  var trigger     = (la.triggerTypes || []).join(', ') || '-';
+  var miType      = la.managedIdentityType || 'None';
+  var html = '<div class="entra-detail-content la-detail">';
+  html += '<h4>' + esc(la.name) + '</h4>';
+  html += '<dl class="entra-detail-kv">';
+  html += '<dt>resource id</dt><dd><code>' + esc(la.id) + '</code></dd>';
+  html += '<dt>location</dt><dd>' + esc(la.location || '-') + '</dd>';
+  html += '<dt>state</dt><dd>' + esc(la.state || '-') + '</dd>';
+  html += '<dt>trigger types</dt><dd>' + esc(trigger) + '</dd>';
+  html += '<dt>managed identity</dt><dd>' + esc(miType) + '</dd>';
+  html += '<dt>created</dt><dd>' + esc(fmtDate(la.createdTime)) + '</dd>';
+  html += '<dt>last change</dt><dd>' + esc(fmtDate(la.changedTime)) + '</dd>';
+  html += '</dl>';
+  html += '<div class="entra-detail-meta la-chips">';
+  if (designerUrl) {
+    html += '<a class="entra-badge entra-badge-accent la-chip-link" target="_blank" rel="noopener noreferrer" href="' + esc(designerUrl) + '" title="Open in Azure Portal Designer">&#129534; Designer</a>';
+  }
+  if (runsUrl) {
+    html += '<a class="entra-badge entra-badge-accent la-chip-link" target="_blank" rel="noopener noreferrer" href="' + esc(runsUrl) + '" title="Open Run History in Azure Portal">&#128202; Run History</a>';
+  }
+  if (la.hasPublicTrigger) {
+    html += '<span class="entra-badge entra-badge-warn" title="Trigger accepts external input">&#127760; Public trigger</span>';
+  }
+  if (la.managedIdentityType) {
+    html += '<span class="entra-badge entra-badge-danger" title="Workflow can mint tokens for the assigned identity">&#128272; Managed identity</span>';
+  }
+  html += '</div>';
+  html += '<div class="la-runs-wrap" data-la-id="' + esc(la.id) + '">';
+  html += '<div class="la-subhead">Recent runs <span class="dim small">(top 10)</span></div>';
+  html += '<div class="la-runs-host"><div class="dim small" style="padding:8px 0">' +
+    '<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span>Loading runs…</div></div>';
+  html += '</div>';
+  html += '</div>';
+  return html;
+}
+
 
 /* ════════════════════════════════════════════════════════════════════
    BLOB BROWSER

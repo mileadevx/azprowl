@@ -499,108 +499,62 @@
 
     <!-- ═══════════════════════════════════ LOGIC APPS ══════════════════════════════ -->
     <div class="section" id="sec-logicapps">
-      <div class="page-title">&#9889; Logic Apps</div>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">
-        Enumerate Logic Apps across subscriptions, edit them in the Azure Portal, and inspect run history for sensitive data like
-        <span style="color:var(--red);font-weight:600;">API Keys</span>,
-        <span style="color:var(--red);font-weight:600;">Passwords</span>,
-        <span style="color:#f0883e;font-weight:600;">Tenant IDs</span>,
-        <span style="color:#f0883e;font-weight:600;">App IDs</span>, and
-        <span style="color:var(--yellow);font-weight:600;">Usernames</span>.
-      </p>
-
-      <div class="card">
-        <div class="card-header"><h2>Configuration</h2></div>
-        <div class="card-body">
-          <div class="run-bar">
-            <div class="actions">
-              <button class="btn-primary" id="logicappsRunBtn">&#9654; Enumerate Logic Apps</button>
-            </div>
-            <span class="status" id="logicappsStatus"><span class="spinner"></span><span id="logicappsStatusText"></span></span>
-          </div>
-        </div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>&#9889; Logic Apps</span>
+        <button class="btn-primary" id="logicappsRunBtn" style="margin-left:auto">&#9654; Enumerate Logic Apps</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="logicappsStatus"><span class="spinner"></span><span id="logicappsStatusText"></span></span>
       </div>
 
-      <!-- Results table -->
-      <div class="card" id="logicappsResultsCard" style="display:none;">
-        <div class="card-header">
-          <h2>Logic Apps</h2>
-          <span class="count-badge" id="logicappsCount">0</span>
-        </div>
-        <div class="card-body" style="padding:0;">
-          <div class="toolbar" style="padding:10px 16px;">
-            <input type="search" id="logicappsSearch" placeholder="Filter Logic Apps…">
-          </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>State</th>
-                  <th>Location</th>
-                  <th>Created</th>
-                  <th>Runs</th>
-                </tr>
-              </thead>
-              <tbody id="logicappsTbody"></tbody>
-            </table>
-          </div>
-        </div>
+      <div class="toolbar" style="margin-bottom:6px">
+        <input type="search" id="logicappsSearch" placeholder="Filter by name / location / trigger…" oninput="filterTable('logicappsTbody',this.value)">
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('logicapps','json')" title="Export as JSON">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('logicapps','csv')" title="Export as CSV">CSV</button>
+        <span class="count-badge" id="logicappsCount" style="margin-left:auto">0</span>
       </div>
-
-      <!-- Run history drill-down (hidden until user clicks View Runs) -->
-      <div class="card" id="logicappsRunsCard" style="display:none;">
-        <div class="card-header">
-          <h2 id="logicappsRunsTitle">Run History</h2>
-          <button class="btn-ghost btn-sm" id="logicappsRunsBack">&larr; Back to list</button>
-        </div>
-        <div class="card-body" style="padding:0;">
-          <div id="logicappsRunsLoading" style="padding:16px;color:var(--muted);font-size:13px;display:none;">
-            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading runs…
-          </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Run ID</th>
-                  <th>Status</th>
-                  <th>Trigger</th>
-                  <th>Start Time</th>
-                  <th>End Time</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="logicappsRunsTbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Action drill-down (hidden until user clicks Inspect Actions) -->
-      <div class="card" id="logicappsActionsCard" style="display:none;">
-        <div class="card-header">
-          <h2 id="logicappsActionsTitle">Run Actions</h2>
-          <button class="btn-ghost btn-sm" id="logicappsActionsBack">&larr; Back to runs</button>
-        </div>
-        <div class="card-body">
-          <div id="logicappsActionsLoading" style="color:var(--muted);font-size:13px;display:none;">
-            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading actions &amp; scanning for sensitive data…
-          </div>
-          <div id="logicappsActionsContent"></div>
-        </div>
+      <div class="tbl-wrap">
+        <table class="logicapps-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th style="width:90px">State</th>
+              <th style="width:110px">Location</th>
+              <th>Trigger</th>
+              <th>Identity</th>
+              <th style="width:100px">Risk</th>
+              <th style="width:120px">Last change</th>
+            </tr>
+          </thead>
+          <tbody id="logicappsTbody">
+            <tr class="empty-row"><td colspan="7" class="dim" style="text-align:center;padding:20px;font-style:italic">
+              No Logic Apps yet &mdash; hit <strong>&#9654; Enumerate Logic Apps</strong> above.
+            </td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
 
     <!-- ═══════════════════════════════════ KV RECON ═════════════════════════════════ -->
     <div class="section" id="sec-kvrecon">
-      <div class="page-title">&#128221; Key Vault Recon</div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>&#128221; Key Vault Recon</span>
+        <button class="btn-primary" id="kvRunBtn" form="kvForm" style="margin-left:auto">&#9654; Run Recon</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="kvStatus">
+          <span class="spinner" id="kvSpinner"></span>
+          <span id="kvStatusText"></span>
+        </span>
+      </div>
+
       <div class="card">
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
           <form id="kvForm" autocomplete="off">
             <div class="form-grid">
               <div class="field">
-                <label>Vault Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional — blank = all)</span></label>
+                <label>Vault Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional &mdash; blank = all)</span></label>
                 <input type="text" id="kvVaultName" placeholder="my-vault" spellcheck="false">
               </div>
               <div class="field">
@@ -608,31 +562,117 @@
                 <input type="text" id="kvOutputPath" value="./KVReconOutput" spellcheck="false">
               </div>
             </div>
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="kvRunBtn">&#9654; Run Recon (uses active token)</button>
-              <button type="button" class="btn-ghost" id="kvClearBtn">Clear Log</button>
-              <span class="status" id="kvStatus">
-                <span class="spinner" id="kvSpinner"></span>
-                <span id="kvStatusText"></span>
-              </span>
-            </div>
           </form>
         </div>
       </div>
-      <div class="card">
+
+      <!-- Results toolbar &mdash; breadcrumb + per-tab exports -->
+      <div class="toolbar" id="kvReconToolbar">
+        <span class="dim small" id="kvReconBreadcrumb">No vaults enumerated yet.</span>
+        <span style="margin-left:auto"></span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('kvrecon','json')" title="Export current view as JSON">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('kvrecon','csv')" title="Export current view as CSV">CSV</button>
+      </div>
+
+      <!-- Vaults inline table (click row to drill into Secrets + Certs) -->
+      <div class="card" id="kvReconVaultsCard" style="display:none">
         <div class="card-header">
-          <h2>Output Log</h2>
-          <span class="log-meta" id="kvLogMeta"></span>
+          <h2>Vaults</h2>
+          <span class="count-badge" id="kvReconVaultsCount">0</span>
         </div>
-        <div class="card-body">
-          <div class="log-box" id="kvLog" role="log" aria-live="polite"></div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Vault</th>
+                  <th>Resource Group</th>
+                  <th>Location</th>
+                  <th style="width:80px">Soft Del</th>
+                  <th style="width:80px">Purge Prot</th>
+                  <th style="width:80px">Secrets</th>
+                  <th style="width:80px">Certs</th>
+                  <th style="width:90px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="kvReconVaultsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      <!-- Secrets drill-down (set by clicking a vault) -->
+      <div class="card" id="kvReconSecretsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="kvReconSecretsTitle">Secrets</h2>
+          <span class="count-badge" id="kvReconSecretsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th style="width:80px">Enabled</th>
+                  <th style="width:120px">Expires</th>
+                  <th>Content Type</th>
+                  <th style="width:90px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="kvReconSecretsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Certificates drill-down (set by clicking a vault) -->
+      <div class="card" id="kvReconCertsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="kvReconCertsTitle">Certificates</h2>
+          <span class="count-badge" id="kvReconCertsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Thumbprint</th>
+                  <th style="width:120px">Valid From</th>
+                  <th style="width:120px">Expires</th>
+                  <th>Content Type</th>
+                </tr>
+              </thead>
+              <tbody id="kvReconCertsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streaming log demoted to collapsible <details> below the tables -->
+      <details class="kv-recon-log-details" id="kvReconLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="kvLogMeta"></span>
+          <button type="button" class="btn-ghost btn-sm" id="kvClearBtn" onclick="event.stopPropagation()">Clear</button>
+        </summary>
+        <div class="log-box" id="kvLog" role="log" aria-live="polite"></div>
+      </details>
     </div>
 
     <!-- ══════════════════════════ STORAGE RECON ══════════════════════════ -->
     <div class="section" id="sec-storagerecon">
-      <div class="page-title">&#128230; Storage Recon</div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>&#128230; Storage Recon</span>
+        <button class="btn-primary" id="storageRunBtn" form="storageForm" style="margin-left:auto">&#9654; Run Recon</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="storageStatus">
+          <span class="spinner" id="storageSpinner"></span>
+          <span id="storageStatusText"></span>
+        </span>
+      </div>
+
       <div class="card">
         <div class="card-header"><h2>Configuration</h2></div>
         <div class="card-body">
@@ -653,26 +693,100 @@
                 </label>
               </div>
             </div>
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="storageRunBtn">&#9654; Run Recon (uses active token)</button>
-              <button type="button" class="btn-ghost" id="storageClearBtn">Clear Log</button>
-              <span class="status" id="storageStatus">
-                <span class="spinner" id="storageSpinner"></span>
-                <span id="storageStatusText"></span>
-              </span>
-            </div>
           </form>
         </div>
       </div>
-      <div class="card">
+
+      <!-- Results toolbar — exports + breadcrumb -->
+      <div class="toolbar" id="storageReconToolbar">
+        <span class="dim small" id="storageReconBreadcrumb">No accounts enumerated yet.</span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storagerecon','json')" title="Export accounts as JSON" style="margin-left:auto">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storagerecon','csv')" title="Export accounts as CSV">CSV</button>
+      </div>
+
+      <!-- Storage Accounts inline table (Entra-shape: click row to expand) -->
+      <div class="card" id="storageReconAccountsCard" style="display:none">
         <div class="card-header">
-          <h2>Output Log</h2>
-          <span class="log-meta" id="storageLogMeta"></span>
+          <h2>Storage Accounts</h2>
+          <span class="count-badge" id="storageReconAccountsCount">0</span>
         </div>
-        <div class="card-body">
-          <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Resource Group</th>
+                  <th>Location</th>
+                  <th>Kind</th>
+                  <th style="width:90px">Public</th>
+                  <th style="width:80px">HTTPS</th>
+                  <th style="width:90px">Containers</th>
+                  <th style="width:80px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="storageReconAccountsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      <!-- Containers drill-down (set by clicking "Browse" on an account) -->
+      <div class="card" id="storageReconContainersCard" style="display:none">
+        <div class="card-header">
+          <h2 id="storageReconContainersTitle">Containers</h2>
+          <span class="count-badge" id="storageReconContainersCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Container</th>
+                  <th style="width:140px">Public Access</th>
+                  <th>Last Modified</th>
+                  <th style="width:90px">Blobs</th>
+                  <th style="width:90px">Browse</th>
+                </tr>
+              </thead>
+              <tbody id="storageReconContainersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blobs drill-down (only populated if "Enumerate blobs" was checked) -->
+      <div class="card" id="storageReconBlobsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="storageReconBlobsTitle">Blobs</h2>
+          <span class="count-badge" id="storageReconBlobsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th style="width:110px">Size</th>
+                  <th>Content Type</th>
+                  <th style="width:160px">Last Modified</th>
+                </tr>
+              </thead>
+              <tbody id="storageReconBlobsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streaming log demoted to collapsible <details> below the table -->
+      <details class="storage-recon-log-details" id="storageReconLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="storageLogMeta"></span>
+          <button type="button" class="btn-ghost btn-sm" id="storageClearBtn" onclick="event.stopPropagation()">Clear</button>
+        </summary>
+        <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+      </details>
     </div>
 
     <!-- ══════════════════════════ BLOB BROWSER ══════════════════════════ -->

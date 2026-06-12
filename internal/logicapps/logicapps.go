@@ -15,13 +15,33 @@ import (
 
 const apiVersion = "2019-05-01"
 
+// LogicAppDefinition holds just the trigger map from a workflow definition.
+// Logic App definitions are large; we only need the trigger types to flag
+// public (HTTP/webhook) triggers for the severity bucket.
+type LogicAppDefinition struct {
+	Triggers map[string]struct {
+		Type string `json:"type"`
+		Kind string `json:"kind"`
+	} `json:"triggers"`
+}
+
 // LogicAppProperties holds the nested properties of a Logic App.
 type LogicAppProperties struct {
-	State             string `json:"state"`
-	CreatedTime       string `json:"createdTime"`
-	ChangedTime       string `json:"changedTime"`
-	AccessEndpoint    string `json:"accessEndpoint"`
-	ProvisioningState string `json:"provisioningState"`
+	State             string             `json:"state"`
+	CreatedTime       string             `json:"createdTime"`
+	ChangedTime       string             `json:"changedTime"`
+	AccessEndpoint    string             `json:"accessEndpoint"`
+	ProvisioningState string             `json:"provisioningState"`
+	Definition        LogicAppDefinition `json:"definition"`
+}
+
+// LogicAppIdentity holds the workflow's managed identity assignment (if any).
+// Identity-attached Logic Apps are a privesc surface — code paths in the
+// workflow can mint tokens for the assigned identity.
+type LogicAppIdentity struct {
+	Type        string `json:"type"`
+	PrincipalID string `json:"principalId"`
+	TenantID    string `json:"tenantId"`
 }
 
 // LogicApp represents an Azure Logic App workflow.
@@ -30,7 +50,45 @@ type LogicApp struct {
 	Name       string             `json:"name"`
 	Type       string             `json:"type"`
 	Location   string             `json:"location"`
+	Identity   *LogicAppIdentity  `json:"identity,omitempty"`
 	Properties LogicAppProperties `json:"properties"`
+}
+
+// PublicTriggerTypes flags trigger.type values that accept untrusted input
+// (an HTTP request from anywhere on the internet, in the case of "Request" —
+// "ApiConnectionWebhook" is the connector-fan-in flavor of the same).
+var PublicTriggerTypes = map[string]bool{
+	"Request":              true,
+	"HttpWebhook":          true,
+	"ApiConnectionWebhook": true,
+	"Http":                 true, // outbound HTTP-as-trigger (uncommon but exists)
+}
+
+// TriggerNames returns the trigger type tokens declared on a workflow,
+// sorted by appearance. Used by the UI severity buckets + Most Interesting
+// surfacing.
+func (la LogicApp) TriggerNames() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range la.Properties.Definition.Triggers {
+		if t.Type == "" || seen[t.Type] {
+			continue
+		}
+		seen[t.Type] = true
+		out = append(out, t.Type)
+	}
+	return out
+}
+
+// HasPublicTrigger returns true when any declared trigger accepts external
+// input (e.g. HTTP Request, webhook).
+func (la LogicApp) HasPublicTrigger() bool {
+	for _, t := range la.Properties.Definition.Triggers {
+		if PublicTriggerTypes[t.Type] {
+			return true
+		}
+	}
+	return false
 }
 
 type logicAppList struct {

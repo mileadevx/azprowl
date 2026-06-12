@@ -43,6 +43,10 @@ func uiFile(name string) []byte {
 
 type runRecord struct {
 	logCh chan string
+	// kvResult is populated by handleRun (KV recon) so /api/kv/result/:id
+	// can return the structured table data after the SSE `done` event.
+	// Nil for non-KV runs.
+	kvResult *kv.Result
 }
 
 var (
@@ -70,6 +74,7 @@ func Start(addr, port string, openBrowser bool) {
 	mux.HandleFunc("/api/shutdown", handleShutdown)
 	mux.HandleFunc("/run", handleRun)
 	mux.HandleFunc("/stream/", handleStream)
+	mux.HandleFunc("/api/kv/result/", handleKVResult)
 	mux.HandleFunc("/storage-run", handleStorageRun)
 	mux.HandleFunc("/storage-stream/", handleStorageStream)
 
@@ -231,14 +236,17 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := newRunID()
-	rec := &runRecord{logCh: make(chan string, 512)}
+	rec := &runRecord{
+		logCh:    make(chan string, 512),
+		kvResult: &kv.Result{},
+	}
 
 	runsMu.Lock()
 	runs[id] = rec
 	runsMu.Unlock()
 
 	go func() {
-		kv.Run(cfg, rec.logCh)
+		kv.RunWithResult(cfg, rec.logCh, rec.kvResult)
 		close(rec.logCh)
 		time.AfterFunc(5*time.Minute, func() {
 			runsMu.Lock()
@@ -249,6 +257,32 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"id": id}) //nolint:errcheck
+}
+
+// handleKVResult returns the structured KV recon result for a run, used by
+// the inline KV Recon tables after the SSE `done` event fires. Result is
+// kept in memory for 5 minutes after Run completes (same TTL as the run
+// record itself).
+func handleKVResult(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/api/kv/result/")
+	if id == "" {
+		http.Error(w, "missing run id", http.StatusBadRequest)
+		return
+	}
+	runsMu.Lock()
+	rec, ok := runs[id]
+	runsMu.Unlock()
+	if !ok {
+		http.Error(w, "run not found", http.StatusNotFound)
+		return
+	}
+	if rec.kvResult == nil {
+		http.Error(w, "no kv result for this run", http.StatusNotFound)
+		return
+	}
+	snap := rec.kvResult.Snapshot()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(snap) //nolint:errcheck
 }
 
 func handleStream(w http.ResponseWriter, r *http.Request) {
@@ -1387,14 +1421,17 @@ func handleOneDriveDownload(w http.ResponseWriter, r *http.Request) {
 // ── Logic Apps ────────────────────────────────────────────────────────────────
 
 type logicAppsListResponse struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Location    string `json:"location"`
-	State       string `json:"state"`
-	CreatedTime string `json:"createdTime"`
-	ChangedTime string `json:"changedTime"`
-	DesignerURL string `json:"designerUrl"`
-	RunsURL     string `json:"runsUrl"`
+	ID                  string   `json:"id"`
+	Name                string   `json:"name"`
+	Location            string   `json:"location"`
+	State               string   `json:"state"`
+	CreatedTime         string   `json:"createdTime"`
+	ChangedTime         string   `json:"changedTime"`
+	DesignerURL         string   `json:"designerUrl"`
+	RunsURL             string   `json:"runsUrl"`
+	TriggerTypes        []string `json:"triggerTypes"`
+	HasPublicTrigger    bool     `json:"hasPublicTrigger"`
+	ManagedIdentityType string   `json:"managedIdentityType,omitempty"`
 }
 
 func handleLogicAppsList(w http.ResponseWriter, r *http.Request) {
@@ -1429,15 +1466,22 @@ func handleLogicAppsList(w http.ResponseWriter, r *http.Request) {
 
 	var results []logicAppsListResponse
 	for _, a := range apps {
+		var miType string
+		if a.Identity != nil {
+			miType = a.Identity.Type
+		}
 		results = append(results, logicAppsListResponse{
-			ID:          a.ID,
-			Name:        a.Name,
-			Location:    a.Location,
-			State:       a.Properties.State,
-			CreatedTime: a.Properties.CreatedTime,
-			ChangedTime: a.Properties.ChangedTime,
-			DesignerURL: logicapps.DesignerURL(a.ID),
-			RunsURL:     logicapps.RunHistoryURL(a.ID),
+			ID:                  a.ID,
+			Name:                a.Name,
+			Location:            a.Location,
+			State:               a.Properties.State,
+			CreatedTime:         a.Properties.CreatedTime,
+			ChangedTime:         a.Properties.ChangedTime,
+			DesignerURL:         logicapps.DesignerURL(a.ID),
+			RunsURL:             logicapps.RunHistoryURL(a.ID),
+			TriggerTypes:        a.TriggerNames(),
+			HasPublicTrigger:    a.HasPublicTrigger(),
+			ManagedIdentityType: miType,
 		})
 	}
 	respondJSON(w, results)

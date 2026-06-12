@@ -1721,3 +1721,221 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 .dc-st-expired,
 .dc-st-cancelled { background: var(--color-bg-2);     color: var(--color-fg-dim); border: 1px solid var(--color-border); }
 
+/* ════════════════════════════════════════════════════════════════════
+   LOGIC APPS — section-scoped per the style contract.
+   Mirrors the #sec-entra density block + click-to-detail glue. NO
+   background paint on row severity classes — the badges carry the
+   signal. Click expansion + nested run table land here too. */
+#sec-logicapps table       { font-size: 13px; }
+#sec-logicapps thead th    { padding: 5px 8px; font-size: 11px; }
+#sec-logicapps tbody td    { padding: 4px 8px; line-height: 1.35; vertical-align: middle; }
+#sec-logicapps .badge      { font-size: 10px; padding: 1px 5px; }
+
+/* Row severity classes — transparent backgrounds, same as Entra. */
+#sec-logicapps tbody tr.entra-critical,
+#sec-logicapps tbody tr.entra-high,
+#sec-logicapps tbody tr.entra-medium {
+  background: transparent;
+  border-left: none;
+  box-shadow: none;
+}
+#sec-logicapps tbody tr.entra-low { opacity: 0.65; }
+
+/* Click-to-detail support — selectable row + inline expansion. Same
+   selectors as #sec-entra so the global click handler injects matching
+   .entra-detail-row / .entra-row-selected; here we just give them the
+   appropriate background tint. */
+#sec-logicapps tbody tr[data-row-id] { cursor: pointer; }
+#sec-logicapps tbody tr.entra-row-selected {
+  background: rgba(83, 155, 245, 0.08) !important;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+#sec-logicapps tbody tr.entra-detail-row td {
+  background: var(--color-bg-1);
+  padding: 12px 16px !important;
+  border-bottom: 1px solid var(--color-border);
+  cursor: default;
+}
+
+/* Detail content card — h4 + kv grid + meta chips, same look as Entra. */
+#sec-logicapps .entra-detail-content h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+#sec-logicapps .entra-detail-kv {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 3px 16px;
+  font-size: 11px;
+  margin: 0 0 10px;
+}
+#sec-logicapps .entra-detail-kv dt {
+  color: var(--color-fg-dim);
+  font-weight: 600;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+#sec-logicapps .entra-detail-kv dd {
+  margin: 0;
+  word-break: break-word;
+  color: var(--color-fg);
+}
+#sec-logicapps .entra-detail-kv code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--color-bg-2);
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: var(--color-fg-2);
+}
+#sec-logicapps .entra-detail-meta {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+#sec-logicapps .entra-detail-meta .entra-badge { margin: 0; }
+
+/* Badge styles — scoped copies of the Entra rules so they get the
+   underglow inside this section too. Wraps + colored variants only;
+   keep parity with #sec-entra so any operator switching tabs sees the
+   same visual language. */
+#sec-logicapps .entra-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--color-bg-2);
+  color: var(--color-fg-2);
+  border: 1px solid var(--color-border);
+  margin: 0 4px 0 0;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+#sec-logicapps .entra-badge-accent {
+  background: rgba(83, 155, 245, 0.12);
+  color: var(--color-accent);
+  border-color: rgba(83, 155, 245, 0.35);
+  box-shadow: 0 0 8px -2px rgba(83, 155, 245, 0.7);
+}
+#sec-logicapps .entra-badge-warn {
+  background: rgba(240, 136, 62, 0.12);
+  color: #f0883e;
+  border-color: rgba(240, 136, 62, 0.4);
+  box-shadow: 0 0 8px -2px rgba(240, 136, 62, 0.65);
+}
+#sec-logicapps .entra-badge-danger {
+  background: rgba(248, 81, 73, 0.12);
+  color: #f85149;
+  border-color: rgba(248, 81, 73, 0.4);
+  box-shadow: 0 0 10px -2px rgba(248, 81, 73, 0.7);
+}
+#sec-logicapps .entra-badge-ok {
+  background: rgba(63, 185, 80, 0.12);
+  color: #3fb950;
+  border-color: rgba(63, 185, 80, 0.4);
+  box-shadow: 0 0 8px -2px rgba(63, 185, 80, 0.6);
+}
+
+/* Cell typography — matches the contract's rule 5 for first/dim/mono
+   patterns inside the section. */
+#sec-logicapps tbody td b   { font-weight: 600; color: var(--color-fg); }
+#sec-logicapps tbody td.dim { color: var(--color-fg-dim); }
+#sec-logicapps tbody td.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+#sec-logicapps tbody .small { font-size: 11px; }
+#sec-logicapps tbody .dim   { color: var(--color-fg-dim); }
+
+/* Detail shell — portal chips + section heads. The Designer + Run
+   History chips look like accent badges but behave like links (target
+   _blank, hover darken). */
+#sec-logicapps .la-chip-link {
+  text-decoration: none;
+  cursor: pointer;
+}
+#sec-logicapps .la-chip-link:hover {
+  filter: brightness(1.15);
+}
+#sec-logicapps .la-subhead {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-fg-dim);
+}
+
+/* Nested run-history table — sits inside the detail expansion. Slightly
+   denser than the outer table so the nesting doesn't blow up the
+   vertical rhythm of the page. */
+#sec-logicapps .la-runs-tablewrap { margin-top: 4px; }
+#sec-logicapps .la-runs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+}
+#sec-logicapps .la-runs-table thead th {
+  padding: 4px 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--color-fg-dim);
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+#sec-logicapps .la-runs-table tbody td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+#sec-logicapps .la-runs-table tbody tr:last-child td {
+  border-bottom: none;
+}
+#sec-logicapps .la-runs-table tbody tr[data-run-id] {
+  cursor: pointer;
+}
+#sec-logicapps .la-runs-table tbody tr[data-run-id]:hover {
+  background: rgba(83, 155, 245, 0.05);
+}
+#sec-logicapps .la-runs-table tbody tr.la-run-selected {
+  background: rgba(83, 155, 245, 0.10);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+/* Run-actions detail (third level) — opens below a clicked run row,
+   shows category chips + per-action finding lists. */
+#sec-logicapps .la-actions-detail-row td {
+  background: var(--color-bg-2);
+  padding: 10px 14px !important;
+  border-bottom: 1px solid var(--color-border);
+  cursor: default;
+}
+#sec-logicapps .la-actions-detail .la-action-block {
+  margin: 8px 0;
+  padding: 6px 8px;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+}
+#sec-logicapps .la-action-block-header {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+#sec-logicapps .la-actions-detail code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--color-bg-0);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
