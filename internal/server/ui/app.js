@@ -2604,7 +2604,20 @@ async function runGraphSection(cfg) {
       throw new Error(msg);
     }
     var data = await r.json();
-    rows = Array.isArray(data) ? data : [];
+    // Most endpoints return a Graph collection (array). Some return a
+    // single tenant-scoped document (tenant policy → authorizationPolicy).
+    // For object responses, wrap the single doc in a 1-element array so
+    // the count + renderFn contract stays consistent — renderFns that
+    // expect arrays still see one, renderFns that need the raw object
+    // grab rows[0]. Previous logic ate object responses as `[]` which
+    // is why Tenant Policy was rendering blank values.
+    if (Array.isArray(data)) {
+      rows = data;
+    } else if (data && typeof data === 'object') {
+      rows = [data];
+    } else {
+      rows = [];
+    }
     cfg.renderFn(rows);
     setCount(cfg.statusPrefix, rows.length);
     showStatus(cfg.statusPrefix, 'done', '\u2713 ' + rows.length + ' result' + (rows.length!==1?'s':''));
