@@ -1724,6 +1724,9 @@ var gComputeData = [];
       renderResults();
       setSummary(gComputeData);
       pushAzureFindings(gComputeData);
+      // Persist the successful run — survives reload + token switch
+      // until another successful enumeration replaces it.
+      try { window.SECTION_CACHES && window.SECTION_CACHES.compute.persist(); } catch (_) {}
     }
   }
 
@@ -1737,9 +1740,11 @@ var gComputeData = [];
     logEl.textContent = '';
     lineCount = 0;
     if (logMeta) logMeta.textContent = '';
-    gComputeData = [];
-    resultsCard.style.display = 'none';
-    tbody.innerHTML = '';
+    // Don't pre-clear gComputeData / tbody / summary — the live SSE
+    // resets them on `___ENUM_RESULTS_START___` and finishRun() rewrites
+    // them on `___ENUM_RESULTS_END___`. If the run fails before either
+    // fires (auth blow-up, network drop) the previous successful run's
+    // data stays visible instead of being silently wiped.
     startTime = Date.now();
     showStatus('enum', 'running', 'Enumerating subscriptions + resources + permissions…');
 
@@ -2118,6 +2123,8 @@ function renderKV(result, elapsedSec) {
   document.getElementById('kvVaultsCount').textContent = vaults.length;
   document.getElementById('kvBreadcrumb').textContent =
     vaults.length + ' vault(s) enumerated. Click a row to view its secrets and certificates.';
+  // Persist successful KV enum — survives reload + token switch.
+  try { window.SECTION_CACHES && window.SECTION_CACHES.kv.persist(); } catch (_) {}
 }
 
 // Click-to-drill scoped to #sec-kv. The shared #sec-entra delegated
@@ -2539,6 +2546,8 @@ function renderKVVaultDrillDown(vaultName) {
       renderAccountsTable();
       all.forEach(pushStorageFindings);
       try { renderInteresting(); } catch(_) {}
+      // Persist the successful storage enum.
+      try { window.SECTION_CACHES && window.SECTION_CACHES.storage.persist(); } catch (_) {}
       var pub      = all.filter(function(a) { return a.properties && a.properties.allowBlobPublicAccess === true; }).length;
       var insecure = all.filter(function(a) { return a.properties && a.properties.supportsHttpsTrafficOnly === false; }).length;
       var bits = [];
@@ -2679,9 +2688,20 @@ async function runGraphSection(cfg) {
     showStatus(cfg.statusPrefix, 'done', '\u2713 ' + rows.length + ' result' + (rows.length!==1?'s':''));
   } catch(e) {
     showStatus(cfg.statusPrefix, 'error', '\u2717 ' + e.message);
+    // Preserve whatever the previous successful run left in the body +
+    // summary strip. Only stamp an error placeholder if the body has no
+    // prior data at all \u2014 checked via the empty-row class that initial
+    // renders use. The summary count is never zeroed on failure, so the
+    // overlay bars in Entra (and the count chips in Compute / KV /
+    // Storage) keep showing the last good number until another success
+    // replaces them.
     var bodyEl = document.getElementById(cfg.bodyId);
-    if (bodyEl) bodyEl.innerHTML = emptyRow(10, 'Error: ' + e.message);
-    setCount(cfg.statusPrefix, 0);
+    if (bodyEl) {
+      var hasData = bodyEl.children.length > 0 && !bodyEl.querySelector('tr.empty-row');
+      if (!hasData) {
+        bodyEl.innerHTML = emptyRow(10, 'Error: ' + e.message);
+      }
+    }
     // Surface the failing category + stack to the Dev Log so the operator
     // doesn't have to open DevTools to find which renderFn or DOM lookup
     // blew up \u2014 the fetch monkey-patch only sees the network, not render.
@@ -3382,6 +3402,96 @@ document.addEventListener('azp:token-change', function() {
   if (meta) meta.textContent = 'Last activity: —';
   gFindings = {};
   try { hydrateEntra(); } catch (_) {}
+});
+
+/* ════════════════════════════════════════════════════════════════════
+   GENERIC SECTION CACHE — Compute / KV / Storage / Logic Apps
+   ════════════════════════════════════════════════════════════════════
+   Each call to makeSectionCache(name, globals, bodyIds, summaryEl) returns
+   {persist, hydrate}. Persist writes innerHTML for every body id + the
+   listed window globals + the summary strip counts under localStorage
+   `azp.<name>.v1.<active-token-id>`. Hydrate restores the same on
+   page load / token switch. Mirrors the Entra cache pattern verbatim
+   but in a small reusable factory so we don't duplicate it four
+   times. Cleared only when a new SUCCESSFUL run replaces the snapshot;
+   failure paths never write so previous data survives.
+   ──────────────────────────────────────────────────────────────────── */
+function makeSectionCache(name, globalNames, bodyIds, summaryElId) {
+  function key() {
+    var tid = window.azpToken && window.azpToken.getActiveId ? window.azpToken.getActiveId() : '';
+    return tid ? 'azp.' + name + '.v1.' + tid : '';
+  }
+  function persist() {
+    var k = key();
+    if (!k) return;
+    try {
+      var snap = { ts: new Date().toISOString(), bodies: {}, data: {}, summary: {} };
+      bodyIds.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) snap.bodies[id] = el.innerHTML;
+      });
+      globalNames.forEach(function(g) {
+        if (typeof window[g] !== 'undefined') snap.data[g] = window[g];
+      });
+      if (summaryElId) {
+        document.querySelectorAll('#' + summaryElId + ' .count').forEach(function(el) {
+          snap.summary[el.getAttribute('data-cat')] = el.textContent;
+        });
+      }
+      localStorage.setItem(k, JSON.stringify(snap));
+    } catch (_) {}
+  }
+  function hydrate() {
+    var k = key();
+    if (!k) return false;
+    var raw;
+    try { raw = localStorage.getItem(k); } catch (_) { return false; }
+    if (!raw) return false;
+    var snap;
+    try { snap = JSON.parse(raw); } catch (_) { return false; }
+    if (!snap) return false;
+    Object.keys(snap.data || {}).forEach(function(g) {
+      try { window[g] = snap.data[g]; } catch (_) {}
+    });
+    Object.keys(snap.bodies || {}).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el && snap.bodies[id] != null) el.innerHTML = snap.bodies[id];
+    });
+    if (summaryElId) {
+      Object.keys(snap.summary || {}).forEach(function(cat) {
+        var el = document.querySelector('#' + summaryElId + ' .count[data-cat="' + cat + '"]');
+        if (el) {
+          el.textContent = snap.summary[cat];
+          el.classList.toggle('count-zero', snap.summary[cat] === '0');
+        }
+      });
+    }
+    return true;
+  }
+  return { persist: persist, hydrate: hydrate };
+}
+
+window.SECTION_CACHES = {
+  compute:   makeSectionCache('compute',   ['gComputeData'],
+                              ['enumTbody'], 'enumSummary'),
+  kv:        makeSectionCache('kv',        ['gKVData', 'gKVActiveVault'],
+                              ['kvVaultsBody', 'kvSecretsBody', 'kvCertsBody'], null),
+  storage:   makeSectionCache('storage',   ['gStorageData', 'gStorageContainersByAccount', 'gStorageBlobsByKey'],
+                              ['storageAccountsBody', 'storageContainersBody', 'storageBlobsBody'], null),
+  logicapps: makeSectionCache('logicapps', ['gLogicAppsData'],
+                              ['logicappsTbody'], null),
+};
+
+// Hydrate on page load + token change.
+document.addEventListener('DOMContentLoaded', function() {
+  Object.keys(window.SECTION_CACHES).forEach(function(n) {
+    try { window.SECTION_CACHES[n].hydrate(); } catch (_) {}
+  });
+});
+document.addEventListener('azp:token-change', function() {
+  Object.keys(window.SECTION_CACHES).forEach(function(n) {
+    try { window.SECTION_CACHES[n].hydrate(); } catch (_) {}
+  });
 });
 
 // ARK-style summary strip. Each renderFn pumps its count in here; the
@@ -5497,6 +5607,8 @@ var LA_HIGH_SIGNAL_FINDINGS = {
       if (miN > 0)  parts.push(miN + ' with managed identity');
       if (pubN > 0) parts.push(pubN + ' with public trigger');
       showStatus('logicapps', 'done', parts.join(' · '));
+      // Persist successful Logic Apps enum.
+      try { window.SECTION_CACHES && window.SECTION_CACHES.logicapps.persist(); } catch (_) {}
     } catch (e) {
       showStatus('logicapps', 'error', '✗ ' + e.message);
     }
