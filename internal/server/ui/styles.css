@@ -89,26 +89,37 @@ body {
   text-shadow: 0 0 8px rgba(83, 155, 245, 0.4);
 }
 
+/* AzProwl brand title — flowing highlight that sweeps left to right.
+   Wide horizontal gradient (300% of the element) parked off-screen to
+   the left at animation start; over 5 s it slides the gradient
+   rightward so the bright white band passes through the text from
+   left edge to right edge. background-clip: text means only the
+   letterforms get painted, leaving the surrounding area transparent. */
 .meta-mark-title {
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.14em;
-  background: linear-gradient(135deg, #ef4444, #1d4ed8);
+  background: linear-gradient(
+    90deg,
+    #316dca 0%,
+    #316dca 35%,
+    #ffffff 50%,
+    #6cb6ff 65%,
+    #316dca 100%
+  );
+  background-size: 300% 100%;
+  background-position: 100% 0;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-  animation: ark-breathe 4s ease-in-out infinite;
+  color: transparent;
+  animation: brand-flow 5s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(83, 155, 245, 0.35));
 }
 
-@keyframes ark-breathe {
-  0%, 100% {
-    filter: drop-shadow(0 0 2px rgba(83, 155, 245, 0.35));
-    opacity: 0.92;
-  }
-  50% {
-    filter: drop-shadow(0 0 10px rgba(83, 155, 245, 0.6));
-    opacity: 1;
-  }
+@keyframes brand-flow {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
 }
 
 .meta-tagline {
@@ -153,15 +164,15 @@ body {
 .bar-action-danger {
   background: rgba(248, 113, 113, 0.12);
   border-color: rgba(248, 113, 113, 0.4);
-  color: #6cb6ff;
+  color: #fca5a5;
   font-weight: 600;
 }
 
 .bar-action-danger:hover {
-  background: rgba(248, 113, 113, 0.2);
-  box-shadow: 0 0 12px rgba(248, 113, 113, 0.2);
-  color: #6cb6ff;
-  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(248, 113, 113, 0.22);
+  box-shadow: 0 0 12px rgba(248, 113, 113, 0.30);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.65);
 }
 
 /* ───── Identity bar (mirrors ARK .identity-bar) ───── */
