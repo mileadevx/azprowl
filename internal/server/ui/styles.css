@@ -469,39 +469,15 @@ body {
   font-weight: 600;
 }
 
-/* Items nested under .nav-subgroup-head indent + carry a guide rail.
-
-   Indent: 20px content (= 3px border + 20px padding → icon at 23px
-   from edge). Parent .nav-subgroup-head sits at 12px so children read
-   as ~one level in. Earlier version used --sp-9 = 48px which orphaned
-   the nested cluster halfway across the sidebar.
-
-   Guide rail (::before): a 1px crimson hairline at x=11px, slightly
-   left of the icon column, connecting all nested items in the same
-   sub-group. top/bottom: -2px bridges the 4px (--sp-2) flex gap
-   between sibling .nav-link rows so the rail reads as continuous.
+/* Items nested under .nav-subgroup-head indent so they visually read
+   as children of the sub-group. Indent: 16px content + 3px border →
+   icon at 19px from edge. Parent .nav-subgroup-head sits at 12px so
+   children read as ~one level in.
 
    Two-class selector (.nav-link.nav-link-nested → specificity 0,2,0)
    so it outranks .nav-link's `padding:` shorthand. */
 .nav-link.nav-link-nested {
   padding-left: var(--sp-6);
-}
-
-.nav-link.nav-link-nested::before {
-  content: '';
-  position: absolute;
-  left: 11px;
-  top: -2px;
-  bottom: -2px;
-  width: 1px;
-  background: rgba(239, 68, 68, 0.20);
-  pointer-events: none;
-}
-
-/* When a nested link is active, brighten the guide rail at that row
-   so the connector reads as "you are here in this sub-group". */
-.nav-link.nav-link-nested.active::before {
-  background: rgba(239, 68, 68, 0.55);
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */
