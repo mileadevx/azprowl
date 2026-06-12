@@ -1919,14 +1919,12 @@ var gKVActiveVault = null;  // currently-drilled vault name (string)
     startTime = Date.now();
     clearInterval(timerIv);
 
-    // Clear previous render so the operator sees the new run start fresh.
-    gKVData = [];
-    gKVActiveVault = null;
-    document.getElementById('kvVaultsCard').style.display = 'none';
-    document.getElementById('kvSecretsCard').style.display = 'none';
-    document.getElementById('kvCertsCard').style.display = 'none';
+    // No pre-clear of gKVData / vault cards / findings here. If the run
+    // fails before renderKV() lands, the previous successful run's
+    // tables + summary stay on screen instead of blanking. renderKV()
+    // overwrites gKVData on success (line 2048) and calls
+    // clearFindings('Key Vault') itself before re-pushing.
     document.getElementById('kvBreadcrumb').textContent = 'Enumerating vaults via ARM + data-plane…';
-    clearFindings('Key Vault');
 
     timerIv = setInterval(function() {
       var s = ((Date.now() - startTime)/1000).toFixed(0);
@@ -2520,11 +2518,12 @@ function renderKVVaultDrillDown(vaultName) {
     logMeta.textContent = '';
     startTime = Date.now();
     clearInterval(timerIv);
-    // Re-running clears prior data + findings (replaces, not appends).
-    gStorageData = [];
-    gStorageContainersByAccount = {};
-    gStorageBlobsByKey = {};
-    if (gFindings['Storage']) delete gFindings['Storage'];
+
+    // No pre-clear of gStorageData / containers / blobs / findings
+    // here. If the run fails before the accounts fetch + renderAccounts
+    // Table land, the previous successful run's table stays visible.
+    // The success branch below replaces gStorageData wholesale and
+    // re-pushes findings; the click does not need to wipe state.
     document.getElementById('storageContainersCard').style.display = 'none';
     document.getElementById('storageBlobsCard').style.display = 'none';
     showStatus('storage', 'running', 'Enumerating storage accounts via ARM…');
@@ -2542,7 +2541,12 @@ function renderKVVaultDrillDown(vaultName) {
       if (storageAccountName) {
         all = all.filter(function(a) { return a.name === storageAccountName; });
       }
+      // Now that the new accounts have actually landed, replace the
+      // previous run's in-memory state and rebuild findings from scratch.
       gStorageData = all;
+      gStorageContainersByAccount = {};
+      gStorageBlobsByKey = {};
+      if (gFindings['Storage']) delete gFindings['Storage'];
       renderAccountsTable();
       all.forEach(pushStorageFindings);
       try { renderInteresting(); } catch(_) {}
