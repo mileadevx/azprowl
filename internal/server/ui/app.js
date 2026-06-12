@@ -1259,117 +1259,132 @@ window.copyJWT = function(which) {
 };
 
 /* ════════════════════════════════════════════════════════════════════
-   AZURE ENUMERATION (AzurePEAS-style)
+   AZURE ENUMERATION — Entra-style table + inline detail expansion
+   Mirrors docs/style-contract.md. Severity bucket lives on the row's
+   data (already classified server-side by enum.AnalyzePermissions +
+   overallRisk), badges paint the cells, clicking a row reveals an
+   inline expansion below it with the per-bucket permissions list.
    ════════════════════════════════════════════════════════════════════ */
+// Category-scoped global — consumed by ENTRA_DATA_ACCESSORS so the shared
+// downloadEntra(JSON/CSV) export wires + entraDetailFor enrichment can
+// find the resource set without exposing a new top-level surface.
+var gAzureEnumData = [];
+
 (function initAzureEnum() {
   var logEl       = document.getElementById('enumLog');
   var enumBtn     = document.getElementById('enumBtn');
-  var statusEl    = document.getElementById('enumStatus');
   var resultsCard = document.getElementById('enumResultsCard');
   var tbody       = document.getElementById('enumTbody');
   var countBadge  = document.getElementById('enumCount');
   var searchInput = document.getElementById('enumSearch');
   var hideLow     = document.getElementById('enumHidelow');
-  var summaryEl   = document.getElementById('enumSummaryBadges');
+  var logMeta     = document.getElementById('enumLogMeta');
   var activeES    = null;
-  var timerIv     = null;
   var startTime   = null;
-  var results     = [];
+  var lineCount   = 0;
 
-  function riskBadge(level) {
-    switch(level) {
-      case 'critical': return '<span class="badge" style="background:rgba(248,81,73,0.2);border:1px solid rgba(248,81,73,0.5);color:var(--red);">&#9888; CRITICAL</span>';
-      case 'high':     return '<span class="badge badge-red">HIGH</span>';
-      case 'medium':   return '<span class="badge badge-yellow">MEDIUM</span>';
-      default:         return '<span class="badge badge-gray">LOW</span>';
+  // ── Severity bucket ─────────────────────────────────────────────
+  // Backend already buckets perms into critical/high/medium and picks an
+  // overall risk via overallRisk(). The SSE line ships per-bucket counts
+  // (crit/high/med) plus the original risk string. We re-derive from
+  // counts so the bucket matches the cell counts shown — keeps the
+  // visual signal self-consistent even when overallRisk would cap at
+  // 'high' on non-priv resource types.
+  window.azureEnumSev = function(r) {
+    if (!r)            return 'none';
+    if (r.crit  > 0)   return 'critical';
+    if (r.high  > 0)   return 'high';
+    if (r.med   > 0)   return 'medium';
+    if (r.total > 0)   return 'low';
+    return 'none';
+  };
+
+  function setSummary(rows) {
+    var el = document.getElementById('enumSummary');
+    if (!el) return;
+    var nC = 0, nH = 0, nM = 0, nL = 0, nA = 0;
+    rows.forEach(function(r) {
+      var s = window.azureEnumSev(r);
+      if (s === 'critical') nC++;
+      else if (s === 'high') nH++;
+      else if (s === 'medium') nM++;
+      else if (s === 'low') nL++;
+      if (r.admin) nA++;
+    });
+    var setCount = function(cat, n) {
+      var c = el.querySelector('.count[data-cat="' + cat + '"]');
+      if (c) {
+        c.textContent = String(n);
+        c.classList.toggle('count-zero', n === 0);
+      }
+    };
+    setCount('total',    rows.length);
+    setCount('critical', nC);
+    setCount('high',     nH);
+    setCount('medium',   nM);
+    setCount('low',      nL);
+    setCount('admin',    nA);
+    var meta = document.getElementById('enumSummaryMeta');
+    if (meta) {
+      var d = new Date();
+      var pad = function(n) { return n < 10 ? '0' + n : '' + n; };
+      meta.textContent = 'Last activity: ' +
+        d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
     }
   }
 
-  function riskOrder(level) {
-    return {critical:0, high:1, medium:2, low:3}[level] || 4;
+  // Per-cell severity badge — uses Entra's underglow variants. Mapped
+  // per the contract: critical = danger, high = warn, medium = accent,
+  // low = neutral baseline, none = em-dash.
+  function sevBadge(sev) {
+    if (sev === 'critical') return '<span class="entra-badge entra-badge-danger">Critical</span>';
+    if (sev === 'high')     return '<span class="entra-badge entra-badge-warn">High</span>';
+    if (sev === 'medium')   return '<span class="entra-badge entra-badge-accent">Medium</span>';
+    if (sev === 'low')      return '<span class="entra-badge">Low</span>';
+    return '<span class="dim small">—</span>';
   }
 
   function renderResults() {
     var q = (searchInput.value || '').toLowerCase();
     var hide = hideLow.checked;
-    var filtered = results.filter(function(r) {
-      if (hide && r.risk === 'low') return false;
-      if (q && r.name.toLowerCase().indexOf(q) === -1 && r.type.toLowerCase().indexOf(q) === -1 && r.id.toLowerCase().indexOf(q) === -1) return false;
+    var rows = (gAzureEnumData || []).filter(function(r) {
+      var sev = window.azureEnumSev(r);
+      if (hide && sev === 'low') return false;
+      if (q) {
+        var hay = (r.name + ' ' + r.type + ' ' + r.id).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
       return true;
     });
-    filtered.sort(function(a,b) { return riskOrder(a.risk) - riskOrder(b.risk); });
-    countBadge.textContent = filtered.length + ' / ' + results.length;
-    tbody.innerHTML = '';
-    if (filtered.length === 0) {
+    rows = sortBySeverity(rows, window.azureEnumSev, 'name');
+    countBadge.textContent = rows.length + ' / ' + (gAzureEnumData || []).length;
+    if (rows.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No results</td></tr>';
       return;
     }
-    filtered.forEach(function(r, idx) {
-      var tr = document.createElement('tr');
-      tr.style.cursor = 'pointer';
-      if (r.risk === 'critical') tr.style.background = 'rgba(248,81,73,0.06)';
-      else if (r.risk === 'high') tr.style.background = 'rgba(248,81,73,0.03)';
-      tr.innerHTML =
-        '<td>' + riskBadge(r.risk) + (r.admin ? ' <span title="Admin/Owner" style="color:var(--red);font-weight:700;">&#9733;</span>' : '') + '</td>' +
-        '<td title="Click to view permissions" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent-bright);text-decoration:underline;text-decoration-color:rgba(220,38,38,0.3);">' + r.name + '</td>' +
-        '<td style="color:var(--muted);font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + r.type + '</td>' +
-        '<td style="color:var(--red);font-weight:600;">' + (r.crit > 0 ? r.crit : '') + '</td>' +
-        '<td style="color:var(--red);">' + (r.high > 0 ? r.high : '') + '</td>' +
-        '<td style="color:var(--yellow);">' + (r.med > 0 ? r.med : '') + '</td>' +
-        '<td>' + r.total + '</td>';
-      tr.addEventListener('click', function() { showEnumPerms(r); });
-      tbody.appendChild(tr);
+    var html = '';
+    rows.forEach(function(r) {
+      var sev = window.azureEnumSev(r);
+      var rowCls = entraRowCls(sev);
+      var admin = r.admin
+        ? ' <span class="entra-badge entra-badge-danger" title="Owner / admin-equivalent">★ Admin</span>'
+        : '';
+      html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
+        ' data-row-id="' + esc(r.id || '') + '" data-cat="azureenum">' +
+        '<td><span class="entra-badge-row">' + sevBadge(sev) + admin + '</span></td>' +
+        '<td><b>' + esc(r.name || '') + '</b></td>' +
+        '<td class="dim mono small">' + esc(r.type || '') + '</td>' +
+        '<td style="text-align:right">' + (r.crit  > 0 ? esc(String(r.crit))  : '<span class="dim small">—</span>') + '</td>' +
+        '<td style="text-align:right">' + (r.high  > 0 ? esc(String(r.high))  : '<span class="dim small">—</span>') + '</td>' +
+        '<td style="text-align:right">' + (r.med   > 0 ? esc(String(r.med))   : '<span class="dim small">—</span>') + '</td>' +
+        '<td style="text-align:right"><b>' + esc(String(r.total || 0)) + '</b></td></tr>';
     });
-
-    // Summary badges
-    var nC = results.filter(function(r){return r.risk==='critical';}).length;
-    var nH = results.filter(function(r){return r.risk==='high';}).length;
-    var nM = results.filter(function(r){return r.risk==='medium';}).length;
-    var nL = results.filter(function(r){return r.risk==='low';}).length;
-    summaryEl.innerHTML =
-      (nC ? '<span class="badge" style="background:rgba(248,81,73,0.2);border:1px solid rgba(248,81,73,0.5);color:var(--red);">' + nC + ' Critical</span>' : '') +
-      (nH ? '<span class="badge badge-red">' + nH + ' High</span>' : '') +
-      (nM ? '<span class="badge badge-yellow">' + nM + ' Medium</span>' : '') +
-      '<span class="badge badge-gray">' + nL + ' Low</span>';
+    tbody.innerHTML = html;
   }
 
   searchInput.addEventListener('input', renderResults);
   hideLow.addEventListener('change', renderResults);
-
-  function showEnumPerms(r) {
-    var card = document.getElementById('enumPermCard');
-    var title = document.getElementById('enumPermTitle');
-    var body = document.getElementById('enumPermBody');
-    title.textContent = r.name + ' — Permissions';
-    var html = '<div style="margin-bottom:8px;font-size:13px;color:var(--muted);">' +
-      '<span style="color:var(--text);font-weight:600;">' + r.type + '</span>' +
-      ' &middot; Risk: ' + r.risk.toUpperCase() +
-      (r.admin ? ' &middot; <span style="color:var(--red);font-weight:700;">&#9733; Admin/Owner</span>' : '') +
-      '</div>';
-
-    function permList(label, perms, color) {
-      if (!perms || perms.length === 0) return '';
-      var s = '<div style="margin-top:12px;"><span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:' + color + ';">' + label + ' (' + perms.length + ')</span>';
-      s += '<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;">';
-      perms.forEach(function(p) {
-        s += '<span style="font-family:monospace;font-size:12px;color:' + color + ';background:rgba(0,0,0,0.3);padding:2px 8px;border-radius:4px;border:1px solid rgba(255,255,255,0.05);">' + p + '</span>';
-      });
-      s += '</div></div>';
-      return s;
-    }
-
-    html += permList('Critical', r.critPerms, 'var(--red)');
-    html += permList('High', r.highPerms, 'var(--red)');
-    html += permList('Medium', r.medPerms, 'var(--yellow)');
-
-    if (r.total === 0) {
-      html += '<div style="margin-top:12px;color:var(--muted);font-style:italic;">No permissions found for this resource.</div>';
-    }
-
-    body.innerHTML = html;
-    card.style.display = '';
-    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
 
   function classifyLine(t) {
     if (t.startsWith('[!!!]'))                          return 'line-fail';
@@ -1389,27 +1404,34 @@ window.copyJWT = function(which) {
 
   var inResults = false;
   function appendLine(text) {
-    // Parse structured result lines
-    if (text === '___ENUM_RESULTS_START___') { inResults = true; results = []; return; }
+    if (text === '___ENUM_RESULTS_START___') {
+      inResults = true;
+      gAzureEnumData = [];
+      return;
+    }
     if (text === '___ENUM_RESULTS_END___') {
       inResults = false;
-      if (results.length > 0) {
-        resultsCard.style.display = '';
-        renderResults();
-      }
+      finishRun();
       return;
     }
     if (inResults && text.startsWith('ENUMRES|')) {
       var parts = text.split('|');
-      results.push({
-        id: parts[1], name: parts[2], type: parts[3], risk: parts[4],
-        admin: parts[5] === 'true',
-        crit: parseInt(parts[6])||0, high: parseInt(parts[7])||0,
-        med: parseInt(parts[8])||0,
-        total: (parseInt(parts[6])||0) + (parseInt(parts[7])||0) + (parseInt(parts[8])||0),
-        critPerms: parts[9] ? parts[9].split(',') : [],
+      var crit = parseInt(parts[6]) || 0;
+      var high = parseInt(parts[7]) || 0;
+      var med  = parseInt(parts[8]) || 0;
+      gAzureEnumData.push({
+        id:        parts[1],
+        name:      parts[2],
+        type:      parts[3],
+        risk:      parts[4],
+        admin:     parts[5] === 'true',
+        crit:      crit,
+        high:      high,
+        med:       med,
+        total:     crit + high + med,
+        critPerms: parts[9]  ? parts[9].split(',')  : [],
         highPerms: parts[10] ? parts[10].split(',') : [],
-        medPerms: parts[11] ? parts[11].split(',') : []
+        medPerms:  parts[11] ? parts[11].split(',') : [],
       });
       return;
     }
@@ -1420,9 +1442,43 @@ window.copyJWT = function(which) {
     logEl.appendChild(span);
     logEl.appendChild(document.createTextNode('\n'));
     logEl.scrollTop = logEl.scrollHeight;
+    lineCount++;
+    if (logMeta) logMeta.textContent = lineCount + ' lines';
   }
 
-  document.getElementById('enumForm').addEventListener('submit', async function(e) {
+  // Findings push for Most Interesting roll-up. Spec: any resource with
+  // at least 1 critical permission lands in gFindings['Azure Resources'].
+  // The Entra renderInteresting() doesn't wire this category yet —
+  // populating the global keeps the data available for cross-page
+  // summaries without touching the Entra tab.
+  function pushAzureFindings(rows) {
+    clearFindings('Azure Resources');
+    rows.forEach(function(r) {
+      if ((r.crit || 0) > 0) {
+        pushFinding('Azure Resources', 'critical', r.name,
+          r.crit + ' critical permission(s) on ' + r.type +
+            (r.admin ? ' (Owner/Admin)' : ''),
+          {
+            resourceId: r.id,
+            type:       r.type,
+            critCount:  r.crit,
+            highCount:  r.high,
+            admin:      !!r.admin,
+          });
+      }
+    });
+  }
+
+  function finishRun() {
+    if (gAzureEnumData.length > 0) {
+      resultsCard.style.display = '';
+      renderResults();
+      setSummary(gAzureEnumData);
+      pushAzureFindings(gAzureEnumData);
+    }
+  }
+
+  enumBtn.addEventListener('click', async function(e) {
     e.preventDefault();
     var tokenId = window.azpToken.getActiveId();
     if (!tokenId) { toast('No active token — set one on the Tokens page.', 'warn'); return; }
@@ -1430,17 +1486,13 @@ window.copyJWT = function(which) {
 
     enumBtn.disabled = true;
     logEl.textContent = '';
-    results = [];
+    lineCount = 0;
+    if (logMeta) logMeta.textContent = '';
+    gAzureEnumData = [];
     resultsCard.style.display = 'none';
     tbody.innerHTML = '';
     startTime = Date.now();
-    clearInterval(timerIv);
-    statusEl.className = 'status show running';
-    statusEl.innerHTML = '<span class="spinner"></span> Running\u2026';
-    timerIv = setInterval(function() {
-      var s = ((Date.now() - startTime)/1000).toFixed(0);
-      statusEl.innerHTML = '<span class="spinner"></span> Running \u2014 ' + s + 's';
-    }, 1000);
+    showStatus('enum', 'running', 'Enumerating subscriptions + resources + permissions…');
 
     try {
       var resp = await fetch('/enum-run', {
@@ -1449,10 +1501,9 @@ window.copyJWT = function(which) {
         body: JSON.stringify({ tokenId: tokenId }),
       });
       if (!resp.ok) {
-        clearInterval(timerIv);
-        appendLine('[-] Server error: ' + await resp.text());
-        statusEl.className = 'status show error';
-        statusEl.textContent = '\u2717 Error';
+        var errText = await resp.text();
+        appendLine('[-] Server error: ' + errText);
+        showStatus('enum', 'error', '\u2717 Server error: ' + (errText || resp.status));
         enumBtn.disabled = false;
         return;
       }
@@ -1463,26 +1514,74 @@ window.copyJWT = function(which) {
       };
       activeES.addEventListener('done', function() {
         activeES.close(); activeES = null;
-        clearInterval(timerIv);
         var elapsed = ((Date.now() - startTime)/1000).toFixed(1);
-        statusEl.className = 'status show done';
-        statusEl.textContent = '\u2713 Complete \u2014 ' + elapsed + 's';
+        var nC = 0, nH = 0, nM = 0;
+        gAzureEnumData.forEach(function(r) {
+          var s = window.azureEnumSev(r);
+          if (s === 'critical') nC++;
+          else if (s === 'high') nH++;
+          else if (s === 'medium') nM++;
+        });
+        if (gAzureEnumData.length === 0) {
+          showStatus('enum', 'done', '\u2713 Done \u2014 0 resources read (token may lack ARM permissions) \u2014 ' + elapsed + 's');
+        } else {
+          showStatus('enum', 'done',
+            '\u2713 Enumerated ' + gAzureEnumData.length + ' resources (' +
+            nC + ' critical, ' + nH + ' high, ' + nM + ' medium) \u2014 ' + elapsed + 's');
+        }
         enumBtn.disabled = false;
       });
       activeES.onerror = function() {
         if (activeES) { activeES.close(); activeES = null; }
-        clearInterval(timerIv);
-        statusEl.className = 'status show error';
-        statusEl.textContent = '\u2717 Connection lost';
+        showStatus('enum', 'error', '\u2717 Connection lost \u2014 stream dropped, check the log for the last reachable phase');
         enumBtn.disabled = false;
       };
     } catch(err) {
-      clearInterval(timerIv);
       appendLine('[-] ' + err.message);
-      statusEl.className = 'status show error';
-      statusEl.textContent = '\u2717 Error';
+      showStatus('enum', 'error', '\u2717 ' + err.message);
       enumBtn.disabled = false;
     }
+  });
+})();
+
+// Per-section accessor for downloadEntra + the entraDetailFor lookup.
+// Keeps Azure Enum's wire-up consistent with Entra without exposing a
+// new top-level surface.
+ENTRA_DATA_ACCESSORS['azureenum'] = function() { return gAzureEnumData || []; };
+
+// Parallel click delegator scoped to #sec-azureenum. The Entra handler
+// is hardcoded to '#sec-entra tr[data-row-id]'; rather than generalize
+// it (which would touch the Entra tab against the contract), this is
+// an additive sibling handler with the same toggle/swap/inject logic.
+(function attachAzureEnumClick() {
+  var __azExpandedKey = null;
+  document.addEventListener('click', function(e) {
+    var tr = e.target.closest('#sec-azureenum tr[data-row-id]');
+    if (!tr) return;
+    if (e.target.closest('button, a, .dlog-copy, .copy-code-btn, [onclick]')) return;
+    var rowId = tr.dataset.rowId;
+    var cat = tr.dataset.cat;
+    var localBody = tr.parentElement;
+    var key = cat + ':' + rowId;
+
+    localBody.querySelectorAll('tr.entra-detail-row').forEach(function(d) { d.remove(); });
+    localBody.querySelectorAll('tr.entra-row-selected').forEach(function(r) { r.classList.remove('entra-row-selected'); });
+
+    if (__azExpandedKey === key) { __azExpandedKey = null; return; }
+
+    __azExpandedKey = key;
+    tr.classList.add('entra-row-selected');
+
+    var html = entraDetailFor(cat, rowId);
+    if (!html) { __azExpandedKey = null; tr.classList.remove('entra-row-selected'); return; }
+
+    var detailTr = document.createElement('tr');
+    detailTr.className = 'entra-detail-row';
+    var td = document.createElement('td');
+    td.colSpan = tr.children.length;
+    td.innerHTML = html;
+    detailTr.appendChild(td);
+    tr.after(detailTr);
   });
 })();
 
@@ -2706,6 +2805,54 @@ function entraDetailFor(cat, rowId) {
   // run history table whose rows expand to show sensitive-data findings.
   // Generic key-value dump of an ARM resource is noise; pivot to action.
   if (cat === 'logicapps') return logicAppsDetailHTML(row);
+  // Azure Enum has its own detail layout: resource header + per-bucket
+  // expandable permission lists. Skip the generic dl which would dump
+  // 200-char-truncated CSV of every perm string.
+  if (cat === 'azureenum') {
+    var permBlock = function(label, perms, badgeCls) {
+      if (!perms || perms.length === 0) return '';
+      var open = (label === 'Critical' || label === 'High') ? ' open' : '';
+      var pills = perms.map(function(p) {
+        return '<span class="entra-badge ' + badgeCls + '">' + esc(p) + '</span>';
+      }).join(' ');
+      return '<details class="azureenum-perm-section"' + open + '>' +
+        '<summary><span>' + label + '</span><span class="dim small"> (' + perms.length + ')</span></summary>' +
+        '<div class="entra-badge-row" style="margin-top:6px">' + pills + '</div>' +
+        '</details>';
+    };
+    var nL = Math.max(0, (row.total || 0) - (row.crit || 0) - (row.high || 0) - (row.med || 0));
+    var sev = (typeof window.azureEnumSev === 'function') ? window.azureEnumSev(row) : 'none';
+    var sevPill =
+      sev === 'critical' ? '<span class="entra-badge entra-badge-danger">Critical</span>' :
+      sev === 'high'     ? '<span class="entra-badge entra-badge-warn">High</span>' :
+      sev === 'medium'   ? '<span class="entra-badge entra-badge-accent">Medium</span>' :
+      sev === 'low'      ? '<span class="entra-badge">Low</span>' : '';
+    var azHtml = '<div class="entra-detail-content">';
+    azHtml += '<h4>' + esc(row.name || rowId) + '</h4>';
+    azHtml += '<dl class="entra-detail-kv">';
+    azHtml += '<dt>resource id</dt><dd><code>' + esc(row.id || '') + '</code></dd>';
+    azHtml += '<dt>type</dt><dd><code>' + esc(row.type || '') + '</code></dd>';
+    azHtml += '<dt>risk</dt><dd>' + sevPill + (row.admin ? ' <span class="entra-badge entra-badge-danger">★ Admin</span>' : '') + '</dd>';
+    azHtml += '<dt>permissions</dt><dd>' + (row.total || 0) + ' total — ' +
+      (row.crit || 0) + ' crit / ' + (row.high || 0) + ' high / ' +
+      (row.med || 0) + ' med / ' + nL + ' low</dd>';
+    azHtml += '</dl>';
+    azHtml += permBlock('Critical', row.critPerms, 'entra-badge-danger');
+    azHtml += permBlock('High',     row.highPerms, 'entra-badge-warn');
+    azHtml += permBlock('Medium',   row.medPerms,  'entra-badge-accent');
+    if (nL > 0) {
+      // Backend doesn't ship the per-row low perms list on the SSE wire
+      // (only the count) — show the count alone instead of an expandable
+      // section with no payload.
+      azHtml += '<div class="azureenum-perm-section azureenum-perm-low">' +
+        '<span>Low</span><span class="dim small"> (' + nL + ') — list omitted from wire</span></div>';
+    }
+    if ((row.total || 0) === 0) {
+      azHtml += '<div class="dim small" style="margin-top:8px;font-style:italic">No permissions returned for this resource.</div>';
+    }
+    azHtml += '</div>';
+    return azHtml;
+  }
 
   var html = '<div class="entra-detail-content">';
   html += '<h4>' + esc(row.displayName || row.userPrincipalName || rowId) + '</h4>';

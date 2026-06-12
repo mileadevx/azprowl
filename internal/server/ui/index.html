@@ -426,75 +426,65 @@
 
     <!-- ═══════════════════════════════════ AZURE ENUM ═══════════════════════════════ -->
     <div class="section" id="sec-azureenum">
-      <div class="page-title">&#128269; Azure Enumeration</div>
-      <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">
-        Enumerate all Azure subscriptions, resources and permissions.
-        Classifies each permission as <span style="color:var(--red);font-weight:600;background:rgba(227,179,65,0.18);padding:0 4px;border-radius:3px;">Critical</span>,
-        <span style="color:var(--red);font-weight:600;">High</span>,
-        <span style="color:var(--yellow);font-weight:600;">Medium</span>, or
-        <span style="color:var(--muted);">Low</span> risk.
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>&#128269; Azure Enumeration</span>
+        <button type="button" class="btn-primary" id="enumBtn" style="margin-left:auto">&#9654; Enumerate</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="enumStatus"><span class="spinner"></span><span id="enumStatusText"></span></span>
+      </div>
+      <p class="dim" style="font-size:13px;margin:0 0 14px;">
+        Walks every subscription, lists each resource, then evaluates per-resource permissions and buckets them into critical / high / medium / low. Subscriptions, Key Vaults, and Storage accounts can reach critical; everything else caps at high.
       </p>
 
-      <div class="card">
-        <div class="card-body">
-          <form id="enumForm" autocomplete="off">
-            <div class="actions">
-              <button type="submit" class="btn-primary" id="enumBtn">&#9654; Start Enumeration (uses active token)</button>
-              <span class="status" id="enumStatus"><span class="spinner"></span> Running…</span>
-            </div>
-          </form>
-        </div>
+      <!-- ARK-style summary strip — counts populated after a run. -->
+      <div class="entra-summary" id="enumSummary">
+        <div class="entra-summary-item"><div class="count" data-cat="total">&mdash;</div><div class="label">Resources</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="critical">&mdash;</div><div class="label">Critical</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="high">&mdash;</div><div class="label">High</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="medium">&mdash;</div><div class="label">Medium</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="low">&mdash;</div><div class="label">Low</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="admin">&mdash;</div><div class="label">Admin/Owner</div></div>
+        <div class="entra-summary-meta" id="enumSummaryMeta">Last activity: &mdash;</div>
       </div>
 
       <!-- Results table (hidden until results arrive) -->
-      <div class="card" id="enumResultsCard" style="display:none;">
-        <div class="card-header">
-          <h2>Results</h2>
-          <span class="count-badge" id="enumCount">0</span>
+      <div id="enumResultsCard" style="display:none;">
+        <div class="toolbar">
+          <input type="search" id="enumSearch" placeholder="Filter by name / type / id…">
+          <label class="dim small" style="display:flex;gap:4px;align-items:center;">
+            <input type="checkbox" id="enumHidelow" checked> Hide low-risk
+          </label>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('azureenum','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('azureenum','csv')" title="Export as CSV">CSV</button>
+          <span class="count-badge" id="enumCount" style="margin-left:auto">0</span>
         </div>
-        <div class="card-body" style="padding:0;">
-          <div style="display:flex;gap:8px;align-items:center;padding:10px 16px;flex-wrap:wrap;">
-            <input type="search" id="enumSearch" placeholder="Filter resources…" style="width:220px;padding:5px 10px;font-size:12px;background:var(--overlay);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-            <label style="font-size:12px;display:flex;gap:4px;align-items:center;">
-              <input type="checkbox" id="enumHidelow" checked> Hide low-risk
-            </label>
-            <span id="enumSummaryBadges" style="margin-left:auto;display:flex;gap:6px;"></span>
-          </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th style="width:40px;">Risk</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Critical</th>
-                  <th>High</th>
-                  <th>Medium</th>
-                  <th>Total</th>
-                </tr>
-              </thead>
-              <tbody id="enumTbody"></tbody>
-            </table>
-          </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:90px">Risk</th>
+                <th>Name</th>
+                <th>Type</th>
+                <th style="width:60px;text-align:right">Crit</th>
+                <th style="width:60px;text-align:right">High</th>
+                <th style="width:60px;text-align:right">Med</th>
+                <th style="width:60px;text-align:right">Total</th>
+              </tr>
+            </thead>
+            <tbody id="enumTbody"></tbody>
+          </table>
         </div>
       </div>
 
-      <!-- Permissions detail panel (hidden until a resource is clicked) -->
-      <div class="card" id="enumPermCard" style="display:none;">
-        <div class="card-header">
-          <h2 id="enumPermTitle">Permissions</h2>
-          <button class="btn-sm btn-ghost" onclick="document.getElementById('enumPermCard').style.display='none'">&#10005; Close</button>
-        </div>
-        <div class="card-body" id="enumPermBody" style="padding:12px 16px;"></div>
-      </div>
-
-      <!-- Log output -->
-      <div class="card">
-        <div class="card-header"><h2>Log Output</h2></div>
-        <div class="card-body">
-          <div class="log-box" id="enumLog"></div>
-        </div>
-      </div>
+      <!-- Streaming log demoted to collapsible <details> below the table -->
+      <details class="azureenum-log-details" id="enumLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="enumLogMeta"></span>
+        </summary>
+        <div class="log-box" id="enumLog" role="log" aria-live="polite"></div>
+      </details>
     </div>
 
     <!-- ═══════════════════════════════════ LOGIC APPS ══════════════════════════════ -->
