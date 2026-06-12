@@ -6239,94 +6239,145 @@ loadTokens();
   var clear  = document.getElementById('resourcesSearchClear');
   if (!nav || !body) return;
 
-  // Doc groups follow ARK's per-bucket categorization. Each doc carries
-  // a `bucket` that drives the H2 chip colour + the left rail.
+  // One entry per nav section. Bucket drives chip colour + sidebar
+  // item rail; group is the sidebar header. No OPSEC doctrine here —
+  // each doc covers what runs during enumeration, what to expect in
+  // the UI, and a few light considerations.
   var DOCS = [
-    { key: 'overview', bucket: 'workflow', group: 'Workflow', title: 'Overview', body:
-      '## AzProwl\nAll-in-one Azure red team reconnaissance platform. Trades an OAuth refresh ' +
-      'token for scoped access tokens (ARM, Microsoft Graph, Key Vault, Storage) and ' +
-      'enumerates / extracts from Azure + M365 — all from a single Go binary, no ' +
-      'PowerShell, Az module, or C compiler required.\n\n' +
-      '### Workflow\n' +
-      '1. **Tokens and Auth** — drop a refresh token (device code phishing, FOCI exchange, or PFX cert auth all land here).\n' +
-      '2. **Post-Auth** — pick a service (Entra ID / OneDrive on the Graph side; Compute / Key Vault / Storage / Logic Apps on the ARM side).\n' +
-      '3. **Most Interesting** — rolled-up cross-section findings inside Entra ID.\n\n' +
-      'KV + Storage runs auto-persist their child tokens (ARM / data-plane) in the Tokens list.'
+    { key: 'tokens', bucket: 'workflow', group: 'Auth', title: 'Tokens and Auth', body:
+      '## Tokens and Auth\nThree ways to land a refresh token in the stored list.\n\n' +
+      '### Functions\n' +
+      '* **Device Code Phishing** — POSTs `/devicecode/start` against the chosen FOCI client + tenant + scope, polls `/devicecode/poll` until the user finishes auth, persists the resulting refresh token.\n' +
+      '* **Add Token** — drop a known refresh token directly. Hits `/api/tokens` POST; the server exchanges once against Graph `.default` to derive the access token + label.\n' +
+      '* **FOCI Exchange** — trade a stored refresh token for a new one against a different client id, same user identity. Useful when you have Azure CLI scopes but need Microsoft Graph PowerShell quota.\n\n' +
+      '### What to expect\n' +
+      '* Device code: a `prompt URL` + `user-code` pair under the form. Share the URL with the target; the polling loop completes silently once they finish.\n' +
+      '* Each stored token shows up in the left rail with a label, scope chip, expiry countdown, and a Set Active button.\n' +
+      '* The Active token drives every other page — switching it on this page switches what Entra / Compute / KV / Storage / Logic Apps see.\n\n' +
+      '### Considerations\n' +
+      '* Quota differs per client id. Developer clients (`Microsoft Graph PowerShell`, `Azure CLI`, `Azure PowerShell`) get the high-quota tier; productivity clients (Office, Teams, OneDrive Sync, Outlook Desktop) share a low tier and will `429` on bulk Graph reads.\n' +
+      '* Scope on Add Token is stored verbatim — if you exchange for `vault.azure.net/.default`, downstream recon flows can reuse that token instead of minting fresh.'
     },
-    { key: 'tokens', bucket: 'workflow', group: 'Workflow', title: 'Tokens and Auth', body:
-      '## Tokens and Auth\nThree ways to land a refresh token:\n\n' +
-      '**Device Code Phishing** — start an OAuth device-code flow against a chosen first-party FOCI client (Azure CLI, Teams, Office, etc.) and broadcast the user-code prompt URL. When the target completes auth, the refresh token lands in the stored list.\n\n' +
-      '**Add Token** — drop a known refresh token + tenant + client id directly.\n\n' +
-      '**FOCI Exchange** — trade a stored token for another client id\'s token (retains the same user identity, gains the new client\'s app permissions).\n\n' +
-      '### Quota note\n' +
-      'Developer clients (`Microsoft Graph PowerShell` / `Azure CLI` / `Azure PowerShell`) have high Graph quota — use those for bulk enumeration. Productivity clients (Office / Teams / OneDrive Sync / Outlook Desktop) share a low quota tier and will `429` on parallel queries.'
+    { key: 'certauth', bucket: 'workflow', group: 'Auth', title: 'Cert Auth (PFX)', body:
+      '## Cert Auth (PFX)\nOAuth 2.0 client credentials flow signed with a PFX certificate — mints an app-registration access token without a user identity.\n\n' +
+      '### Functions\n' +
+      '* `auth.ExchangePFXForToken(pfxBytes, password, tenant, client, scope)` — parses the PFX, builds + signs a client-assertion JWT, hits the token endpoint, returns access + refresh + expiry.\n' +
+      '* Result lands in the stored token list with the supplied Label (auto-derived if blank).\n\n' +
+      '### Inputs\n' +
+      '* **PFX file** — exported app registration cert (private key required; .pfx or .p12).\n' +
+      '* **PFX password** — blank if not protected.\n' +
+      '* **Client ID** + **Tenant ID** — the app registration\'s appId + tenant.\n' +
+      '* **Scope** — preset (ARM / Graph / Key Vault / Storage) or custom resource.\n\n' +
+      '### Manual Commands card\n' +
+      'Below the form, ready-to-paste equivalents update as you fill the form:\n' +
+      '* `Connect-MgGraph -ClientId <appid> -TenantId <tid> -CertificateThumbprint <thumb>`\n' +
+      '* `Connect-AzAccount -ServicePrincipal -CertificateThumbprint <thumb> ...`\n' +
+      '* Raw REST `Invoke-RestMethod` against the token endpoint.\n\n' +
+      'Useful when the engagement prefers PowerShell evidence over the embedded UI.'
     },
-    { key: 'entra', bucket: 'enum', group: 'Microsoft Graph', title: 'Entra ID', body:
-      '## Entra ID\nMicrosoft Graph enumeration. Single "Enumerate All" button runs every tab in parallel: Users, Service Principals, Groups, Directory Roles, Devices, Applications, Conditional Access, Admin Units, Group Owners, OAuth2 Grants, External Apps, Shadow Admins, Tenant Policy.\n\n' +
+    { key: 'entra', bucket: 'analysis', group: 'Microsoft Graph', title: 'Entra ID', body:
+      '## Entra ID\nMicrosoft Graph directory enumeration. One **Enumerate All** button kicks every sub-tab in parallel.\n\n' +
+      '### Functions\n' +
+      '* **Users** — `/users` with `signInActivity`, MFA + risk state.\n' +
+      '* **Service Principals** — `/servicePrincipals` with publisher domain, app role assignments, sign-in audience.\n' +
+      '* **Groups** — `/groups` with type (security / M365 / dynamic), owner + member counts.\n' +
+      '* **Directory Roles** — `/directoryRoles` + per-role `/members`, flagging high-priv (Global Admin, Privileged Role Admin, App Admin).\n' +
+      '* **Devices** — `/devices` with OS, trust type, compliance, BitLocker keys when readable.\n' +
+      '* **Applications** — `/applications` with required resource access, redirect URIs, key/secret credentials.\n' +
+      '* **Conditional Access** — `/identity/conditionalAccess/policies` (requires Policy.Read.All).\n' +
+      '* **Admin Units** — `/directory/administrativeUnits` + scoped role assignments.\n' +
+      '* **Group Owners** — denormalized owner-of-group view across the groups query.\n' +
+      '* **OAuth2 Grants** — `/oauth2PermissionGrants` (consented delegated scopes).\n' +
+      '* **External Apps** — applications hosted in other tenants but consented here.\n' +
+      '* **Shadow Admins** — synthesized from groups + grants + dangerous app permissions.\n' +
+      '* **Tenant Policy** — `/policies/authorizationPolicy` (default-user permissions, invite restrictions, SSPR state).\n\n' +
       '### Most Interesting\nFirst tab. Aggregates critical + high findings from every Post-Auth section (KV expired secrets, Storage public access, Compute Owner roles, Entra shadow admins) into one prioritized list. Click any finding to jump to its source row.\n\n' +
-      '### Risk colorization\nEvery row carries a severity bucket (critical / high / medium / low / none). Badges paint the visual; no background paint on rows — read severity off the chips.'
+      '### Considerations\n' +
+      '* Each tab calls Graph independently; a partial run shows partial results (the status strip per category reflects what succeeded).\n' +
+      '* CAPs + Audit + Policy tabs need broader scopes than `Directory.Read.All` — pick the matching scope preset on the Device Code form.'
+    },
+    { key: 'onedrive', bucket: 'loot', group: 'Microsoft Graph', title: 'OneDrive', body:
+      '## OneDrive\nLists files on the signed-in user\'s drive that the active token can read.\n\n' +
+      '### Functions\n' +
+      '* `/me/drive/root/children` (then recursive `/items/{id}/children` per folder when "Enumerate folders" is checked) — file metadata.\n' +
+      '* `/me/drive/items/{id}/content` — inline preview proxied through the backend (text + small images render in the viewer; binaries download).\n\n' +
+      '### What to expect\n' +
+      '* Filterable table: Name, Type, Size, Last Modified, View, Download.\n' +
+      '* View opens the inline preview; Download streams the raw bytes through the proxy so the browser never sees the user\'s SharePoint cookie.\n\n' +
+      '### Considerations\n' +
+      '* Limited to the signed-in user\'s drive — for shared / org-wide drives use a token with broader Sites.Read.All / Files.Read.All scopes (FOCI-swap to Graph PowerShell can help).\n' +
+      '* A productivity-client token (Office / Teams / OneDrive Sync) typically sees more file content than a CLI token because of consented scopes.'
     },
     { key: 'compute', bucket: 'enum', group: 'Azure Resource Manager', title: 'Compute', body:
-      '## Compute\nWalks every Azure subscription, lists every ARM resource the principal can read, classifies effective permissions per resource into critical / high / medium / low buckets.\n\n' +
+      '## Compute\nWalks every subscription the principal can see, lists every ARM resource, classifies the effective permissions per resource into severity buckets.\n\n' +
+      '### Functions\n' +
+      '* `arm.ListAllSubscriptions(armToken)` — every subscription, not just the first.\n' +
+      '* `arm.ListResources(armToken, subID)` — per-subscription full resource list (paginated through `nextLink`).\n' +
+      '* `enum.AnalyzePermissions(armToken, resourceID)` — per-resource permission lookup against `/providers/Microsoft.Authorization/permissions`.\n' +
+      '* `enum.OverallRisk(perms)` — bucketizes into critical / high / medium / low.\n\n' +
       '### Risk model\n' +
       '* **Critical** — pivotable permissions on a credential-bearing resource (`listKeys/action` on Storage, `secrets/read` on KV, `Owner` on a subscription).\n' +
-      '* **High** — write / management permissions short of full ownership (`Microsoft.Compute/virtualMachines/runCommand/action`).\n' +
+      '* **High** — write / management permissions short of ownership (`runCommand/action` on a VM, `regenerateKey` on App Insights).\n' +
       '* **Medium** — read-only access to a sensitive resource.\n' +
       '* **Low** — generic metadata read.\n\n' +
-      'Sorted by severity bucket then alpha within each bucket. Click a row to expand the per-bucket permission list.'
+      '### What to expect\n' +
+      '* Sorted by severity bucket, then alpha by name. Risk column is a colored bubble; click any row to expand the per-bucket permission list.\n' +
+      '* Top of the page shows count chips: Total / Critical / High / Medium / Low / Admin (Owner).\n\n' +
+      '### Considerations\n' +
+      '* Large tenants take a while — each resource needs its own `permissions` call. Streaming log shows progress; partial runs are still useful.\n' +
+      '* `Hide low-risk` is on by default. Uncheck to see metadata-only finds.'
     },
     { key: 'kv', bucket: 'loot', group: 'Azure Resource Manager', title: 'Key Vault', body:
-      '## Key Vault\nTwo-phase recon:\n\n' +
-      '1. **ARM phase** — list every vault the principal can see, check RBAC + access policies, flag soft-delete / purge-protection state.\n' +
-      '2. **Data-plane phase** — for vaults where the principal has the right data-plane role, enumerate every secret + cert, dump values, export certs as PFX (with private key) + PEM + raw base64.\n\n' +
+      '## Key Vault\nTwo-phase recon across every subscription the principal can see.\n\n' +
+      '### Functions\n' +
+      '* **Phase 1 — ARM** — `arm.ListAllSubscriptions` then `arm.ListVaults(armToken, subID)` per subscription. Flags soft-delete + purge-protection. RBAC check via `arm.GetRBACPermissions`.\n' +
+      '* **Phase 2 — Data plane** — `kv.ListSecrets(kvToken, vaultURI)` + `kv.ListCerts(kvToken, vaultURI)`. For vaults where the principal has the data-plane role, dumps values and exports certs as PFX (private key) + PEM + raw base64 to the Output Path.\n\n' +
       '### Severity\n' +
-      '* **Critical** — secrets without expiry on a readable vault (supply-chain blast radius unbounded).\n' +
-      '* **High** — large vault (>20 secrets), everything reachable.\n' +
-      '* **Medium** — expired secrets (config drift; vault looks unmaintained).\n\n' +
-      '### Output\nPFX / PEM / raw secret values write to the `Output Path` directory (server-side, relative to `azprowl.exe`). Default `./KVOutput`.'
+      '* **Critical** — secrets without expiry on a readable vault.\n' +
+      '* **High** — large vault (>20 secrets) where everything is reachable.\n' +
+      '* **Medium** — expired secrets sitting around (vault looks unmaintained).\n\n' +
+      '### Output Path\nServer-side directory (relative to `azprowl.exe` working dir, default `./KVOutput`). Per-vault files:\n' +
+      '* `<vault>-secrets.txt` — name + value + content type + expiry.\n' +
+      '* `<vault>-<cert>-export.pfx` — full cert + private key (sensitive — handle accordingly).\n' +
+      '* `<vault>-<cert>.pem` — PEM-encoded variant.\n' +
+      '* `<vault>-<cert>-raw.b64` — raw base64 for unknown content types.\n\n' +
+      '### Considerations\n' +
+      '* Requires two distinct tokens (ARM + KV data-plane). The recon flow mints both via `auth.ExchangeAndAnnounce` from the active refresh token; cached scope tokens are reused if present.\n' +
+      '* Some vaults disable data-plane access entirely; Phase 2 logs the 403 and continues to the next vault.'
     },
     { key: 'storage', bucket: 'loot', group: 'Azure Resource Manager', title: 'Storage', body:
-      '## Storage\nStorage accounts + containers + blobs. Single unified view: the accounts table is the entry point, each row has a **Browse** button that opens the inline blob browser below.\n\n' +
+      '## Storage\nStorage accounts + containers + blobs. Single unified view: the accounts table is the entry point; each row has a **Browse** button that opens the blob browser cards inline below.\n\n' +
+      '### Functions\n' +
+      '* `arm.ListStorageAccounts(armToken, subID)` per subscription — account properties, public-access flags, HTTPS-only, encryption.\n' +
+      '* `storage.ListContainers(storageToken, account)` — public-access level per container.\n' +
+      '* `storage.ListBlobs(storageToken, account, container, prefix)` — blob name, size, content type, last modified.\n' +
+      '* `storage.GetBlobContent(...)` — text-blob preview proxied through the backend; sensitive-data scanner runs over the content.\n\n' +
       '### Findings flagged\n' +
-      '* **Critical** — public blob access enabled and at least one container is publicly readable.\n' +
-      '* **High** — account-level public access enabled even if no container currently opts in.\n' +
+      '* **Critical** — public blob access enabled AND at least one container is publicly readable (anonymous reads actually work).\n' +
+      '* **High** — account-level public access enabled but no container opts in yet.\n' +
       '* **Medium** — `supportsHttpsTrafficOnly` is false (cleartext credentials in transit).\n\n' +
-      '### Blob browser\nDrill: account → containers → blobs. Text-based blobs preview inline; sensitive-data scanner flags embedded keys / passwords / connection strings / bearer tokens. Any blob is downloadable directly through the browser.'
+      '### Sensitive-data scanner\nRuns over previewed blobs only. Flags: AWS keys, Azure storage keys, bearer tokens, connection strings, private keys (`BEGIN RSA/EC/OPENSSH`), passwords in JSON/YAML config.\n\n' +
+      '### Considerations\n' +
+      '* The Browse action is lazy — clicking it does the container list call right then. Big accounts can take a few seconds.\n' +
+      '* `Enumerate blobs in containers` checkbox is OFF by default. Turning it on causes a `ListBlobs` per container — slow on a large account but populates the per-blob table.'
     },
     { key: 'logicapps', bucket: 'analysis', group: 'Azure Resource Manager', title: 'Logic Apps', body:
-      '## Logic Apps\nLists every Logic App across subscriptions. Per app: trigger details (HTTP / event-driven / public-facing), run history (lazy-loaded on click), per-action input/output inspection — sensitive-data scan flags API keys, passwords, bearer tokens, connection strings, tenant ids, app ids, usernames embedded in action payloads.\n\n' +
+      '## Logic Apps\nLists every Logic App across subscriptions. Per app: trigger config, run history (lazy-loaded on click), per-action input/output with sensitive-data flagging.\n\n' +
+      '### Functions\n' +
+      '* `arm.ListLogicApps(armToken, subID)` per subscription.\n' +
+      '* `arm.GetLogicAppDefinition(armToken, resourceID)` — full workflow definition (triggers, actions, connections, managed identity).\n' +
+      '* `arm.ListWorkflowRuns(armToken, resourceID)` — recent run history with status + duration.\n' +
+      '* `arm.GetRunActions(armToken, runID)` — per-action input + output payloads.\n' +
+      '* `enum.ScanSensitive(payload)` — regex sweep for API keys, passwords, bearer tokens, connection strings, tenant ids, app ids, usernames.\n\n' +
+      '### What to expect\n' +
+      '* Chips per workflow: trigger type, Designer link, Run History link, Public Trigger flag, Managed Identity flag.\n' +
+      '* Click a workflow row → run history table. Click a run → per-action expansion with redacted-by-default payloads. Click an action → reveals the matching findings.\n\n' +
       '### Severity\n' +
       '* **Critical** — public trigger + managed identity (any caller can mint tokens for the assigned identity).\n' +
       '* **High** — managed identity attached.\n' +
-      '* **Medium** — public trigger without identity attachment.'
-    },
-    { key: 'onedrive', bucket: 'loot', group: 'Microsoft Graph', title: 'OneDrive', body:
-      '## OneDrive\nList files the active token can read on the signed-in user\'s drive. Click **View** to preview text-based files inline; **Download** to pull binaries through the proxy.\n\n' +
-      'Combine with a token swap — a Graph-PowerShell or Office-365 client token can read more than a CLI client token, depending on consented scopes.'
-    },
-    { key: 'certauth', bucket: 'persistence', group: 'Workflow', title: 'Cert Auth (PFX)', body:
-      '## Cert Auth (PFX)\nOAuth 2.0 client credentials flow signed with a stolen PFX certificate. Mint an app-registration access token directly without a user identity.\n\n' +
-      '### Inputs\n' +
-      '* **PFX file** — exported app registration cert (private key required).\n' +
-      '* **PFX password** — blank if not protected.\n' +
-      '* **Tenant ID** + **Client ID** — the app registration\'s tenant + appId.\n' +
-      '* **Scope** — pick from preset or supply a custom resource.\n\n' +
-      '### Result\nToken lands in the stored list. **Manual Commands** card below the form shows ready-to-paste `Connect-MgGraph`, `Connect-AzAccount`, and raw REST equivalents.'
-    },
-    { key: 'devlog', bucket: 'composite', group: 'Reference', title: 'Dev Log', body:
-      '## Dev Log\nCaptures every fetch round-trip + nav event + JS error. Ring-buffered to 500 entries, newest on top.\n\n' +
-      'Filter by category — **All** / **Nav** / **API** / **Errors** — or pause logging via the Pause button. Use this when something looks wrong on a recon page; the request / response pair will be sitting right here.'
-    },
-    { key: 'opsec', bucket: 'privesc', group: 'Reference', title: 'OPSEC Notes', body:
-      '## OPSEC Notes\nazprowl is engineered for engagement-time recon, not stealth.\n\n' +
-      '* **Token minting is logged in the directory.** Every refresh-token redemption shows up in Entra sign-in logs. High volume = noisy.\n' +
-      '* **Resource-graph queries are logged in Azure Activity.** Each subscription read is in the activity log.\n' +
-      '* **Key Vault data-plane reads land in vault diagnostic logs** if logging is configured. Most aren\'t.\n' +
-      '* **Storage `listKeys` calls leave Activity Log entries** — highest-signal events. Use sparingly.\n\n' +
-      '### Mitigations\n' +
-      '* Stick to the **developer-client quota tier** for bulk reads.\n' +
-      '* Use **Cert Auth** when a PFX is in hand — app identities draw less correlation than user identities.\n' +
-      '* The **dev log** is your friend — if the directory pushes back (`429` / `ConditionalAccessFailed`), the log shows it immediately.'
+      '* **Medium** — public trigger without identity attachment.\n\n' +
+      '### Considerations\n' +
+      '* Run history calls are gated behind the click; the initial enum just lists workflows. Operators wanting fast first-pass results don\'t pay the run-history cost upfront.'
     },
   ];
 
