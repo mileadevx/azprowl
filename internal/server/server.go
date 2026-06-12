@@ -223,7 +223,7 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 
 	outputPath := req.OutputPath
 	if outputPath == "" {
-		outputPath = "./KVReconOutput"
+		outputPath = "./loot/kv"
 	}
 
 	cfg := kv.Config{
@@ -320,7 +320,7 @@ func handleStorageRun(w http.ResponseWriter, r *http.Request) {
 	}
 	outputPath := req.OutputPath
 	if outputPath == "" {
-		outputPath = "./StorageReconOutput"
+		outputPath = "./loot/storage"
 	}
 	cfg := storage.Config{
 		RefreshToken:       t.RefreshToken,

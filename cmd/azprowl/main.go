@@ -19,7 +19,7 @@ func main() {
 	clientID := flag.String("client-id", "", "Azure AD Application (Client) ID (headless mode)")
 	tenantID := flag.String("tenant-id", "", "Azure AD Tenant ID (headless mode)")
 	vaultName := flag.String("vault-name", "", "Target a specific vault (optional — blank enumerates all)")
-	outputPath := flag.String("output", "./KVReconOutput", "Directory for saved output")
+	outputPath := flag.String("output", "./loot/kv", "Directory for saved output")
 
 	flag.Parse()
 

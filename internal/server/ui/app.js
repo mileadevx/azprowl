@@ -1844,7 +1844,8 @@ var gKVActiveVault = null;  // currently-drilled vault name (string)
   async function startRun() {
     var tokenId    = window.azpToken.getActiveId();
     var vaultName  = document.getElementById('kvVaultName').value.trim();
-    var outputPath = document.getElementById('kvOutputPath').value.trim() || './KVOutput';
+    // Output path is fixed server-side now (./loot/kv); the input is gone.
+    var outputPath = '';
 
     if (!tokenId) {
       toast('No active token — set one on the Tokens page.', 'warn');
@@ -2442,7 +2443,8 @@ function renderKVVaultDrillDown(vaultName) {
     e.preventDefault();
     var tokenId            = window.azpToken.getActiveId();
     var storageAccountName = document.getElementById('storageAccountName').value.trim();
-    var outputPath         = document.getElementById('storageOutputPath').value.trim() || './StorageOutput';
+    // Output path is fixed server-side now (./loot/storage); the input is gone.
+    var outputPath = '';
     var listBlobs          = document.getElementById('storageListBlobs').checked;
 
     if (!tokenId) {
@@ -6336,7 +6338,7 @@ loadTokens();
       '* **Critical** — secrets without expiry on a readable vault.\n' +
       '* **High** — large vault (>20 secrets) where everything is reachable.\n' +
       '* **Medium** — expired secrets sitting around (vault looks unmaintained).\n\n' +
-      '### Output Path\nServer-side directory (relative to `azprowl.exe` working dir, default `./KVOutput`). Per-vault files:\n' +
+      '### Loot output\nAll dump artifacts land server-side under `./loot/kv/` (relative to the `azprowl.exe` working directory). No UI knob for this — the path is fixed so multiple runs deposit into one predictable tree. Per-vault files:\n' +
       '* `<vault>-secrets.txt` — name + value + content type + expiry.\n' +
       '* `<vault>-<cert>-export.pfx` — full cert + private key (sensitive — handle accordingly).\n' +
       '* `<vault>-<cert>.pem` — PEM-encoded variant.\n' +
@@ -6347,6 +6349,7 @@ loadTokens();
     },
     { key: 'storage', bucket: 'loot', group: 'Azure Resource Manager', title: 'Storage', body:
       '## Storage\nStorage accounts + containers + blobs. Single unified view: the accounts table is the entry point; each row has a **Browse** button that opens the blob browser cards inline below.\n\n' +
+      '### Loot output\nServer-side dumps land under `./loot/storage/` (relative to the `azprowl.exe` working directory). Per-account `<account>-storage.txt` summaries plus any blob bodies the operator downloads via the blob browser. Same `./loot/...` tree the Key Vault recon writes into.\n\n' +
       '### Functions\n' +
       '* `arm.ListStorageAccounts(armToken, subID)` per subscription — account properties, public-access flags, HTTPS-only, encryption.\n' +
       '* `storage.ListContainers(storageToken, account)` — public-access level per container.\n' +

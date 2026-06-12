@@ -566,10 +566,6 @@
                 <label>Vault Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional &mdash; blank = all)</span></label>
                 <input type="text" id="kvVaultName" placeholder="my-vault" spellcheck="false">
               </div>
-              <div class="field">
-                <label>Output Path <span class="hint-icon" tabindex="0" title="Server-side directory where azprowl.exe dumps artifacts. Key Vault writes secrets.txt + exports certs (.pfx / .pem / .b64); Storage writes per-account summaries. Resolved relative to the azprowl.exe working directory.">?</span></label>
-                <input type="text" id="kvOutputPath" value="./KVOutput" spellcheck="false">
-              </div>
             </div>
           </form>
         </div>
@@ -696,10 +692,6 @@
               <div class="field">
                 <label>Storage Account Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional filter)</span></label>
                 <input type="text" id="storageAccountName" placeholder="mystorageaccount" spellcheck="false">
-              </div>
-              <div class="field">
-                <label>Output Path <span class="hint-icon" tabindex="0" title="Server-side directory where azprowl.exe dumps artifacts. Key Vault writes secrets.txt + exports certs (.pfx / .pem / .b64); Storage writes per-account summaries. Resolved relative to the azprowl.exe working directory.">?</span></label>
-                <input type="text" id="storageOutputPath" value="./StorageOutput" spellcheck="false">
               </div>
               <div class="field full">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
