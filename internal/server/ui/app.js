@@ -569,6 +569,37 @@ function emptyRow(cols, msg) {
     } catch(_) { return iso; }
   }
 
+  // Page-size cap keeps the sessions table from pushing the stored
+  // tokens / selected-token panels below the fold. Anything beyond
+  // the first PAGE_SIZE rows lives on later pages reachable via the
+  // pager strip injected under the table.
+  var DC_PAGE_SIZE = 5;
+  var dcCurrentPage = 1;
+
+  function renderDcPager(totalRows) {
+    var pager = document.getElementById('dcSessionsPager');
+    if (!pager) return;
+    var totalPages = Math.max(1, Math.ceil(totalRows / DC_PAGE_SIZE));
+    if (totalPages <= 1) { pager.innerHTML = ''; return; }
+    if (dcCurrentPage > totalPages) dcCurrentPage = totalPages;
+    var html = '';
+    for (var p = 1; p <= totalPages; p++) {
+      var on = p === dcCurrentPage ? ' dc-pager-btn-on' : '';
+      html += '<button type="button" class="dc-pager-btn' + on + '" data-dc-page="' + p + '">' + p + '</button>';
+    }
+    pager.innerHTML = html;
+  }
+
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest('.dc-pager-btn');
+    if (!btn) return;
+    var p = parseInt(btn.getAttribute('data-dc-page'), 10);
+    if (!isNaN(p)) {
+      dcCurrentPage = p;
+      refreshSessions();
+    }
+  });
+
   async function refreshSessions() {
     var tbody = document.getElementById('dcSessionsBody');
     if (!tbody) return;
@@ -582,11 +613,20 @@ function emptyRow(cols, msg) {
     }
     if (!rows || rows.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No sessions yet. Start a device code flow above.</td></tr>';
+      renderDcPager(0);
       return;
     }
+    // Slice into the current page window. rows[] is newest-first so
+    // page 1 always shows the most recent sessions.
+    var totalRows = rows.length;
+    var totalPages = Math.max(1, Math.ceil(totalRows / DC_PAGE_SIZE));
+    if (dcCurrentPage > totalPages) dcCurrentPage = totalPages;
+    var startIdx = (dcCurrentPage - 1) * DC_PAGE_SIZE;
+    var pageRows = rows.slice(startIdx, startIdx + DC_PAGE_SIZE);
     var html = '';
-    rows.forEach(function(s, idx) {
-      var seqId = rows.length - idx;
+    pageRows.forEach(function(s, i) {
+      var idx = startIdx + i;
+      var seqId = totalRows - idx;
       var clientName = FOCI_NAMES[s.clientId] || (s.clientId || '').slice(0, 12);
       var status = s.status || 'pending';
       var codeCell = s.userCode
@@ -619,6 +659,7 @@ function emptyRow(cols, msg) {
       '</tr>';
     });
     tbody.innerHTML = html;
+    renderDcPager(totalRows);
   }
 
   window.dcCancelSession = async function(id) {

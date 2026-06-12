@@ -2614,6 +2614,45 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   margin-top: var(--sp-3);
 }
 
+/* Device Code sessions pager — page-number strip under the sessions
+   table. Hidden when total sessions <= page size (5). Keeps the table
+   itself capped at 5 rows so the stored-tokens panels below stay above
+   the fold. */
+.dc-pager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 6px 0 0;
+}
+.dc-pager:empty { display: none; }
+.dc-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 3px 9px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  color: var(--color-fg-dim);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--trans-fast);
+}
+.dc-pager-btn:hover {
+  background: var(--color-bg-3);
+  color: var(--color-fg);
+  border-color: var(--color-border-strong);
+}
+.dc-pager-btn-on,
+.dc-pager-btn-on:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    Device Code form row — form on the left, login-URL panel on the
    right. Mirrors ARK's DeviceCodePanel side-by-side layout. Drops to
