@@ -25,11 +25,19 @@ type Endpoints struct {
 	File  string `json:"file"`
 }
 
+// Encryption mirrors the ARM "properties.encryption" sub-object. Only the
+// fields used by severity grading are captured; the JSON tag round-trips
+// unknown nested data via the embedded raw map on AccountProps.
+type Encryption struct {
+	KeySource string `json:"keySource"`
+}
+
 // AccountProps holds ARM-level storage account properties.
 type AccountProps struct {
-	PrimaryEndpoints      Endpoints `json:"primaryEndpoints"`
-	AllowBlobPublicAccess *bool     `json:"allowBlobPublicAccess"`
-	HTTPSOnly             *bool     `json:"supportsHttpsTrafficOnly"`
+	PrimaryEndpoints      Endpoints   `json:"primaryEndpoints"`
+	AllowBlobPublicAccess *bool       `json:"allowBlobPublicAccess"`
+	HTTPSOnly             *bool       `json:"supportsHttpsTrafficOnly"`
+	Encryption            *Encryption `json:"encryption,omitempty"`
 }
 
 // Account represents an Azure Storage Account.

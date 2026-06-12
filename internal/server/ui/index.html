@@ -779,27 +779,20 @@
       </details>
     </div>
 
-    <!-- ══════════════════════════ BLOB BROWSER ══════════════════════════ -->
+    <!-- ══════════════════════════ STORAGE EXPLORER ══════════════════════════ -->
     <div class="section" id="sec-blobbrowser">
-      <div class="page-title">Storage Explorer</div>
-
-      <!-- Configuration -->
-      <div class="card">
-        <div class="card-header"><h2>Configuration</h2></div>
-        <div class="card-body">
-          <div class="run-bar">
-            <div class="actions">
-              <button class="btn-primary" id="blobEnumBtn">&#9654; Enumerate Storage Accounts</button>
-            </div>
-            <span class="status" id="blobStatus">
-              <span class="spinner"></span><span id="blobStatusText"></span>
-            </span>
-          </div>
-        </div>
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Storage Explorer</span>
+        <button class="btn-primary" id="blobEnumBtn" style="margin-left:auto">&#9654; Enumerate Storage Accounts</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="blobStatus">
+          <span class="spinner"></span><span id="blobStatusText"></span>
+        </span>
       </div>
 
       <!-- Breadcrumb -->
-      <div id="blobBreadcrumb" style="display:none;padding:8px 0;font-size:13px;color:var(--muted);margin-bottom:4px;">
+      <div id="blobBreadcrumb" style="display:none;padding:6px 0 10px;font-size:12px;color:var(--color-fg-dim)">
       </div>
 
       <!-- Storage Accounts table -->
@@ -807,12 +800,15 @@
         <div class="card-header">
           <h2>Storage Accounts</h2>
           <span class="count-badge" id="blobAccountsCount">0</span>
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('storageexplorer','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('storageexplorer','csv')" title="Export as CSV">CSV</button>
         </div>
         <div class="card-body" style="padding:0;">
           <div class="tbl-wrap">
             <table>
               <thead>
-                <tr><th>Name</th><th>Location</th><th>Kind</th><th>Public Blob Access</th><th>Browse</th></tr>
+                <tr><th>Name</th><th>Location</th><th>Kind</th><th>Public</th><th style="width:90px">Severity</th><th style="width:90px">Browse</th></tr>
               </thead>
               <tbody id="blobAccountsTbody"></tbody>
             </table>
@@ -825,15 +821,18 @@
         <div class="card-header">
           <h2 id="blobContainersTitle">Containers</h2>
           <span class="count-badge" id="blobContainersCount">0</span>
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadStorageExplorerView('containers','json')" title="Export containers as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadStorageExplorerView('containers','csv')" title="Export containers as CSV">CSV</button>
         </div>
         <div class="card-body" style="padding:0;">
-          <div id="blobContainersLoading" style="padding:16px;color:var(--muted);display:none;">
+          <div id="blobContainersLoading" style="padding:16px;color:var(--color-fg-dim);display:none;">
             <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading containers…
           </div>
           <div class="tbl-wrap">
             <table>
               <thead>
-                <tr><th>Container</th><th>Public Access</th><th>Last Modified</th><th>Browse</th></tr>
+                <tr><th>Container</th><th>Public Access</th><th>Last Modified</th><th style="width:90px">Severity</th><th style="width:90px">Browse</th></tr>
               </thead>
               <tbody id="blobContainersTbody"></tbody>
             </table>
@@ -846,18 +845,21 @@
         <div class="card-header">
           <h2 id="blobListTitle">Blobs</h2>
           <span class="count-badge" id="blobListCount">0</span>
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadStorageExplorerView('blobs','json')" title="Export blobs as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadStorageExplorerView('blobs','csv')" title="Export blobs as CSV">CSV</button>
         </div>
         <div class="card-body" style="padding:0;">
           <div class="toolbar" style="padding:10px 16px;">
             <input type="search" id="blobSearch" placeholder="Filter blobs…">
           </div>
-          <div id="blobListLoading" style="padding:16px;color:var(--muted);display:none;">
+          <div id="blobListLoading" style="padding:16px;color:var(--color-fg-dim);display:none;">
             <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading blobs…
           </div>
           <div class="tbl-wrap">
             <table>
               <thead>
-                <tr><th>Name</th><th>Size</th><th>Content Type</th><th>Last Modified</th><th>Actions</th></tr>
+                <tr><th>Name</th><th>Size</th><th>Content Type</th><th>Last Modified</th><th style="width:80px">Findings</th><th style="width:120px">Actions</th></tr>
               </thead>
               <tbody id="blobListTbody"></tbody>
             </table>
@@ -869,14 +871,16 @@
       <div class="card" id="blobViewCard" style="display:none;">
         <div class="card-header">
           <h2 id="blobViewTitle">Blob Content</h2>
+          <span style="flex:1"></span>
           <button class="btn-ghost btn-sm" id="blobViewClose">&times; Close</button>
         </div>
         <div class="card-body">
-          <div id="blobViewLoading" style="display:none;padding:16px;color:var(--muted);">
+          <div id="blobViewLoading" style="display:none;padding:16px;color:var(--color-fg-dim);">
             <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading content…
           </div>
-          <div id="blobViewMeta" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
-          <pre id="blobViewContent" style="background:var(--overlay);padding:12px;border-radius:6px;overflow:auto;max-height:600px;font-size:12px;white-space:pre-wrap;word-break:break-all;"></pre>
+          <div id="blobViewMeta" style="font-size:11px;color:var(--color-fg-dim);margin-bottom:8px;"></div>
+          <div id="blobViewFindings" style="display:none;margin-bottom:10px"></div>
+          <pre id="blobViewContent" style="background:var(--color-bg-0);padding:12px;border-radius:6px;overflow:auto;max-height:600px;font-size:12px;white-space:pre-wrap;word-break:break-all;border:1px solid var(--color-border);"></pre>
         </div>
       </div>
     </div>
