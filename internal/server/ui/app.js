@@ -1567,7 +1567,7 @@ var gComputeData = [];
         ' data-row-id="' + esc(r.id || '') + '" data-cat="compute">' +
         '<td>' + sevBubble(sev) + '</td>' +
         '<td><div class="compute-resource-name"><b>' + esc(r.name || '') + '</b>' +
-              '<button type="button" class="compute-copy-btn" title="Copy resource name" ' +
+              '<button type="button" class="btn-ghost btn-sm compute-copy-btn" title="Copy resource name" ' +
               'onclick="event.stopPropagation();copyText(' + esc(nameJson) + ',' + esc(nameJson) + ')">Copy</button>' +
               '</div>' +
               '<div class="compute-resource-type dim small">' + esc(humanType(r.type)) + '</div></td>' +

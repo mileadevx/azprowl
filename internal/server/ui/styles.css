@@ -2569,35 +2569,19 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
    when idle and only assert itself on hover. Used in the Compute
    resource cell; reusable anywhere via window.copyText().
    ═══════════════════════════════════════════════════════════════════ */
-/* Small text "Copy" button — same shape as the Tokens flow's
-   `btn-ghost btn-sm` Copy buttons. Idles at 0.55 opacity so it sits
-   quietly next to a value; brightens + tints blue on hover. */
-.compute-copy-btn,
-.copy-inline-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
+/* Compute Resource cell's Copy button — just a small modifier on
+   .btn-ghost.btn-sm so it sits flush with the bold name. Tones the
+   button down to 0.6 opacity at rest; full opacity on hover. The
+   button itself is already the same shape as the Tokens flow Copy
+   buttons; this only tweaks the inline placement. */
+.compute-copy-btn {
   margin-left: 6px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  color: var(--color-fg-dim);
-  font-size: 10px;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  line-height: 1.4;
-  cursor: pointer;
-  opacity: 0.55;
+  opacity: 0.6;
   vertical-align: middle;
-  transition: all 0.15s ease;
+  font-size: 10px !important;
+  padding: 1px 7px !important;
 }
-.compute-copy-btn:hover,
-.copy-inline-btn:hover {
-  background: rgba(83, 155, 245, 0.15);
-  border-color: rgba(83, 155, 245, 0.4);
-  color: #6cb6ff;
+.compute-copy-btn:hover {
   opacity: 1;
 }
 
@@ -2726,18 +2710,15 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 #sec-storage thead th,
 #sec-logicapps thead th,
 #sec-blobbrowser thead th {
-  padding: 6px 10px;
-  font-size: 11px;
+  padding: 8px 12px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-fg-dim);
-  background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
-  border-bottom: 1px solid rgba(83, 155, 245, 0.25);
+  letter-spacing: 0.08em;
+  color: var(--color-fg-2);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid rgba(83, 155, 245, 0.40);
   text-align: left;
-  position: sticky;
-  top: 0;
-  z-index: 1;
 }
 #sec-entra tbody td,
 #sec-compute tbody td,
@@ -2745,10 +2726,19 @@ tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
 #sec-storage tbody td,
 #sec-logicapps tbody td,
 #sec-blobbrowser tbody td {
-  padding: 5px 10px;
-  line-height: 1.4;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 7px 12px;
+  line-height: 1.45;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   vertical-align: middle;
+  color: var(--color-fg);
+}
+#sec-entra tbody tr:hover td,
+#sec-compute tbody tr:hover td,
+#sec-kv tbody tr:hover td,
+#sec-storage tbody tr:hover td,
+#sec-logicapps tbody tr:hover td,
+#sec-blobbrowser tbody tr:hover td {
+  background: rgba(83, 155, 245, 0.04);
 }
 
 /* Cell typography — bold first-cell, dim secondaries, mono for IDs.
