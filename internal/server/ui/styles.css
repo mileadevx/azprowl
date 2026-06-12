@@ -382,7 +382,10 @@ body {
   width: var(--layout-rail-width);
   background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
   border-right: 1px solid rgba(239, 68, 68, 0.1);
-  padding: var(--sp-5) var(--sp-3);
+  /* Zero horizontal padding so every group head + nav-link + active
+     left rail sits flush against the sidebar's left edge. Replaces the
+     prior pop-over-to-left trickery with a clean left-justified list. */
+  padding: var(--sp-5) 0;
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
@@ -445,34 +448,18 @@ body {
 .nav-link:hover {
   background: rgba(239, 68, 68, 0.10);
   color: #fff;
-  border-left: 3px solid rgba(239, 68, 68, 0.35);
+  border-left-color: rgba(239, 68, 68, 0.35);
 }
 
-/* Active state extends out to the sidebar's true left edge so the rail
-   "pops over" to the gutter, not sitting inside the .shell-nav padding.
-   Implementation: negative margin-left eats the .shell-nav's left
-   padding (sp-3), and padding-left is bumped by the same amount so the
-   icon + text stay in their original column. Net effect: the colored
-   left border + bg gradient touch the rail's outer edge; text doesn't
-   shift.
-
-   Previously the active state sat as a rounded pill INSIDE the rail's
-   padding — user feedback: "selected nav doesnt pop over to left".
-   Nested items below override padding-left further for indentation. */
+/* Active state: same left-edge rail + bg gradient as before, but no
+   margin / padding tricks. With .shell-nav's horizontal padding zeroed,
+   the border-left already sits at the sidebar's true edge. Clean and
+   predictable. */
 .nav-link.active {
   background: linear-gradient(90deg, rgba(239, 68, 68, 0.22), transparent);
   color: #fca5a5;
-  border-left: 3px solid #dc2626;
+  border-left-color: #dc2626;
   font-weight: 600;
-  margin-left: calc(-1 * var(--sp-3));
-  padding-left: calc(var(--sp-5) + var(--sp-3));
-}
-/* hover gets the same edge-touching treatment so the visual is
-   consistent (hover indicator + active indicator land at the same
-   gutter). */
-.nav-link:hover {
-  margin-left: calc(-1 * var(--sp-3));
-  padding-left: calc(var(--sp-5) + var(--sp-3));
 }
 
 /* Items nested under .nav-subgroup-head get extra left padding so they
@@ -484,15 +471,11 @@ body {
    overrides the base `padding:` shorthand. The prior version declared
    .nav-link-nested before .nav-link with single-class specificity, so
    the cascade ate the indentation. */
+/* Nested items in Post-Auth get bumped padding-left so the icon + label
+   visually indent under the sub-group head. No hover/active override —
+   the 3-px rail sits flush at sidebar left = 0 regardless of state. */
 .nav-link.nav-link-nested {
   padding-left: var(--sp-9);
-}
-/* Nested items in active/hover state: same edge-touching shift, but
-   the padding-left compensation has to account for the bigger base
-   indent (sp-9 instead of sp-5). */
-.nav-link.nav-link-nested:hover,
-.nav-link.nav-link-nested.active {
-  padding-left: calc(var(--sp-9) + var(--sp-3));
 }
 
 /* Inline lucide-style icons inside nav-links — color follows nav state. */
