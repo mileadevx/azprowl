@@ -6031,12 +6031,15 @@ window.downloadStorageExplorerView = function(view, format) {
   });
 
   // ── Browse a storage account → load containers ──────────────
+  // Keep the accounts table visible underneath so the operator can pivot
+  // to a different account in a single click. The blob list + viewer
+  // still get hidden — they belong to a deeper drill that doesn't
+  // apply to the newly selected account.
   window.blobBrowseAccount = async function(accountName) {
     var a = gStorageExplorerData.accounts.find(function(x) { return x.name === accountName; });
     if (!a) return;
     currentAccount = { name: a.name, resourceGroup: a.resourceGroup, subscriptionId: a.subscriptionId };
     currentContainer = null; currentPrefix = '';
-    accountsCard.style.display = 'none';
     listCard.style.display = 'none';
     viewCard.style.display = 'none';
     await loadContainers();
@@ -6122,10 +6125,13 @@ window.downloadStorageExplorerView = function(view, format) {
   }
 
   // ── Browse a container → load blobs ─────────────────────────
+  // Same idea as blobBrowseAccount: keep the containers table visible so
+  // the operator can hop between containers without round-tripping
+  // through the breadcrumb. Only the blob viewer hides — it's bound to
+  // a specific blob that no longer applies once the container changes.
   window.blobBrowseContainer = async function(name) {
     currentContainer = name;
     currentPrefix = '';
-    containersCard.style.display = 'none';
     viewCard.style.display = 'none';
     await loadBlobs();
     updateBreadcrumb();
