@@ -1621,10 +1621,10 @@ var gAzureEnumData = [];
   });
 })();
 
-// Per-section accessor for downloadEntra + the entraDetailFor lookup.
-// Keeps Azure Enum's wire-up consistent with Entra without exposing a
-// new top-level surface.
-ENTRA_DATA_ACCESSORS['azureenum'] = function() { return gAzureEnumData || []; };
+// Note: Azure Enum's accessor lives inside the ENTRA_DATA_ACCESSORS
+// object literal below (it has to — `var` only hoists the declaration,
+// not the {} initializer, so assigning here before the literal runs
+// would throw "Cannot set properties of undefined").
 
 // Parallel click delegator scoped to #sec-azureenum. The Entra handler
 // is hardcoded to '#sec-entra tr[data-row-id]'; rather than generalize
@@ -2782,9 +2782,9 @@ var ENTRA_DATA_ACCESSORS = {
   oauthgrants: function() { return gOAuthGrantsData || []; },
   tenantpolicy:function() { return [gTenantPolicyData].filter(Boolean); },
   logicapps:   function() { return gLogicAppsData || []; },
-  storage:function() { return gStorageData || []; },
-  kv:     function() { return gKVData || []; },
-  storage:function() { return gStorageData || []; },
+  storage:     function() { return gStorageData || []; },
+  kv:          function() { return gKVData || []; },
+  azureenum:   function() { return gAzureEnumData || []; },
 };
 
 window.downloadEntra = function(cat, format) {

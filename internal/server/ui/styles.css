@@ -775,12 +775,28 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   border-radius: var(--r-md);
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  height: 460px;
+  /* Dynamic height — fills the remaining viewport. Floor of 320px keeps
+     the panel usable on short windows; max scales with viewport so
+     enumeration runs don't get clipped on tall ones. */
+  min-height: 320px;
+  max-height: calc(100vh - 260px);
+  height: auto;
+  flex: 1;
   line-height: var(--lh-loose);
   overflow-y: auto;
   padding: var(--sp-5) var(--sp-6);
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* Open <details> panes hosting a .log-box should grow to fill the
+   remaining vertical space inside the section so the streaming log
+   feels alive instead of crammed into a 460-px box at the bottom. */
+.section.active details[open] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
 .line       { display: block; }
