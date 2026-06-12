@@ -130,7 +130,7 @@
                       <option value="custom">Custom&hellip;</option>
                     </select>
                     <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
-                      Graph quota note: prefer <strong>Microsoft Graph PowerShell</strong>, <strong>Azure CLI</strong>, or <strong>Azure PowerShell</strong> for bulk enumeration (developer-tool tier, high quota). <strong>Microsoft Office</strong>, <strong>Teams</strong>, <strong>OneDrive Sync</strong>, <strong>Outlook Desktop</strong> share the productivity-app tier and will 429 on parallel queries.
+                      Quota: dev clients (Graph PowerShell · Azure CLI · Azure PowerShell) → high. Productivity clients (Office · Teams · OneDrive Sync · Outlook Desktop) → low, will 429 on bulk.
                     </div>
                   </div>
                   <div class="field" id="dcCustomClientIdField" style="display:none">
@@ -325,7 +325,7 @@
                           <option value="custom">Custom&hellip;</option>
                         </select>
                         <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
-                          Quota note: pick the target client whose Graph quota fits the next set of calls — <strong>Microsoft Graph PowerShell</strong> / <strong>Azure CLI</strong> / <strong>Azure PowerShell</strong> for bulk recon; productivity-app clients (Office / Teams / OneDrive Sync / Outlook Desktop) will 429 fast.
+                          Quota: dev clients high, productivity-app clients (Office · Teams · OneDrive Sync · Outlook Desktop) low.
                         </div>
                       </div>
                       <div class="field full" id="fociCustomClientIdField" style="display:none">
@@ -400,12 +400,12 @@
                     <input type="password" id="tRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
                   </div>
                   <div class="field full">
-                    <label>Client ID <em>*</em></label>
-                    <input type="text" id="tClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
-                  </div>
-                  <div class="field full">
                     <label>Tenant ID <em>*</em></label>
                     <input type="text" id="tTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Client ID <em>*</em></label>
+                    <input type="text" id="tClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
                   </div>
                 </div>
                 <div class="actions">
