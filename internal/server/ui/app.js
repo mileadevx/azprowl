@@ -3420,7 +3420,8 @@ document.addEventListener('azp:token-change', function() {
    times. Cleared only when a new SUCCESSFUL run replaces the snapshot;
    failure paths never write so previous data survives.
    ──────────────────────────────────────────────────────────────────── */
-function makeSectionCache(name, globalNames, bodyIds, summaryElId) {
+function makeSectionCache(name, globalNames, bodyIds, summaryElId, cardIds) {
+  cardIds = cardIds || [];
   function key() {
     var tid = window.azpToken && window.azpToken.getActiveId ? window.azpToken.getActiveId() : '';
     return tid ? 'azp.' + name + '.v1.' + tid : '';
@@ -3429,7 +3430,7 @@ function makeSectionCache(name, globalNames, bodyIds, summaryElId) {
     var k = key();
     if (!k) return;
     try {
-      var snap = { ts: new Date().toISOString(), bodies: {}, data: {}, summary: {} };
+      var snap = { ts: new Date().toISOString(), bodies: {}, data: {}, summary: {}, cards: {} };
       bodyIds.forEach(function(id) {
         var el = document.getElementById(id);
         if (el) snap.bodies[id] = el.innerHTML;
@@ -3442,6 +3443,13 @@ function makeSectionCache(name, globalNames, bodyIds, summaryElId) {
           snap.summary[el.getAttribute('data-cat')] = el.textContent;
         });
       }
+      // Persist visibility of each section card so display:none wrappers
+      // get re-shown on hydrate. Without this, restoring innerHTML into a
+      // hidden card leaves the operator staring at a blank page.
+      cardIds.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) snap.cards[id] = el.style.display || '';
+      });
       localStorage.setItem(k, JSON.stringify(snap));
     } catch (_) {}
   }
@@ -3470,6 +3478,10 @@ function makeSectionCache(name, globalNames, bodyIds, summaryElId) {
         }
       });
     }
+    Object.keys(snap.cards || {}).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = snap.cards[id];
+    });
     return true;
   }
   return { persist: persist, hydrate: hydrate };
@@ -3477,11 +3489,14 @@ function makeSectionCache(name, globalNames, bodyIds, summaryElId) {
 
 window.SECTION_CACHES = {
   compute:   makeSectionCache('compute',   ['gComputeData'],
-                              ['enumTbody'], 'enumSummary'),
+                              ['enumTbody'], 'enumSummary',
+                              ['enumResultsCard']),
   kv:        makeSectionCache('kv',        ['gKVData', 'gKVActiveVault'],
-                              ['kvVaultsBody', 'kvSecretsBody', 'kvCertsBody'], null),
+                              ['kvVaultsBody', 'kvSecretsBody', 'kvCertsBody'], null,
+                              ['kvVaultsCard', 'kvSecretsCard', 'kvCertsCard']),
   storage:   makeSectionCache('storage',   ['gStorageData', 'gStorageContainersByAccount', 'gStorageBlobsByKey'],
-                              ['storageAccountsBody', 'storageContainersBody', 'storageBlobsBody'], null),
+                              ['storageAccountsBody', 'storageContainersBody', 'storageBlobsBody'], null,
+                              ['storageAccountsCard', 'storageContainersCard', 'storageBlobsCard']),
   logicapps: makeSectionCache('logicapps', ['gLogicAppsData'],
                               ['logicappsTbody'], null),
 };
