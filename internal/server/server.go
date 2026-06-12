@@ -233,6 +233,7 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 		VaultName:    req.VaultName,
 		OutputPath:   outputPath,
 		KVAPIVersion: "7.4",
+		SourceLabel:  t.Label,
 	}
 
 	id := newRunID()
@@ -328,6 +329,7 @@ func handleStorageRun(w http.ResponseWriter, r *http.Request) {
 		StorageAccountName: req.StorageAccountName,
 		OutputPath:         outputPath,
 		ListBlobs:          req.ListBlobs,
+		SourceLabel:        t.Label,
 	}
 	id := newRunID()
 	rec := &runRecord{logCh: make(chan string, 512)}

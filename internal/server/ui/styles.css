@@ -2470,6 +2470,146 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
 #sec-blobbrowser #blobBreadcrumb a:hover { text-decoration: underline; }
 
 /* ═══════════════════════════════════════════════════════════════════
+   SLEEK TABLE — universal treatment for any clickable row.
+   ═══════════════════════════════════════════════════════════════════
+   Applied to every <tr data-row-id> (the JS-delegated click target for
+   row expansion) across Entra / Azure Enum / KV / Storage Findings /
+   Logic Apps. Gives the table life so it doesn't read as a wall of
+   gray, and makes the "this is clickable" affordance explicit:
+
+     • subtle base row gradient — depth without paint
+     • crimson left-anchored gradient + 3-px left rail on hover
+     • inner glow on hover so the row feels "lit"
+     • right-side chevron › that brightens + nudges on hover
+     • selected row shows the chevron rotated to ⌄ (down)
+
+   The chevron is a ::after pseudo on the LAST cell, so tables whose
+   last column carries an action button (Storage Explorer's blob
+   tables) are excluded — handled at the bottom of this block. */
+tbody tr[data-row-id] {
+  background-image: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.015));
+  transition: background 0.15s ease, box-shadow 0.18s ease;
+}
+
+tbody tr[data-row-id] td:last-child {
+  position: relative;
+  padding-right: 26px;
+}
+tbody tr[data-row-id] td:last-child::after {
+  content: '\203a';                /* › single right-pointing chevron */
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255, 255, 255, 0.18);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  transition: color 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+
+tbody tr[data-row-id]:hover {
+  background-image: linear-gradient(90deg, rgba(239, 68, 68, 0.12), transparent 75%);
+  box-shadow:
+    inset 3px 0 0 rgba(239, 68, 68, 0.55),
+    inset 0 0 16px rgba(239, 68, 68, 0.06);
+}
+tbody tr[data-row-id]:hover td:last-child::after {
+  color: #fca5a5;
+  transform: translateY(-50%) translateX(3px);
+}
+
+tbody tr[data-row-id].entra-row-selected {
+  background-image: linear-gradient(90deg, rgba(239, 68, 68, 0.18), transparent 80%);
+  box-shadow:
+    inset 3px 0 0 #dc2626,
+    inset 0 0 18px rgba(239, 68, 68, 0.10);
+}
+tbody tr[data-row-id].entra-row-selected td:last-child::after {
+  content: '\2304';                /* ⌄ down chevron */
+  color: #fca5a5;
+  transform: translateY(-50%);
+}
+
+/* Detail row injected after a selected row — don't paint chevron on
+   its phantom last cell. */
+tbody tr.entra-detail-row td:last-child::after { display: none; }
+tbody tr.entra-detail-row td:last-child         { padding-right: 8px; }
+
+/* Storage Explorer tables (blob*Tbody) carry action buttons in the last
+   cell. Suppress the chevron there to avoid visual conflict with the
+   "Browse" / "View" / "Get" buttons. */
+.storage-tab-pane[data-storage-tab-pane="explorer"] tbody tr[data-row-id] td:last-child::after {
+  display: none;
+}
+.storage-tab-pane[data-storage-tab-pane="explorer"] tbody tr[data-row-id] td:last-child {
+  padding-right: 8px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   COPY BUTTON — small inline icon button next to a value the operator
+   would otherwise have to triple-click. Used in the Azure Enum
+   resource cell; the pattern is reusable anywhere via window.copyText().
+   ═══════════════════════════════════════════════════════════════════ */
+.azureenum-copy-btn,
+.copy-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-fg-dim);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: all 0.12s ease;
+}
+.azureenum-copy-btn:hover,
+.copy-inline-btn:hover {
+  background: rgba(239, 68, 68, 0.10);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  transform: translateY(-1px);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   HINT ICON — small ? bubble next to a form label. Hover/focus shows
+   the native browser tooltip with the long-form explanation, so we
+   don't need an extra popover layer. Keyboard-focusable via tabindex.
+   ═══════════════════════════════════════════════════════════════════ */
+.hint-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-fg-dim);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+  cursor: help;
+  vertical-align: middle;
+  transition: all 0.12s ease;
+}
+.hint-icon:hover,
+.hint-icon:focus {
+  background: rgba(239, 68, 68, 0.10);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  outline: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    Azure Enum table — new compact layout:
      Risk (bubble pill) | Resource (name + humanized type) | Findings
    Replaces the 4 numeric Crit/High/Med/Total columns with a single

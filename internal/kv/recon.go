@@ -10,6 +10,7 @@ import (
 	"azprowl/internal/auth"
 	"azprowl/internal/output"
 	"azprowl/internal/sse"
+	"azprowl/internal/store"
 )
 
 // Config holds all parameters for a KV recon run.
@@ -20,6 +21,11 @@ type Config struct {
 	VaultName    string
 	OutputPath   string
 	KVAPIVersion string
+
+	// SourceLabel is the human label of the parent token that spawned
+	// this run. Used when announcing child mints so the persisted
+	// entries read as e.g. "graph-cli → ARM (KV recon)".
+	SourceLabel string
 }
 
 // SecretRow is the structured per-secret record exposed to the UI. The
@@ -148,10 +154,18 @@ func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 
 	sse.Banner(logCh, "PHASE 1 — TOKEN ACQUISITION")
 
+	src := store.TokenEntry{
+		TenantID:     cfg.TenantID,
+		ClientID:     cfg.ClientID,
+		RefreshToken: cfg.RefreshToken,
+		Label:        cfg.SourceLabel,
+	}
+
 	sse.Info(logCh, "Requesting ARM access token (management.azure.com)...")
-	armToken, _, _, err := auth.Exchange(
-		cfg.TenantID, cfg.ClientID, cfg.RefreshToken,
+	armToken, err := auth.ExchangeAndAnnounce(
+		logCh, src,
 		"https://management.azure.com/.default",
+		auth.MintLabel(cfg.SourceLabel, "ARM (KV recon)"),
 	)
 	if err != nil {
 		sse.Fail(logCh, "ARM token failed: %v", err)
@@ -161,9 +175,10 @@ func RunWithResult(cfg Config, logCh chan<- string, res *Result) {
 	sse.OK(logCh, "ARM token acquired. Preview: %s", auth.Preview(armToken))
 
 	sse.Info(logCh, "Requesting Key Vault access token (vault.azure.net)...")
-	kvToken, _, _, err := auth.Exchange(
-		cfg.TenantID, cfg.ClientID, cfg.RefreshToken,
+	kvToken, err := auth.ExchangeAndAnnounce(
+		logCh, src,
 		"https://vault.azure.net/.default",
+		auth.MintLabel(cfg.SourceLabel, "Key Vault data-plane"),
 	)
 	if err != nil {
 		sse.Fail(logCh, "Key Vault token failed: %v", err)

@@ -114,6 +114,56 @@ window.toast = function(message, type) {
   }, 3500);
 };
 
+/* Tiny copy-to-clipboard helper used by inline buttons. Wrapped on
+   window so HTML onclick="copyText(...)" can reach it. */
+window.copyText = function(text, label) {
+  if (!navigator.clipboard) return;
+  navigator.clipboard.writeText(text).then(function() {
+    if (window.toast) {
+      var short = (label || text).length > 40 ? (label || text).slice(0, 40) + '…' : (label || text);
+      window.toast('Copied: ' + short, 'ok');
+    }
+  }).catch(function() {});
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   TOKEN MINT EVENT HANDLER
+   ════════════════════════════════════════════════════════════════════
+   Backend recon flows emit a structured SSE line whenever they trade
+   a refresh token for a scoped access token:
+     [TOKEN_MINTED]|<label>|<scope>|<expires_in_seconds>
+   The auth.ExchangeAndAnnounce helper in internal/auth/announce.go is
+   the single source of this line — it also persists the new token to
+   the bbolt store BEFORE emitting, so refreshTokenSelectors() picks
+   it up on the next /api/tokens fetch.
+
+   This handler is called from each recon's appendLine() before the
+   line is rendered to the log box. Return true if consumed (skip log
+   render), false to render normally. */
+window.handleTokenMinted = function(line) {
+  if (!line || line.indexOf('[TOKEN_MINTED]|') !== 0) return false;
+  var parts = line.split('|');
+  var label = parts[1] || 'minted token';
+  var scope = parts[2] || '';
+  var exp   = parseInt(parts[3], 10) || 0;
+  var scopeShort = scope
+    .replace(/^https?:\/\//, '')
+    .replace('/.default', '')
+    .replace('graph.microsoft.com',  'Graph')
+    .replace('management.azure.com', 'ARM')
+    .replace('vault.azure.net',      'Key Vault')
+    .replace('storage.azure.com',    'Storage');
+  var minutes = exp > 0 ? Math.round(exp / 60) + ' min' : '';
+  if (window.toast) {
+    window.toast('Minted: ' + label + (minutes ? ' — ' + minutes : ''), 'ok');
+  }
+  // Refresh the token strip + Tokens-and-Auth list so the new entry
+  // appears without a page reload. Function is defined later in the
+  // file but hoisted, so the reference works.
+  if (typeof refreshTokenSelectors === 'function') refreshTokenSelectors();
+  return true;
+};
+
 /* ════════════════════════════════════════════════════════════════════
    KEYBOARD NAVIGATION (1-9, 0 for sidebar sections)
    ════════════════════════════════════════════════════════════════════ */
@@ -1528,10 +1578,14 @@ var gAzureEnumData = [];
     rows.forEach(function(r) {
       var sev = window.azureEnumSev(r);
       var rowCls = entraRowCls(sev);
+      var nameJson = JSON.stringify(r.name || '');
       html += '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') +
         ' data-row-id="' + esc(r.id || '') + '" data-cat="azureenum">' +
         '<td>' + sevBubble(sev) + '</td>' +
-        '<td><div class="azureenum-resource-name"><b>' + esc(r.name || '') + '</b></div>' +
+        '<td><div class="azureenum-resource-name"><b>' + esc(r.name || '') + '</b>' +
+              '<button type="button" class="azureenum-copy-btn" title="Copy resource name" ' +
+              'onclick="event.stopPropagation();copyText(' + esc(nameJson) + ',' + esc(nameJson) + ')">⎘</button>' +
+              '</div>' +
               '<div class="azureenum-resource-type dim small">' + esc(humanType(r.type)) + '</div></td>' +
         '<td class="azureenum-findings-cell">' + findingsCell(r) + '</td>' +
         '</tr>';
@@ -1560,6 +1614,7 @@ var gAzureEnumData = [];
 
   var inResults = false;
   function appendLine(text) {
+    if (window.handleTokenMinted && window.handleTokenMinted(text)) return;
     if (text === '___ENUM_RESULTS_START___') {
       inResults = true;
       gAzureEnumData = [];
@@ -1774,6 +1829,7 @@ var gKVActiveVault = null;  // currently-drilled vault name (string)
   }
 
   function appendLine(text) {
+    if (window.handleTokenMinted && window.handleTokenMinted(text)) return;
     lineCount++;
     var span = document.createElement('span');
     span.className   = 'line ' + classifyLine(text);
@@ -2149,6 +2205,7 @@ function renderKVVaultDrillDown(vaultName) {
   }
 
   function appendLine(text) {
+    if (window.handleTokenMinted && window.handleTokenMinted(text)) return;
     lineCount++;
     var span = document.createElement('span');
     span.className   = 'line ' + classifyLine(text);

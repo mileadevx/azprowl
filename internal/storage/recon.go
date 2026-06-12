@@ -9,6 +9,7 @@ import (
 	"azprowl/internal/auth"
 	"azprowl/internal/output"
 	"azprowl/internal/sse"
+	"azprowl/internal/store"
 )
 
 // Config holds all parameters for a Storage enumeration run.
@@ -19,6 +20,11 @@ type Config struct {
 	StorageAccountName string
 	OutputPath         string
 	ListBlobs          bool
+
+	// SourceLabel is the human label of the parent token that spawned
+	// this run. Used when announcing child mints so the persisted
+	// entries read as e.g. "graph-cli → ARM (Storage recon)".
+	SourceLabel string
 }
 
 // Run orchestrates Azure Storage enumeration end-to-end.
@@ -26,10 +32,18 @@ func Run(cfg Config, logCh chan<- string) {
 
 	sse.Banner(logCh, "PHASE 1 — TOKEN ACQUISITION")
 
+	src := store.TokenEntry{
+		TenantID:     cfg.TenantID,
+		ClientID:     cfg.ClientID,
+		RefreshToken: cfg.RefreshToken,
+		Label:        cfg.SourceLabel,
+	}
+
 	sse.Info(logCh, "Requesting ARM access token (management.azure.com)...")
-	armToken, _, _, err := auth.Exchange(
-		cfg.TenantID, cfg.ClientID, cfg.RefreshToken,
+	armToken, err := auth.ExchangeAndAnnounce(
+		logCh, src,
 		"https://management.azure.com/.default",
+		auth.MintLabel(cfg.SourceLabel, "ARM (Storage recon)"),
 	)
 	if err != nil {
 		sse.Fail(logCh, "ARM token failed: %v", err)
@@ -38,9 +52,10 @@ func Run(cfg Config, logCh chan<- string) {
 	sse.OK(logCh, "ARM token acquired. Preview: %s", auth.Preview(armToken))
 
 	sse.Info(logCh, "Requesting Storage access token (storage.azure.com)...")
-	storageToken, _, _, err := auth.Exchange(
-		cfg.TenantID, cfg.ClientID, cfg.RefreshToken,
+	storageToken, err := auth.ExchangeAndAnnounce(
+		logCh, src,
 		"https://storage.azure.com/.default",
+		auth.MintLabel(cfg.SourceLabel, "Storage data-plane"),
 	)
 	if err != nil {
 		sse.Fail(logCh, "Storage token failed: %v", err)
