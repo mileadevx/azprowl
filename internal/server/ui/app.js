@@ -126,15 +126,17 @@ window.copyText = function(text, label) {
   }).catch(function() {});
 };
 
-/* Wire the Device Code URL panel's per-row Copy buttons via event
-   delegation. The link itself stays clickable (target=_blank), the
-   Copy button writes the URL to the clipboard + flashes a toast. */
+/* Reusable .copy-icon-btn handler — drop a <button class="copy-icon-btn"
+   data-copy="<text>">⧉</button> anywhere in the markup and the value
+   in data-copy lands on the clipboard + toasts the user. Used for the
+   Device Login URLs panel; available to any other inline value worth
+   copying. */
 document.addEventListener('click', function(e) {
-  var btn = e.target.closest('.dc-url-copy');
+  var btn = e.target.closest('.copy-icon-btn');
   if (!btn) return;
   e.preventDefault();
-  var url = btn.getAttribute('data-url') || '';
-  if (url) window.copyText(url, url);
+  var val = btn.getAttribute('data-copy') || '';
+  if (val) window.copyText(val, val);
 });
 
 /* ════════════════════════════════════════════════════════════════════

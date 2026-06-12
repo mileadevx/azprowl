@@ -196,17 +196,29 @@
                 </div>
               </form>
 
-              <!-- Device-login URLs — clickable pill chips, one per
-                   URL. Operator hands one of these to a target. The
-                   chip itself opens the URL in a new tab; no separate
-                   copy button needed. -->
+              <!-- Device-login URLs — mirrors ARK DeviceCodePanel.tsx.
+                   Each row: `.copy-icon-btn` (reusable ⧉ button) + the
+                   full URL as a clickable link that opens in a new
+                   tab (azprowl-specific — ARK's URL was static text). -->
               <aside class="dc-urls-panel">
                 <div class="dc-urls-label">Device Login URLs</div>
                 <div class="dc-urls-list">
-                  <a class="dc-url-bubble mono" href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer">https://microsoft.com/devicelogin</a>
-                  <a class="dc-url-bubble mono" href="https://aka.ms/devicelogin" target="_blank" rel="noopener noreferrer">https://aka.ms/devicelogin</a>
-                  <a class="dc-url-bubble mono" href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoftonline.com/common/oauth2/deviceauth</a>
-                  <a class="dc-url-bubble mono" href="https://login.microsoft.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoft.com/common/oauth2/deviceauth</a>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://login.microsoftonline.com/common/oauth2/deviceauth" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoftonline.com/common/oauth2/deviceauth</a>
+                  </div>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://login.microsoft.com/common/oauth2/deviceauth" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://login.microsoft.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoft.com/common/oauth2/deviceauth</a>
+                  </div>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://microsoft.com/devicelogin" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer">https://microsoft.com/devicelogin</a>
+                  </div>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://aka.ms/devicelogin" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://aka.ms/devicelogin" target="_blank" rel="noopener noreferrer">https://aka.ms/devicelogin</a>
+                  </div>
                 </div>
               </aside>
               </div><!-- /dc-form-row -->

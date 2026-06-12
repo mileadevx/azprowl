@@ -2688,36 +2688,64 @@ tr.risk-disabled td { opacity: 0.55; font-style: italic; }
   border-bottom: 1px dashed var(--color-border);
 }
 
-/* Vertical list of pill-shaped chips, each one a clickable link to
-   the full URL. word-break: break-all keeps long URLs visible inside
-   the chip instead of truncating or overflowing the panel. */
+/* Vertical list of URL rows. Each row: a small ⧉ copy button at left
+   followed by the full URL as a clickable link. Mirrors ARK
+   DeviceCodePanel.tsx's .dc-urls block layout. */
 .dc-urls-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
-.dc-url-bubble {
-  display: block;
-  padding: 5px 10px;
-  background: var(--color-bg-0);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+.dc-url-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+.dc-url-text {
+  flex: 1;
+  min-width: 0;
   color: var(--color-accent);
   font-family: var(--font-mono);
   font-size: 11px;
-  line-height: 1.35;
-  text-decoration: none;
+  line-height: 1.4;
   word-break: break-all;
   overflow-wrap: anywhere;
-  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast), box-shadow var(--trans-fast);
+  text-decoration: none;
+  transition: color var(--trans-fast), text-decoration var(--trans-fast);
 }
-.dc-url-bubble:hover {
+.dc-url-text:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+/* Reusable ⧉ copy button. Drop one of these next to any value with
+   data-copy="<text>" — the global delegated handler picks it up,
+   writes the value to the clipboard, fires a toast. Minimal chrome
+   so it doesn't compete with the value it's copying. */
+.copy-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: var(--color-fg-dim);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+.copy-icon-btn:hover {
   background: var(--color-accent-bg);
   border-color: var(--color-accent);
-  color: var(--color-accent-hover);
-  box-shadow: 0 0 8px rgba(92, 200, 255, 0.25);
-  text-decoration: none;
+  color: var(--color-accent);
 }
+.copy-icon-btn:active { transform: translateY(1px); }
 
 /* ═══════════════════════════════════════════════════════════════════
    COMPUTE Resource cell — copy button (mirrors .dc-url-chip)
