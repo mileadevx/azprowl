@@ -1,0 +1,2784 @@
+/* azprowl styles — consumes design tokens from tokens.css.
+   Layout: header → identity strip (D2) → app(sidebar + content).
+
+   ───────────────────────────────────────────────────────────────────
+   Color ramp — primary cyan/blue accent, nav-only crimson
+   ───────────────────────────────────────────────────────────────────
+   Everything outside the .shell-nav / .nav-link / .nav-divider rules
+   wears the same cyan/blue ramp:
+       rgba(59, 130, 246, X)  = primary blue   (hex 3b 82 f6)
+       rgba(92, 200, 255, X)  = primary cyan   (hex 5c c8 ff)
+       solid hex 3b82f6, 2563eb, 5cc8ff scattered through accent rules
+   The nav alone keeps the AzProwl crimson ramp so the rail visibly
+   carries the brand mark down:
+       rgba(220,  38,  38, X) = red-600 deeper (hex dc 26 26)
+       rgba(92, 200, 255, X) = red-300 highlight (hex fc a5 a5)
+   Full-crimson revert path (in case the rest of the UI should match
+   the rail again):
+     1. tokens.css: swap --color-accent / -hover / -deep / -bg /
+        --shadow-glow over to the crimson values in the comments there.
+     2. Here, swap each rgba(59, 130, 246, X)  → rgba(220, 38, 38, X).
+     3. Here, swap each rgba(92, 200, 255, X) → rgba(252, 165, 165, X).
+     4. Hex 3b82f6 → dc2626, 2563eb → b91c1c, 5cc8ff → fca5a5.
+   Note: when re-running step 4, the .bar-action-danger Exit button uses
+   #6cb6ff as a *semantic* red-300, not as the brand highlight — leave
+   it as #6cb6ff on revert too.
+   Semantic colors (--color-ok / -warn / -danger / -info, dc-st-* pills,
+   badge-green / -yellow / -red, line-info) intentionally stay where
+   they are — those are status colors, not brand colors.
+   ─────────────────────────────────────────────────────────────────── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg-0);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ───── Scrollbars ───── */
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: var(--scroll-track); }
+*::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: var(--r-md); }
+*::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+
+/* ───── Header (meta-strip) ───── */
+.meta-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: 0 var(--sp-5);
+  height: var(--layout-meta-height);
+  background: linear-gradient(180deg, var(--color-bg-1), var(--color-bg-0));
+  border-bottom: 1px solid rgba(59, 130, 246, 0.2);
+  flex-shrink: 0;
+}
+
+.meta-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  flex-shrink: 0;
+}
+
+.meta-mark {
+  color: #ef4444;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  font-size: var(--fs-lg);
+  font-family: var(--font-sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 0 8px rgba(83, 155, 245, 0.4);
+}
+
+/* AzProwl brand title — flowing highlight that sweeps left to right.
+   Wide horizontal gradient (300% of the element) parked off-screen to
+   the left at animation start; over 5 s it slides the gradient
+   rightward so the bright white band passes through the text from
+   left edge to right edge. background-clip: text means only the
+   letterforms get painted, leaving the surrounding area transparent. */
+.meta-mark-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  background: linear-gradient(
+    90deg,
+    #316dca 0%,
+    #316dca 35%,
+    #ffffff 50%,
+    #6cb6ff 65%,
+    #316dca 100%
+  );
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+  animation: brand-flow 5s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(83, 155, 245, 0.35));
+}
+
+@keyframes brand-flow {
+  0%   { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+.meta-tagline {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+.meta-right {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.bar-action {
+  padding: 0.45rem 0.8rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 5px;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.15s ease;
+}
+
+.bar-action:hover {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.5);
+  color: #5cc8ff;
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.15);
+}
+
+.bar-action-danger {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.bar-action-danger:hover {
+  background: rgba(248, 113, 113, 0.22);
+  box-shadow: 0 0 12px rgba(248, 113, 113, 0.30);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+/* ───── Identity bar  ───── */
+.identity-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1.2rem;
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-border);
+  min-height: 3.2rem;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.identity-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--color-fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* The active token tab — same shape as .identity-tab.identity-tab-on:
+   linear-gradient blue tint, 1.5px #3b82f6 border, glowing box-shadow. */
+.identity-card {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(59, 130, 246, 0.06));
+  border: 1.5px solid #3b82f6;
+  border-bottom-color: #2563eb;
+  border-radius: 6px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 0 16px rgba(59, 130, 246, 0.25),
+              inset 0 0 12px rgba(59, 130, 246, 0.08);
+}
+
+.identity-card:hover {
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.35),
+              inset 0 0 12px rgba(59, 130, 246, 0.08);
+}
+
+/* No-active state: same shape, neutral colors, no glow. */
+.identity-card.empty {
+  background: var(--color-bg-2);
+  border: 1.5px solid var(--color-border);
+  color: var(--color-fg-dim);
+  font-weight: 400;
+  box-shadow: none;
+  font-style: italic;
+}
+
+.identity-card.empty:hover {
+  background: var(--color-bg-3);
+  border-color: rgba(92, 200, 255, 0.3);
+  box-shadow: none;
+}
+
+/* Expiring: amber tint, gentle pulse. */
+.identity-card.expiring {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.06));
+  border-color: var(--color-warn);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25),
+              inset 0 0 10px rgba(245, 158, 11, 0.08);
+}
+
+/* Expired or <10 min remaining: red pulse (pulse-urgent animation). */
+.identity-card.expired {
+  animation: pulse-urgent 2s ease-in-out infinite;
+  border-color: #ff5c5c;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 92, 92, 0.18), rgba(255, 92, 92, 0.06));
+}
+
+@keyframes pulse-urgent {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 92, 92, 0.0),
+                inset 0 0 12px rgba(255, 92, 92, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(255, 92, 92, 0.45),
+                inset 0 0 12px rgba(255, 92, 92, 0.12);
+  }
+}
+
+/* Prominent countdown chip in the identity strip — ticks every second
+   so the operator sees the token draining in real time. Accent-tinted
+   normally, warn-tinted under 10 min, danger + pulse when expired. */
+.identity-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--r-sm);
+  white-space: nowrap;
+}
+.identity-countdown::before {
+  content: "⏱";
+  font-size: 11px;
+  opacity: 0.8;
+}
+.identity-countdown.expiring {
+  background: var(--color-warn-bg);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+}
+.identity-countdown.expired {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  animation: pulse-urgent 2s ease-in-out infinite;
+}
+
+/* Refresh button in the identity strip. Inline-flex with the countdown
+   so they read as a paired widget. Hover lifts to the accent ramp. */
+.identity-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+.identity-refresh-btn:hover:not(:disabled) {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.identity-refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.identity-meta {
+  font-size: var(--fs-xs);
+  color: var(--color-fg-dim);
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+
+/* "Set Active" / "Active" text button on Tokens list rows. Replaced the
+   earlier ☆/★ star — the icon read as ambiguous. The button now states
+   intent in plain text: ghost-styled until clicked, accent-colored once
+   the token is the global active (click again to clear). */
+.token-active-btn {
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast), box-shadow var(--trans-fast);
+  white-space: nowrap;
+}
+
+.token-active-btn:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.2);
+}
+
+.token-active-btn-on {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.25);
+}
+
+.token-active-btn-on:hover {
+  background: var(--color-bg-3);
+  border-color: var(--color-fg-dim);
+  color: var(--color-fg-dim);
+  box-shadow: none;
+}
+
+/* ───── App shell ───── */
+.app {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  height: calc(100vh - var(--layout-meta-height) - var(--layout-identity-bar));
+}
+
+/* ───── Sidebar .shell-nav 1:1 in structure / sizing /
+   spacing. Crimson accent (#ef4444 → #1d4ed8) keeps azprowl's brand
+   identity while every padding / font-size / border-radius / gap
+   matches the reference spec. Groups are collapsible (HTML wrapper .nav-group
+   + .nav-group-body); state lives in localStorage via initNavGroups().
+
+   Sizing constants (all from --sp-N tokens):
+     • container vertical padding = sp-5 (12px)
+     • container horizontal padding = sp-3 (6px)
+     • group/subgroup head padding = sp-3 sp-5 / sp-2 sp-5
+     • nav-link padding = sp-4 sp-5 (8px / 12px)
+     • nested nav-link padding-left = sp-7 (24px)
+     • flex gap between siblings = sp-2 (4px); inside body = sp-1 (2px)
+     • border-radius for hover/active = var(--r-md)
+   No bespoke per-element overrides outside this block. */
+.shell-nav {
+  width: var(--layout-rail-width);
+  background: linear-gradient(180deg, var(--color-bg-1) 0%, var(--color-bg-0) 100%);
+  border-right: 1px solid rgba(83, 155, 245, 0.1);
+  padding: var(--sp-5) var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+/* ── Collapsible group wrappers ── */
+.nav-group,
+.nav-subgroup {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Group head (top-level: Auth / Post-Auth / Meta) ──
+   Caret is moved to the LEFT of the head text via .nav-group-caret's
+   `order: -1` rule below — HTML kept "text first, caret second" for
+   accessibility (screen readers announce the label before the toggle
+   state) while flex reordering puts the chevron at the leading edge. */
+.nav-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--sp-3) var(--sp-5);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+.nav-group-head:hover {
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.14), transparent 80%);
+  color: #6cb6ff;
+}
+
+/* ── Sub-group head (Post-Auth > Microsoft Graph / Azure Resource Manager) ── */
+.nav-subgroup-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-5);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--color-fg-dim);
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  margin-top: var(--sp-3);
+}
+.nav-subgroup-head:hover {
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.10), transparent 80%);
+  color: #6cb6ff;
+  opacity: 1;
+}
+.nav-group-body > .nav-subgroup:first-child > .nav-subgroup-head { margin-top: 0; }
+
+/* ── Group body — child nav-links live here. Collapsed when the parent
+   .nav-group or .nav-subgroup lacks the *-open class. ── */
+.nav-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+.nav-group:not(.nav-group-open) > .nav-group-body,
+.nav-subgroup:not(.nav-subgroup-open) > .nav-group-body {
+  display: none;
+}
+
+/* ── Caret (▾ open / ▸ closed). JS swaps the character text content.
+   `order: -1` pulls it to the leading edge of the flex row so it sits
+   to the LEFT of the head's text — even though the underlying HTML
+   has the text first (which keeps the markup readable + accessible). */
+.nav-group-caret {
+  order: -1;
+  font-size: 10px;
+  opacity: 0.7;
+  margin-right: var(--sp-3);
+  flex-shrink: 0;
+  transition: opacity 0.15s ease;
+  width: 10px;
+  text-align: center;
+}
+.nav-group-head:hover .nav-group-caret,
+.nav-subgroup-head:hover .nav-group-caret { opacity: 1; }
+
+/* ── Nav link (clickable section selector) ── */
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  transition: all 0.15s ease;
+  text-decoration: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-radius: var(--r-md);
+  border-left: 3px solid transparent;
+  user-select: none;
+}
+
+/* Hover + active states use a left-anchored gradient so the highlight
+   visibly "comes from" the left edge rather than filling the row — the
+   crimson rail then reads as the natural continuation of that gradient.
+   Active = brighter rail + heavier gradient so it persists as a stronger
+   left-side indicator. */
+.nav-link:hover {
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.14), transparent 80%);
+  color: #fff;
+  border-left-color: rgba(83, 155, 245, 0.45);
+}
+
+.nav-link.active {
+  background: linear-gradient(90deg, rgba(83, 155, 245, 0.26), transparent 85%);
+  color: #6cb6ff;
+  border-left-color: #316dca;
+  font-weight: 600;
+  box-shadow: inset 0 0 12px rgba(83, 155, 245, 0.08);
+}
+
+/* Nested items (inside .nav-subgroup): deeper indent so the icon sits
+   under the subgroup head's text but past the parent group head's text. */
+.nav-link.nav-link-nested {
+  padding-left: var(--sp-7);
+}
+
+/* Inline lucide-style icons inside nav-links — color follows nav state. */
+.nav-link svg {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.5);
+  transition: color 0.15s ease;
+}
+.nav-link:hover svg { color: rgba(108, 182, 255, 0.85); }
+.nav-link.active svg { color: #6cb6ff; }
+
+/* Section separators — solid crimson hairline + soft glow so groups are
+   visibly distinct without competing with the active-link highlight. */
+.nav-divider {
+  height: 0;
+  border: none;
+  border-top: 1px solid rgba(83, 155, 245, 0.4);
+  margin: var(--sp-5) var(--sp-3);
+  box-shadow: 0 0 6px rgba(83, 155, 245, 0.2);
+}
+
+/* ───── Content area ─────
+   min-width: 0 is the critical declaration here. Without it, a flex
+   child's min-width defaults to `auto` = its content's min-content
+   width. If any descendant has wide intrinsic content (long pre
+   blocks, long inputs with min-content > available width, etc.) the
+   .content area grows past its `flex: 1` allocation, .app's
+   overflow: hidden silently clips the right edge, and every card on
+   that page appears cut off. */
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--sp-7);
+  display: flex;
+  flex-direction: column;
+}
+.section { display: none; flex: 1; min-width: 0; min-height: 0; }
+.section.active { display: flex; flex-direction: column; }
+
+/* Cards (and any direct child of an active section) must not flex-shrink
+   when their total content exceeds the section's height. Without this,
+   a flex column section pinches every card to fit the viewport — and
+   .card { overflow: hidden } silently clips the bottom of any card
+   that lost the shrink battle. That was the source of the cert auth
+   "everything past Tenant ID is cut off" bug. With flex-shrink: 0 the
+   cards keep their natural height; .content's overflow-y: auto then
+   handles the vertical scroll when the stack exceeds the viewport. */
+.section.active > * {
+  flex-shrink: 0;
+}
+
+.page-title {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  margin-bottom: var(--sp-6);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  color: var(--color-fg);
+}
+
+/* ───── Cards ───── */
+.card {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  margin-bottom: var(--sp-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  padding: var(--sp-5) var(--sp-6);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-bg-2);
+}
+
+.card-header h2 {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-fg-2);
+}
+
+.card-body {
+  padding: var(--sp-6);
+  min-width: 0;
+  /* Children of .card-body that try to grow past the card's width
+     (e.g. long <pre> blocks, big input fields) get clipped here
+     before .card's overflow: hidden chops them, which keeps the
+     visual boundary consistent. */
+  overflow-x: hidden;
+}
+
+/* ───── Forms ───── */
+.form-grid {
+  display: grid;
+  /* minmax(0, 1fr) — without the explicit 0 minimum, grid columns refuse
+     to shrink below their content's min-width, which means inputs with
+     long placeholders push the form wider than the card. Combined with
+     .card { overflow: hidden } this clips the right edge of every form
+     on Cert Auth, Tokens, and FOCI. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.field { display: flex; flex-direction: column; gap: var(--sp-3); }
+.field.full { grid-column: 1 / -1; }
+
+label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--color-fg-2);
+}
+
+label em {
+  font-style: normal;
+  color: var(--color-danger);
+}
+
+input, select, textarea {
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  color: var(--color-fg);
+  font-size: var(--fs-sm);
+  font-family: inherit;
+  padding: var(--sp-3) var(--sp-5);
+  transition: border-color var(--trans-fast);
+  width: 100%;
+}
+
+input[type="password"], input[data-mono], .mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+input::placeholder { color: var(--color-fg-dim); }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--color-border-focus);
+  box-shadow: var(--shadow-glow);
+}
+
+select option {
+  background: var(--color-bg-2);
+  color: var(--color-fg);
+}
+
+/* ───── Buttons ───── */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-top: var(--sp-5);
+  flex-wrap: wrap;
+}
+
+button {
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  font-family: inherit;
+  padding: var(--sp-3) var(--sp-6);
+  transition: opacity var(--trans-fast), background var(--trans-fast),
+              border-color var(--trans-fast);
+  white-space: nowrap;
+}
+
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+.btn-primary:active:not(:disabled) {
+  background: var(--color-accent-deep);
+  border-color: var(--color-accent-deep);
+}
+
+.btn-ghost {
+  background: var(--color-bg-2);
+  border-color: var(--color-border);
+  color: var(--color-fg);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-bg-3);
+  border-color: var(--color-border-strong);
+}
+
+.btn-danger {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+.btn-sm { padding: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); }
+
+/* ───── Status badges ───── */
+.status {
+  display: none;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  padding: var(--sp-2) var(--sp-5);
+  border-radius: 999px;
+}
+
+.status.show { display: inline-flex; }
+
+.status.running {
+  background: var(--color-accent-bg);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+}
+
+.status.done {
+  background: var(--color-ok-bg);
+  border: 1px solid var(--color-ok);
+  color: var(--color-ok);
+}
+
+.status.error {
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--color-accent-bg);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+  /* Default hidden — only the .status.running variant unhides it. Before
+     this, the spinner spun whenever its parent .status was visible OR
+     even when invisible (animation keeps running), and on page reload
+     the entraStatus spinner stayed visible until showStatus fired. */
+  display: none;
+}
+.status.running .spinner { display: inline-block; }
+
+/* ───── Log panel ───── */
+.log-meta { font-size: var(--fs-sm); color: var(--color-fg-dim); }
+
+.log-box {
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  /* Dynamic height — fills the remaining viewport. Floor of 320px keeps
+     the panel usable on short windows; max scales with viewport so
+     enumeration runs don't get clipped on tall ones. */
+  min-height: 320px;
+  max-height: calc(100vh - 260px);
+  height: auto;
+  flex: 1;
+  line-height: var(--lh-loose);
+  overflow-y: auto;
+  padding: var(--sp-5) var(--sp-6);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Open <details> panes hosting a .log-box should grow to fill the
+   remaining vertical space inside the section so the streaming log
+   feels alive instead of crammed into a 460-px box at the bottom. */
+.section.active details[open] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.line       { display: block; }
+.line-ok    { color: var(--color-ok); }
+.line-fail  { color: var(--color-danger); }
+.line-warn  { color: var(--color-warn); }
+.line-info  { color: var(--color-info); }
+.line-banner{ color: var(--color-fg-dim); }
+.line-sep   { color: var(--color-border); }
+.line-plain { color: var(--color-fg-2); }
+
+/* ───── Toolbar (search above tables) ───── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
+  flex-wrap: wrap;
+}
+
+.toolbar input[type="search"] {
+  width: 240px;
+  padding: var(--sp-2) var(--sp-5);
+  font-size: var(--fs-sm);
+}
+
+/* Inline checkbox-label combo used inside a .toolbar (e.g. the Compute
+   "Hide low-risk" toggle). Renders the checkbox + its text on one
+   baseline so it sits in the toolbar's flex row alongside the search
+   input and the export buttons instead of growing taller than its
+   neighbours and forcing a wrap. */
+.toolbar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.toolbar-check input[type="checkbox"] {
+  margin: 0;
+}
+
+.count-badge {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  padding: 2px var(--sp-4);
+  border-radius: 999px;
+  margin-left: auto;
+}
+
+/* ───── Tables ───── */
+.tbl-wrap {
+  overflow-x: auto;
+  border-radius: var(--r-md);
+  border: 1px solid var(--color-border);
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+th {
+  background: var(--color-bg-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-fg-dim);
+  padding: var(--sp-4) var(--sp-5);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+td {
+  padding: var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--fs-sm);
+  vertical-align: top;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--color-bg-2); }
+
+.empty-row td {
+  color: var(--color-fg-dim);
+  text-align: center;
+  font-style: italic;
+  padding: var(--sp-7);
+}
+
+.badge {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  padding: 1px var(--sp-4);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-green  { background: var(--color-ok-bg);     border: 1px solid var(--color-ok);     color: var(--color-ok); }
+.badge-red    { background: var(--color-danger-bg); border: 1px solid var(--color-danger); color: var(--color-danger); }
+.badge-yellow { background: var(--color-warn-bg);   border: 1px solid var(--color-warn);   color: var(--color-warn); }
+.badge-gray   { background: var(--color-bg-3);      border: 1px solid var(--color-border); color: var(--color-fg-2); }
+.badge-blue   { background: var(--color-accent-bg); border: 1px solid var(--color-accent); color: var(--color-accent); }
+
+a.tbl-link { color: var(--color-accent); text-decoration: none; }
+a.tbl-link:hover { text-decoration: underline; }
+
+/* ───── Tabs (used in JWT inspector) ───── */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--sp-5);
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-fg-dim);
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  padding: var(--sp-4) var(--sp-6);
+  margin-bottom: -1px;
+  transition: color var(--trans-fast), border-color var(--trans-fast);
+}
+
+.tab-btn:hover { color: var(--color-fg); }
+
+.tab-btn.active {
+  color: var(--color-fg);
+  border-bottom-color: var(--color-accent);
+}
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.jwt-box {
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-loose);
+  max-height: 420px;
+  overflow: auto;
+  padding: var(--sp-5) var(--sp-6);
+  white-space: pre-wrap;
+  color: var(--color-fg);
+}
+
+/* ───── Service function tabs  ───── */
+.sv-fn-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 16px;
+  flex-wrap: wrap;
+}
+
+.sv-ftab {
+  padding: 4px 10px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  font-size: var(--fs-xs);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+
+.sv-ftab:hover {
+  background: var(--color-bg-3);
+  color: var(--color-fg);
+}
+
+.sv-ftab-on {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: var(--fw-bold);
+  box-shadow: 0 0 6px rgba(92, 200, 255, 0.15);
+}
+
+.sv-ftab-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  background: var(--color-bg-1);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--color-fg-dim);
+}
+
+.entra-tab-pane { display: none; }
+.entra-tab-pane.active { display: block; }
+
+/* standard status dot for the Users table. Green = enabled & active,
+   orange = enabled but no sign-in for >=90 days, red = disabled. */
+.entra-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.entra-dot-ok          { background: #57ab5a; box-shadow: 0 0 6px rgba(87, 171, 90, 0.5); }
+.entra-dot-warn        { background: #c69026; box-shadow: 0 0 6px rgba(198, 144, 38, 0.5); }
+.entra-dot-off-strong  { background: #e5534b; box-shadow: 0 0 6px rgba(229, 83, 75, 0.5); }
+.entra-dot-unknown     { background: #444c56; }
+
+.entra-users-table .mono { font-family: var(--font-mono); font-size: 12px; }
+.entra-users-table td.dim { color: var(--color-fg-dim); }
+.entra-users-table .small { font-size: 11px; }
+
+/* Risk tints — REMOVED. The earlier global td-level paint here ignored
+   the later "remove all row highlighting" pass because it set
+   background on td (specificity 0,1,2) while the neutralisation set
+   background on tr (any specificity), so the cell-level paint still
+   won. Severity is carried by the badges in the cells everywhere now.
+   .risk-disabled stays a state cue (dim + italic) at the tr level. */
+tr.risk-disabled td { opacity: 0.55; font-style: italic; }
+
+/* ───── Run bar (token select + action button, used in panels) ───── */
+.run-bar {
+  display: flex;
+  align-items: end;
+  gap: var(--sp-5);
+  margin-bottom: var(--sp-5);
+  flex-wrap: wrap;
+}
+
+.run-bar .field { min-width: 280px; }
+.run-bar .actions { margin-top: 0; }
+
+/* ───── Identities layout  ───── */
+.identities-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 0.85rem;
+}
+
+.identities-devicecode { flex-shrink: 0; }
+
+.identities-grid {
+  display: grid;
+  grid-template-columns: 22rem minmax(0, 1fr) 24rem;
+  gap: 0.85rem;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.identities-list,
+.identities-detail,
+.identities-add {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1rem 0.55rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-2);
+  flex-shrink: 0;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-fg-dim);
+}
+
+.empty-msg {
+  color: var(--color-fg-dim);
+  text-align: center;
+  margin: 2rem 1rem;
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.identity-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.identity-row {
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background var(--trans-fast);
+}
+
+.identity-row:hover { background: var(--color-bg-2); }
+
+/* Locally-selected row in the Tokens page — drives JWT Inspector content. */
+.identity-row-on {
+  background: rgba(92, 200, 255, 0.08);
+  border-left-color: var(--color-accent);
+}
+
+/* Globally-active token row — distinct from local selection. */
+.identity-row-active { background: rgba(92, 200, 255, 0.04); }
+
+.identity-row-active.identity-row-on {
+  background: rgba(92, 200, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(92, 200, 255, 0.3);
+}
+
+.identity-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.identity-row-label {
+  color: var(--color-fg);
+  font-weight: 500;
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-row-meta {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 0.7rem;
+}
+
+.identity-row-meta .dim { color: var(--color-fg-dim); }
+
+.identities-detail .detail-body,
+.identities-add .add-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem 1rem 1rem;
+}
+
+/* Detail panel header strip — h2 on the left, id-tabs on the right. */
+.identities-detail .panel-head {
+  align-items: center;
+}
+
+/* Inner tab buttons (Info / JWT / FOCI Exchange) — slim chip style. */
+.id-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.id-tab {
+  padding: 3px 10px;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), color var(--trans-fast), border-color var(--trans-fast);
+}
+
+.id-tab:hover {
+  background: var(--color-bg-3);
+  color: var(--color-fg);
+}
+
+.id-tab-on {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: var(--fw-bold);
+}
+
+.detail-pane { display: none; }
+.detail-pane.active { display: block; }
+
+/* Key-value grid used in the Info pane. */
+.kv-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  font-size: 12px;
+}
+
+.kv-grid dt {
+  color: var(--color-fg-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 600;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+
+.kv-grid dd {
+  color: var(--color-fg);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.empty-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+  padding: 2rem;
+  color: var(--color-fg-dim);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+/* ───── Misc ───── */
+.token-id {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--color-fg-dim);
+  background: var(--color-bg-3);
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+}
+
+.token-sel { width: 100%; }
+
+.token-row-active td { background: var(--color-accent-bg); }
+.token-row-active td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
+
+/* ───── Device code URL chips + sessions table ───── */
+.dc-url-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+  font-size: 11px;
+  border-radius: 999px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--trans-fast), border-color var(--trans-fast), box-shadow var(--trans-fast);
+}
+.dc-url-chip:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 8px rgba(92, 200, 255, 0.25);
+  text-decoration: none;
+}
+
+.dc-sessions-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  font-size: var(--fs-sm);
+}
+.dc-sessions-table th {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+  color: var(--color-fg-dim);
+  padding: 6px 8px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+}
+.dc-sessions-table td {
+  padding: 8px 10px;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-left-width: 0;
+  border-right-width: 0;
+  white-space: nowrap;
+}
+.dc-sessions-table tr.dc-row td:first-child {
+  border-left: 1px solid var(--color-border);
+  border-radius: var(--r-sm) 0 0 var(--r-sm);
+  border-left-width: 3px;
+  border-left-style: solid;
+  border-left-color: transparent;
+}
+.dc-sessions-table tr.dc-row td:last-child {
+  border-right: 1px solid var(--color-border);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.dc-sessions-table tr.dc-row-pending  { }
+.dc-sessions-table tr.dc-row-pending  td:first-child  { border-left-color: var(--color-warn); }
+.dc-sessions-table tr.dc-row-approved td:first-child  { border-left-color: var(--color-ok); }
+.dc-sessions-table tr.dc-row-failed   td:first-child  { border-left-color: var(--color-danger); }
+.dc-sessions-table tr.dc-row-cancelled td:first-child { border-left-color: var(--color-fg-dim); }
+.dc-sessions-table tr.dc-row-expired  td:first-child  { border-left-color: var(--color-fg-dim); }
+
+.dc-code-cell {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #ef4444;
+  text-shadow: 0 0 6px rgba(83, 155, 245, 0.35);
+}
+.dc-copy-inline {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  font-size: 10px;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.dc-copy-inline:hover { color: var(--color-accent); border-color: var(--color-accent); }
+
+.dc-st {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+/* Copy-confirmation bubble — pops where the cursor was on click and
+   drifts up while fading. Replaces the old corner toast for copy actions
+   so the operator sees the confirmation in the same eye-line as the click. */
+.copy-bubble {
+  position: fixed;
+  z-index: 9999;
+  padding: 4px 10px;
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35),
+              0 0 8px rgba(59, 130, 246, 0.3);
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition: opacity 700ms ease-out, transform 700ms ease-out;
+}
+.copy-bubble.drift {
+  opacity: 0;
+  transform: translate(-50%, -28px);
+}
+
+/* Inline "edit" button next to the Label row in the Info pane (kv-grid).
+   Compact and dim so it sits next to the label without competing with the
+   metadata; picks up the accent color on hover so it's clearly actionable. */
+.token-rename-btn {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+  vertical-align: middle;
+}
+
+.token-rename-btn:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* ───── Most Interesting (standard category strip) ─────
+   Per-category section block: heading + count + scrollable table of
+   findings sorted by severity. Replaces the flat-table layout. */
+.entra-interesting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-top: var(--sp-3);
+}
+
+.entra-interesting-section {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.entra-interesting-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.entra-interesting-head h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--color-fg);
+  letter-spacing: 0.02em;
+}
+
+.entra-interesting-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.entra-interesting-table thead th {
+  background: var(--color-bg-1);
+  color: var(--color-fg-dim);
+  font-size: 10px;
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+.entra-interesting-table tbody td {
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+/* Tighten every table inside the Entra page so 200-row scans fit on
+   screen without a marathon scroll. Bumped body 12 → 13 px after the
+   "just a tad small" feedback — still dense but legible at glance. */
+#sec-entra table { font-size: 13px; }
+#sec-entra thead th { padding: 5px 8px; font-size: 11px; }
+#sec-entra tbody td { padding: 4px 8px; line-height: 1.35; }
+#sec-entra .badge { font-size: 10px; padding: 1px 5px; }
+
+/* Row-severity classes left in place for semantic targeting (filters,
+   future themes), but the per-row background / rail / first-cell colour
+   shifts are gone. The badges in the cells now carry the severity
+   signal exclusively — colored bubbles are enough.
+   .entra-disabled / .risk-disabled stay dimmed because that's a *state*
+   cue (config drift, disabled account) not a severity highlight. */
+#sec-entra tbody tr.entra-critical,
+#sec-entra tbody tr.entra-high,
+#sec-entra tbody tr.entra-medium,
+#sec-entra tbody tr.risk-critical,
+#sec-entra tbody tr.risk-high,
+#sec-entra tbody tr.risk-medium {
+  background: transparent;
+  border-left: none;
+  box-shadow: none;
+}
+#sec-entra tbody tr.entra-critical td:first-child,
+#sec-entra tbody tr.entra-high    td:first-child,
+#sec-entra tbody tr.entra-medium  td:first-child,
+#sec-entra tbody tr.risk-critical td:first-child,
+#sec-entra tbody tr.risk-high     td:first-child,
+#sec-entra tbody tr.risk-medium   td:first-child {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+#sec-entra tbody tr.risk-disabled td { opacity: 0.55; }
+
+/* Medium row tint removed (handled above); .entra-low stays dim because
+   it's a state cue (e.g. disabled-account, unmanaged-device) not a
+   severity highlight. */
+#sec-entra tbody tr.entra-low { opacity: 0.65; }
+
+/* Click-to-detail support — selectable row + inline expansion. Single
+   delegated click handler in app.js toggles .entra-row-selected on the
+   clicked tr and injects a sibling .entra-detail-row with key/value
+   data + cross-cache enrichment. */
+#sec-entra tbody tr[data-row-id] { cursor: pointer; }
+#sec-entra tbody tr.entra-row-selected {
+  background: rgba(83, 155, 245, 0.08) !important;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+#sec-entra tbody tr.entra-detail-row td {
+  background: var(--color-bg-1);
+  padding: 12px 16px !important;
+  border-bottom: 1px solid var(--color-border);
+}
+#sec-entra .entra-detail-content h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+#sec-entra .entra-detail-kv {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 3px 16px;
+  font-size: 11px;
+  margin: 0;
+}
+#sec-entra .entra-detail-kv dt {
+  color: var(--color-fg-dim);
+  font-weight: 600;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+#sec-entra .entra-detail-kv dd {
+  margin: 0;
+  word-break: break-word;
+  color: var(--color-fg);
+}
+#sec-entra .entra-detail-kv code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--color-bg-2);
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: var(--color-fg-2);
+}
+#sec-entra .entra-detail-meta {
+  margin-top: 10px;
+  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+#sec-entra .entra-detail-meta .entra-badge { margin: 0; }
+
+/* Status line for the Entra page — sits between page-title and the
+   summary strip. Was crammed into .page-title alongside title +
+   Enumerate All button; the action-narrative output (10/11 categories +
+   per-category counts + 200-char permission hints) pushed the title
+   into the gutter. Pulled to its own row, allowed to wrap, gets the
+   normal text-leading. */
+.entra-status-row {
+  margin: var(--sp-2) 0 var(--sp-3);
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.entra-status-row .status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+}
+.entra-status-row .status span { white-space: normal; }
+
+/* ───── standard summary strip ───── */
+.entra-summary {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-5);
+  margin: var(--sp-3) 0 var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  flex-wrap: wrap;
+}
+.entra-summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding-right: var(--sp-5);
+  border-right: 1px solid var(--color-border);
+  min-width: 90px;
+}
+.entra-summary-item:last-of-type { border-right: none; }
+.entra-summary-item .count {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-fg);
+}
+.entra-summary-item .count.count-zero {
+  color: var(--color-fg-dim);
+}
+.entra-summary-item .label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-fg-dim);
+  white-space: nowrap;
+}
+.entra-summary-meta {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11px;
+  color: var(--color-fg-dim);
+  font-style: italic;
+}
+
+/* ───── Uniform cell typography inside every Entra table ─────
+   Before: some renderFns wrapped first cells in <b>, others left them
+   plain. Some used .dim small, others .dim. Cells holding raw 36-char
+   GUIDs in non-mono were visually noisy. Pin everything down so the
+   row reads the same no matter which tab. */
+#sec-entra tbody td b   { font-weight: 600; color: var(--color-fg); }
+#sec-entra tbody td.dim { color: var(--color-fg-dim); }
+#sec-entra tbody td.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+#sec-entra tbody td.mono.dim { color: var(--color-fg-dim); }
+#sec-entra tbody .small { font-size: 11px; }
+#sec-entra tbody .dim   { color: var(--color-fg-dim); }
+/* Plain <td> defaults to var(--color-fg) at 12px; .dim cells get the
+   muted fg without changing weight; mono cells get monospace. No
+   per-renderFn inline styles needed for any of this. */
+
+/* standard entra badges. Used by the Groups Flags column and other
+   tables that need compact "this row has property X" pills. Three
+   variants: accent (neutral info), warn (notable), danger (alarm). */
+#sec-entra .entra-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-left: 4px;
+  background: var(--color-bg-3);
+  color: var(--color-fg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-xs);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#sec-entra .entra-badge:first-child { margin-left: 0; }
+/* Badge underglow — gives each colored bubble a soft halo in its
+   semantic colour so the severity reads at distance without painting
+   the row. Targets .entra-badge-danger / -warn / -accent
+   box-shadow treatment. */
+#sec-entra .entra-badge-accent {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 8px -2px var(--color-accent);
+}
+#sec-entra .entra-badge-warn {
+  background: var(--color-warn-bg);
+  color: var(--color-warn);
+  border-color: var(--color-warn);
+  box-shadow: 0 0 8px -2px var(--color-warn);
+}
+#sec-entra .entra-badge-danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  box-shadow: 0 0 10px -2px var(--color-danger);
+}
+#sec-entra .entra-badge-ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+  border-color: var(--color-ok);
+  box-shadow: 0 0 8px -2px var(--color-ok);
+}
+#sec-entra .entra-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+.entra-interesting-table tbody tr:last-child td { border-bottom: none; }
+/* Row background tints removed — severity badges in the cells carry
+   the signal, matches the rest of the Entra page after the
+   "remove all the back end highlighting on rows" pass. */
+
+/* ───── Dev Log (Meta > Dev Log) ───── */
+.dev-log-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  margin-top: var(--sp-5);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.dlog-row {
+  display: grid;
+  grid-template-columns: 84px 60px 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+.dlog-row:last-child { border-bottom: none; }
+.dlog-row:hover { background: var(--color-bg-2); }
+.dlog-row-grouped { background: rgba(83, 155, 245, 0.04); }
+
+/* ×N count badge next to the message on grouped rows. */
+.dlog-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  vertical-align: 1px;
+}
+
+/* Per-row "copy" button. Sits at the row's right edge, ghost styling at
+   rest, accent-tinted on hover. Spans only its own column; the optional
+   <details> below still picks up the full message width via the
+   grid-column override on .dlog-detail. */
+.dlog-copy {
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-fg-dim);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+.dlog-copy:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.dlog-time {
+  color: var(--color-fg-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dlog-badge {
+  display: inline-block;
+  text-align: center;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-family: var(--font-sans);
+}
+.dlog-badge-nav { background: rgba(108, 182, 255, 0.16); color: var(--color-info);   border: 1px solid rgba(108, 182, 255, 0.4); }
+.dlog-badge-api { background: var(--color-accent-bg);    color: var(--color-accent); border: 1px solid var(--color-accent); }
+.dlog-badge-err { background: var(--color-danger-bg);    color: var(--color-danger); border: 1px solid var(--color-danger); }
+
+.dlog-msg {
+  color: var(--color-fg);
+  word-break: break-word;
+  font-family: var(--font-mono);
+}
+
+.dlog-row-err .dlog-msg { color: #6cb6ff; }
+
+.dlog-detail {
+  grid-column: 3 / -1;
+  margin-top: 4px;
+  font-size: 11px;
+}
+.dlog-detail summary {
+  color: var(--color-fg-dim);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  user-select: none;
+}
+.dlog-detail summary:hover { color: var(--color-accent); }
+.dlog-detail pre {
+  margin-top: 4px;
+  padding: 8px 10px;
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: var(--color-fg-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.dc-st-pending  { background: var(--color-warn-bg);   color: var(--color-warn);   border: 1px solid var(--color-warn); }
+.dc-st-approved { background: var(--color-ok-bg);     color: var(--color-ok);     border: 1px solid var(--color-ok); }
+.dc-st-failed   { background: var(--color-danger-bg); color: var(--color-danger); border: 1px solid var(--color-danger); }
+.dc-st-expired,
+.dc-st-cancelled { background: var(--color-bg-2);     color: var(--color-fg-dim); border: 1px solid var(--color-border); }
+
+/* ════════════════════════════════════════════════════════════════════
+   LOGIC APPS — section-scoped per the style contract.
+   Mirrors the #sec-entra density block + click-to-detail glue. NO
+   background paint on row severity classes — the badges carry the
+   signal. Click expansion + nested run table land here too. */
+#sec-logicapps table       { font-size: 13px; }
+#sec-logicapps thead th    { padding: 5px 8px; font-size: 11px; }
+#sec-logicapps tbody td    { padding: 4px 8px; line-height: 1.35; vertical-align: middle; }
+#sec-logicapps .badge      { font-size: 10px; padding: 1px 5px; }
+/* ═══════════════════════════════════════════════════════════════════
+   Azure Enum table — new compact layout:
+     Risk (bubble pill) | Resource (name + humanized type) | Findings
+   Replaces the 4 numeric Crit/High/Med/Total columns with a single
+   Findings cell that surfaces the top permission inline (colored chip)
+   plus an overflow line for remaining counts. The Risk pill is sized
+   up so severity reads at a glance from across the table.
+   ═══════════════════════════════════════════════════════════════════ */
+
+#sec-compute .compute-table {
+  table-layout: auto;
+  width: 100%;
+}
+#sec-compute .compute-table tbody td { vertical-align: middle; }
+
+/* Risk column: bubble pill — universal style for the .entra-badge-bubble
+   variant. Fixed minimum width so every severity reads as the same
+   shape across every table, full pill radius, larger padding + font
+   than the inline .entra-badge default, and !important on the size +
+   shape declarations so the unified service-table polish further down
+   in this file can't shrink them back. */
+.entra-badge-bubble {
+  display: inline-block !important;
+  min-width: 88px !important;
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-align: center !important;
+  text-transform: uppercase !important;
+  line-height: 1.3 !important;
+}
+
+/* Resource cell: bold name on top, dim humanized type below. */
+#sec-compute .compute-resource-name {
+  font-size: 13px;
+  line-height: 1.3;
+  margin-bottom: 1px;
+}
+#sec-compute .compute-resource-type {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-fg-dim);
+}
+
+/* Findings cell: top perm as a colored chip, optional overflow text
+   in dim small. flex layout keeps the chip + overflow on one line and
+   wraps gracefully on narrow viewports. */
+#sec-compute .compute-findings-cell {
+  display: table-cell;
+}
+#sec-compute .compute-findings-cell .entra-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  vertical-align: middle;
+}
+#sec-compute .compute-findings-overflow {
+  margin-left: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SERVICE TABLES — FINAL UNIFIED POLISH
+   ═══════════════════════════════════════════════════════════════════
+   Earlier per-section blocks got mauled by merge conflicts (rule
+   selectors opened without bodies, comments slid in mid-block, etc.)
+   so most of the scoped styling on Compute / KV / Storage / Logic
+   Apps / Storage Explorer was silently no-op'd by the CSS parser.
+   The user was reacting to that — the tables looked flat next to
+   Entra's because Entra's block was intact while the rest were dead.
+
+   This block re-applies the Entra recipe across every service section
+   in one multi-selector pass. It comes last in the stylesheet so the
+   cascade lets it win over any half-broken declarations above.
+   Crimson swap for what was blue on Entra to match the rest of the
+   azprowl chrome.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Density — uniform across every service section. */
+#sec-entra table,
+#sec-compute table,
+#sec-kv table,
+#sec-storage table,
+#sec-logicapps table {
+  font-size: 13px;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#sec-entra thead th,
+#sec-compute thead th,
+#sec-kv thead th,
+#sec-storage thead th,
+#sec-logicapps thead th {
+  padding: 8px 12px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-fg-2);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid rgba(83, 155, 245, 0.40);
+  text-align: left;
+}
+#sec-entra tbody td,
+#sec-compute tbody td,
+#sec-kv tbody td,
+#sec-storage tbody td,
+#sec-logicapps tbody td {
+  padding: 7px 12px;
+  line-height: 1.45;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+  color: var(--color-fg);
+}
+#sec-entra tbody tr:hover td,
+#sec-compute tbody tr:hover td,
+#sec-kv tbody tr:hover td,
+#sec-storage tbody tr:hover td,
+#sec-logicapps tbody tr:hover td {
+  background: rgba(83, 155, 245, 0.04);
+}
+
+/* Cell typography — bold first-cell, dim secondaries, mono for IDs.
+   These rules were per-section before; consolidated for consistency. */
+#sec-entra tbody td b,
+#sec-compute tbody td b,
+#sec-kv tbody td b,
+#sec-storage tbody td b,
+#sec-logicapps tbody td b {
+  font-weight: 600;
+  color: var(--color-fg);
+}
+#sec-entra tbody td.dim,
+#sec-compute tbody td.dim,
+#sec-kv tbody td.dim,
+#sec-storage tbody td.dim,
+#sec-logicapps tbody td.dim,
+#sec-entra tbody .dim,
+#sec-compute tbody .dim,
+#sec-kv tbody .dim,
+#sec-storage tbody .dim,
+#sec-logicapps tbody .dim {
+  color: var(--color-fg-dim);
+}
+#sec-entra tbody td.mono,
+#sec-compute tbody td.mono,
+#sec-kv tbody td.mono,
+#sec-storage tbody td.mono,
+#sec-logicapps tbody td.mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+#sec-entra tbody .small,
+#sec-compute tbody .small,
+#sec-kv tbody .small,
+#sec-storage tbody .small,
+#sec-logicapps tbody .small {
+  font-size: 11px;
+}
+
+/* Row severity classes — no background paint per the style contract.
+   `.entra-low` keeps the opacity dim because it's a state cue, not a
+   severity highlight. */
+#sec-entra tbody tr.entra-low,
+#sec-compute tbody tr.entra-low,
+#sec-kv tbody tr.entra-low,
+#sec-storage tbody tr.entra-low,
+#sec-logicapps tbody tr.entra-low {
+  opacity: 0.62;
+}
+
+/* First-cell emphasis for critical / high / medium rows — bumps the
+   primary identifier to full-bright + 600 weight so it punches out of
+   the dim secondary columns. */
+#sec-entra tbody tr.entra-critical td:first-child,
+#sec-entra tbody tr.entra-high     td:first-child,
+#sec-entra tbody tr.entra-medium   td:first-child,
+#sec-compute tbody tr.entra-critical td:first-child,
+#sec-compute tbody tr.entra-high     td:first-child,
+#sec-compute tbody tr.entra-medium   td:first-child,
+#sec-kv tbody tr.entra-critical td:first-child,
+#sec-kv tbody tr.entra-high     td:first-child,
+#sec-kv tbody tr.entra-medium   td:first-child,
+#sec-storage tbody tr.entra-critical td:first-child,
+#sec-storage tbody tr.entra-high     td:first-child,
+#sec-storage tbody tr.entra-medium   td:first-child,
+#sec-logicapps tbody tr.entra-critical td:first-child,
+#sec-logicapps tbody tr.entra-high     td:first-child,
+#sec-logicapps tbody tr.entra-medium   td:first-child {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+/* Click affordance + selected/expanded row treatment — crimson rail +
+   left-anchored gradient, mirrors the .nav-link active styling. */
+#sec-entra tbody tr[data-row-id],
+#sec-compute tbody tr[data-row-id],
+#sec-kv tbody tr[data-row-id],
+#sec-storage tbody tr[data-row-id],
+#sec-logicapps tbody tr[data-row-id] {
+  cursor: pointer;
+}
+#sec-entra tbody tr[data-row-id].entra-row-selected,
+#sec-compute tbody tr[data-row-id].entra-row-selected,
+#sec-kv tbody tr[data-row-id].entra-row-selected,
+#sec-storage tbody tr[data-row-id].entra-row-selected,
+#sec-logicapps tbody tr[data-row-id].entra-row-selected,
+#sec-kv tbody tr.kv-row-selected {
+  background-image: linear-gradient(90deg, rgba(83, 155, 245, 0.20), transparent 78%);
+  box-shadow:
+    inset 3px 0 0 #316dca,
+    inset 0 0 18px rgba(83, 155, 245, 0.10);
+}
+
+/* Detail row injected after a selected row — slight elevation + crimson
+   top-border so the expansion reads as physically attached to the row
+   above. */
+#sec-entra tbody tr.entra-detail-row td,
+#sec-compute tbody tr.entra-detail-row td,
+#sec-kv tbody tr.entra-detail-row td,
+#sec-storage tbody tr.entra-detail-row td,
+#sec-logicapps tbody tr.entra-detail-row td {
+  background: var(--color-bg-1);
+  padding: 14px 18px !important;
+  border-top: 1px solid rgba(83, 155, 245, 0.35);
+  border-bottom: 1px solid var(--color-border);
+  cursor: default;
+}
+#sec-entra .entra-detail-content h4,
+#sec-compute .entra-detail-content h4,
+#sec-kv .entra-detail-content h4,
+#sec-storage .entra-detail-content h4,
+#sec-logicapps .entra-detail-content h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6cb6ff;
+  letter-spacing: 0.02em;
+}
+#sec-entra .entra-detail-kv,
+#sec-compute .entra-detail-kv,
+#sec-kv .entra-detail-kv,
+#sec-storage .entra-detail-kv,
+#sec-logicapps .entra-detail-kv {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 4px 16px;
+  font-size: 11.5px;
+  margin: 0 0 10px;
+}
+#sec-entra .entra-detail-kv dt,
+#sec-compute .entra-detail-kv dt,
+#sec-kv .entra-detail-kv dt,
+#sec-storage .entra-detail-kv dt,
+#sec-logicapps .entra-detail-kv dt {
+  color: var(--color-fg-dim);
+  font-weight: 600;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+#sec-entra .entra-detail-kv dd,
+#sec-compute .entra-detail-kv dd,
+#sec-kv .entra-detail-kv dd,
+#sec-storage .entra-detail-kv dd,
+#sec-logicapps .entra-detail-kv dd {
+  margin: 0;
+  word-break: break-word;
+  color: var(--color-fg);
+}
+#sec-entra .entra-detail-kv code,
+#sec-compute .entra-detail-kv code,
+#sec-kv .entra-detail-kv code,
+#sec-storage .entra-detail-kv code,
+#sec-logicapps .entra-detail-kv code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  background: var(--color-bg-2);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--color-fg-2);
+}
+
+/* Badge family — colored bubbles with underglow. Sized up from the
+   original Entra timid pill (was 9-px / 1px-6px) so the colored
+   severity reads cleanly across the table at a glance. Same shape
+   re-applied across every service section. */
+#sec-entra .entra-badge,
+#sec-compute .entra-badge,
+#sec-kv .entra-badge,
+#sec-storage .entra-badge,
+#sec-logicapps .entra-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  margin-left: 4px;
+  background: var(--color-bg-3);
+  color: var(--color-fg-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  line-height: 1.55;
+}
+#sec-entra .entra-badge:first-child,
+#sec-compute .entra-badge:first-child,
+#sec-kv .entra-badge:first-child,
+#sec-storage .entra-badge:first-child,
+#sec-logicapps .entra-badge:first-child { margin-left: 0; }
+
+/* Colored variants — bumped underglow alpha + brighter text so the
+   bubble actually pops against the bg-1 row background. */
+#sec-entra .entra-badge-accent,
+#sec-compute .entra-badge-accent,
+#sec-kv .entra-badge-accent,
+#sec-storage .entra-badge-accent,
+#sec-logicapps .entra-badge-accent {
+  background: rgba(83, 155, 245, 0.18);
+  color: #6cb6ff;
+  border-color: rgba(83, 155, 245, 0.55);
+  box-shadow: 0 0 10px -2px rgba(83, 155, 245, 0.80);
+}
+#sec-entra .entra-badge-warn,
+#sec-compute .entra-badge-warn,
+#sec-kv .entra-badge-warn,
+#sec-storage .entra-badge-warn,
+#sec-logicapps .entra-badge-warn {
+  background: rgba(212, 167, 44, 0.20);
+  color: #d4a72c;
+  border-color: rgba(212, 167, 44, 0.55);
+  box-shadow: 0 0 10px -2px rgba(212, 167, 44, 0.80);
+}
+#sec-entra .entra-badge-danger,
+#sec-compute .entra-badge-danger,
+#sec-kv .entra-badge-danger,
+#sec-storage .entra-badge-danger,
+#sec-logicapps .entra-badge-danger {
+  background: rgba(248, 81, 73, 0.20);
+  color: #f87171;
+  border-color: rgba(248, 81, 73, 0.55);
+  box-shadow: 0 0 12px -2px rgba(248, 81, 73, 0.85);
+}
+#sec-entra .entra-badge-ok,
+#sec-compute .entra-badge-ok,
+#sec-kv .entra-badge-ok,
+#sec-storage .entra-badge-ok,
+#sec-logicapps .entra-badge-ok {
+  background: rgba(87, 171, 90, 0.20);
+  color: #57ab5a;
+  border-color: rgba(87, 171, 90, 0.55);
+  box-shadow: 0 0 10px -2px rgba(87, 171, 90, 0.75);
+}
+#sec-entra .entra-badge-row,
+#sec-compute .entra-badge-row,
+#sec-kv .entra-badge-row,
+#sec-storage .entra-badge-row,
+#sec-logicapps .entra-badge-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FORM STACK — for forms where the operator wants fields top-to-bottom
+   left-aligned rather than spread across a 2-column grid. Drop
+   `form-grid-stack` next to `form-grid`. All children collapse to a
+   single column capped at 480 px so the scope dropdown doesn't
+   stretch the full card width.
+   ═══════════════════════════════════════════════════════════════════ */
+.form-grid.form-grid-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-5);
+  max-width: 100%;
+}
+.form-grid.form-grid-stack .field,
+.form-grid.form-grid-stack .field.full {
+  width: 100%;
+  max-width: 480px;
+  grid-column: auto;
+}
+.form-grid.form-grid-stack .field > input,
+.form-grid.form-grid-stack .field > select,
+.form-grid.form-grid-stack .field > textarea {
+  width: 100%;
+  max-width: 480px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CERT AUTH page polish — fix cut-off cards and constrain the wide
+   <pre> blocks in Manual Commands so long PS one-liners scroll instead
+   of pushing the section's right edge off-screen.
+   ═══════════════════════════════════════════════════════════════════ */
+.certauth-section {
+  min-width: 0;
+}
+.certauth-section .card,
+.certauth-section .card-body {
+  min-width: 0;
+}
+.certauth-section .code-block,
+.certauth-section pre {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-fg);
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+  max-width: 100%;
+}
+/* Copy button on the code blocks — float top-right of the <pre>. */
+.certauth-section .copy-code-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-family: var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: var(--color-fg-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.certauth-section .copy-code-btn:hover {
+  background: rgba(83, 155, 245, 0.18);
+  border-color: rgba(83, 155, 245, 0.45);
+  color: #6cb6ff;
+}
+.certauth-section .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.certauth-section .field.full {
+  grid-column: 1 / -1;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESOURCES page ResourcesView.tsx exactly.
+   ──────────────────────────────────────────────────────────────────
+   • Header: accent-colored title with a left-border accent rail
+   • Layout: 240-px sidebar + 1fr content area
+   • Sidebar: monospace search box + grouped doc buttons
+   • Body: bg-1 card with markdown rendered inside, accent left rail
+   • H2 chip with bucket-colored pill + group/title kicker
+   ═══════════════════════════════════════════════════════════════════ */
+/* Note: scope to .active so we don't override `.section { display: none }`
+   on inactive sections. Earlier rule bled Resources through onto every
+   other page because both selectors had the same specificity (0,1,0)
+   and this one came later in the cascade. */
+#sec-resources.active {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.resources-header {
+  border-left: 3px solid var(--color-accent);
+  padding-left: var(--sp-5);
+  margin-bottom: var(--sp-6);
+  flex-shrink: 0;
+}
+.resources-header h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-accent);
+  letter-spacing: 0.02em;
+}
+.resources-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-fg-2);
+}
+
+.resources-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: var(--sp-7);
+  flex: 1;
+  min-height: 0;
+}
+
+/* ── Sidebar ────────────────────────────────────────────────────── */
+.resources-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.resources-search-wrap {
+  position: relative;
+}
+.resources-search {
+  width: 100%;
+  padding: 6px 26px 6px 10px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-xs);
+  color: var(--color-fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  box-sizing: border-box;
+  transition: border-color var(--trans-fast), box-shadow var(--trans-fast);
+}
+.resources-search:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(92, 200, 255, 0.15);
+}
+.resources-search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--color-fg-dim);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.resources-search-clear:hover { color: var(--color-fg); }
+
+.resources-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.resources-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-fg-dim);
+  padding: 4px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--color-border);
+}
+.resources-group-label .dim { color: var(--color-fg-dim); opacity: 0.7; }
+
+.resources-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--color-fg-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--trans-fast);
+}
+.resources-item:hover {
+  background: var(--color-bg-2);
+  color: var(--color-fg);
+}
+.resources-item-on,
+.resources-item-on:hover {
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.resources-item-title { font-weight: 600; }
+.resources-item-snippet {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-fg-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.resources-empty {
+  padding: 12px;
+  color: var(--color-fg-dim);
+  font-size: 12px;
+  text-align: center;
+  font-style: italic;
+}
+
+/* ── Content body ───────────────────────────────────────────────── */
+.resources-body {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  padding: var(--sp-7);
+  overflow-y: auto;
+  min-height: 0;
+  line-height: var(--lh-loose);
+  color: var(--color-fg);
+}
+
+.resources-doc {
+  max-width: 760px;
+}
+.resources-doc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: 6px 8px;
+  margin-bottom: var(--sp-5);
+  border-radius: var(--r-xs);
+  border-left: 4px solid transparent;
+  background: var(--color-bg-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+.resources-doc-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+.resources-doc-group {
+  color: var(--color-fg-dim);
+  font-weight: 500;
+}
+.resources-doc-dot { color: var(--color-fg-dim); }
+.resources-doc-title { color: var(--color-fg); }
+
+/* Doc body typography */
+.resources-doc-body > h1,
+.resources-doc-body > h2 { display: none; }
+.resources-doc-body h3 {
+  margin: var(--sp-6) 0 var(--sp-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-fg-dim);
+}
+.resources-doc-body p { margin: 0 0 var(--sp-5); }
+.resources-doc-body ul,
+.resources-doc-body ol {
+  margin: 0 0 var(--sp-5) var(--sp-6);
+  padding: 0;
+}
+.resources-doc-body li { margin-bottom: 4px; }
+.resources-doc-body li::marker { color: var(--color-fg-dim); }
+.resources-doc-body code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 6px;
+  background: var(--color-bg-3);
+  border-radius: var(--r-xs);
+  color: var(--color-fg);
+}
+.resources-doc-body strong { color: #ffffff; font-weight: 600; }
+
+/* ── Bucket palette ──────────────────────────────────────────────
+   six function buckets — privesc (amber), persistence (red),
+   loot (purple), analysis (cyan), composite (teal), enum (slate).
+   Drives the H2 doc-head's left rail + chip + the sidebar item rail. */
+.resources-doc--privesc       .resources-doc-head { border-left-color: #f0b429; }
+.resources-doc-chip--privesc      { background: rgba(240, 180, 41, 0.18); color: #f0b429; }
+.resources-item--privesc          { border-left: 3px solid rgba(240, 180, 41, 0.4); }
+
+.resources-doc--persistence   .resources-doc-head { border-left-color: #f87171; }
+.resources-doc-chip--persistence  { background: rgba(248, 113, 113, 0.18); color: #f87171; }
+.resources-item--persistence      { border-left: 3px solid rgba(248, 113, 113, 0.4); }
+
+.resources-doc--loot          .resources-doc-head { border-left-color: #a78bfa; }
+.resources-doc-chip--loot         { background: rgba(167, 139, 250, 0.18); color: #a78bfa; }
+.resources-item--loot             { border-left: 3px solid rgba(167, 139, 250, 0.4); }
+
+.resources-doc--analysis      .resources-doc-head { border-left-color: #5cc8ff; }
+.resources-doc-chip--analysis     { background: rgba(92, 200, 255, 0.16); color: #5cc8ff; }
+.resources-item--analysis         { border-left: 3px solid rgba(92, 200, 255, 0.4); }
+
+.resources-doc--composite     .resources-doc-head { border-left-color: #7ce0c0; }
+.resources-doc-chip--composite    { background: rgba(124, 224, 192, 0.16); color: #7ce0c0; }
+.resources-item--composite        { border-left: 3px solid rgba(124, 224, 192, 0.4); }
+
+.resources-doc--enum          .resources-doc-head { border-left-color: #94a3b8; }
+.resources-doc-chip--enum         { background: rgba(148, 163, 184, 0.14); color: #94a3b8; }
+.resources-item--enum             { border-left: 3px solid rgba(148, 163, 184, 0.4); }
+
+.resources-doc--workflow      .resources-doc-head { border-left-color: var(--color-accent); }
+.resources-doc-chip--workflow     { background: var(--color-accent-bg); color: var(--color-accent); }
+.resources-item--workflow         { border-left: 3px solid rgba(83, 155, 245, 0.4); }
+
+/* ── Standalone nav-link (Resources sits alone, no group wrapper) ── */
+.nav-link.nav-link-standalone {
+  margin-top: var(--sp-3);
+}
+
+/* Device Code sessions pager — page-number strip under the sessions
+   table. Hidden when total sessions <= page size (5). Keeps the table
+   itself capped at 5 rows so the stored-tokens panels below stay above
+   the fold. */
+.dc-pager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 6px 0 0;
+}
+.dc-pager:empty { display: none; }
+.dc-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 3px 9px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  color: var(--color-fg-dim);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--trans-fast);
+}
+.dc-pager-btn:hover {
+  background: var(--color-bg-3);
+  color: var(--color-fg);
+  border-color: var(--color-border-strong);
+}
+.dc-pager-btn-on,
+.dc-pager-btn-on:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Device Code form row — form on the left, login-URL panel on the
+   right. Mirrors the device-code panel side-by-side layout. Drops to
+   a single column on narrow viewports.
+   ═══════════════════════════════════════════════════════════════════ */
+.dc-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-7);
+  align-items: flex-start;
+}
+.dc-form-col { flex: 1 1 480px; min-width: 0; }
+
+.dc-urls-panel {
+  flex: 0 0 auto;
+  /* Wide enough to fit the longest URL
+     (https://login.microsoftonline.com/common/oauth2/deviceauth) on
+     one line at 11-px mono — calculated as: 58 chars × ~7 px +
+     22-px copy button + 8-px gap + 24-px padding ≈ 460 px, rounded
+     up so future links don't squeeze. */
+  width: 480px;
+  max-width: 100%;
+  min-width: 0;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+.dc-urls-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-fg-dim);
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--color-border);
+}
+
+/* Vertical list of URL rows. Each row: a small ⧉ copy button at left
+   followed by the full URL as a clickable link. Standard layout.
+   DeviceCodePanel.tsx's .dc-urls block layout. */
+.dc-urls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dc-url-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+.dc-url-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  /* Keep each URL on a single line — panel width is sized to fit the
+     longest one. If a future viewport is narrower than the panel,
+     overflow-x: hidden + text-overflow: ellipsis is the graceful
+     degradation, with the full URL still reachable via the link's
+     title attribute on hover. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  transition: color var(--trans-fast), text-decoration var(--trans-fast);
+}
+.dc-url-text:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+/* Reusable ⧉ copy button. Drop one of these next to any value with
+   data-copy="<text>" — the global delegated handler picks it up,
+   writes the value to the clipboard, fires a toast. Minimal chrome
+   so it doesn't compete with the value it's copying. */
+.copy-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  color: var(--color-fg-dim);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--trans-fast), border-color var(--trans-fast), color var(--trans-fast);
+}
+.copy-icon-btn:hover {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.copy-icon-btn:active { transform: translateY(1px); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   COMPUTE Resource cell — copy button (mirrors .dc-url-chip)
+   ═══════════════════════════════════════════════════════════════════ */
+.compute-copy-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-left: 8px !important;
+  padding: 2px 10px !important;
+  background: var(--color-bg-2) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 999px !important;
+  color: var(--color-accent) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  font-family: var(--font-sans) !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  vertical-align: middle !important;
+  cursor: pointer !important;
+  transition: background var(--trans-fast), border-color var(--trans-fast), box-shadow var(--trans-fast) !important;
+}
+.compute-copy-btn:hover {
+  background: var(--color-accent-bg) !important;
+  border-color: var(--color-accent) !important;
+  box-shadow: 0 0 8px rgba(92, 200, 255, 0.25) !important;
+}
+
+/* COMPUTE table — Risk / Resource / Findings columns */
+#sec-compute .compute-table { table-layout: auto; width: 100%; }
+#sec-compute .compute-table tbody td { vertical-align: middle; }
+#sec-compute .compute-resource-name { font-size: 13px; line-height: 1.3; margin-bottom: 1px; }
+#sec-compute .compute-resource-type { font-size: 11px; line-height: 1.2; color: var(--color-fg-dim); }
+#sec-compute .compute-findings-cell { display: table-cell; }
+#sec-compute .compute-findings-cell .entra-badge { font-family: var(--font-mono); font-size: 11px; vertical-align: middle; }
+#sec-compute .compute-findings-overflow { margin-left: 4px; font-size: 11px; white-space: nowrap; }
+

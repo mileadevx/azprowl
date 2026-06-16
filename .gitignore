@@ -1,0 +1,24 @@
+/azprowl
+/azprowl.exe
+/azprowl.exe~
+/azprowl~
+
+# Recon outputs (real loot from live runs).
+loot/
+KVOutput/
+StorageOutput/
+
+# Credential material.
+*.pfx
+*.pem
+*-secrets.txt
+
+# Editor / agent / task scratch.
+.vscode/
+.idea/
+.claude/
+tasks/
+
+# OS junk.
+.DS_Store
+Thumbs.db

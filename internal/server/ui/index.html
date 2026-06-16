@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AzProwl</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="meta-strip">
+  <div class="meta-title">
+    <span class="meta-mark meta-mark-title">AzProwl</span>
+  </div>
+  <div class="meta-right">
+    <button class="bar-action bar-action-danger" id="exitBtn" title="Stop the azprowl server and end this session">Exit</button>
+  </div>
+</header>
+
+<div class="identity-strip" id="identityStrip">
+  <span class="identity-label">Active</span>
+  <div class="identity-card empty" id="identityCard" title="Click to manage tokens">
+    <span>— no active token —</span>
+  </div>
+  <span class="identity-countdown" id="identityCountdown" title="Time until access token expires" style="display:none"></span>
+  <button class="identity-refresh-btn" id="identityRefreshBtn" title="Refresh access token using the refresh token" style="display:none">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9c-2.39 0-4.68-.94-6.4-2.6L3 16"/><path d="M3 22v-6h6"/><path d="M3 12a9 9 0 0 1 9-9c2.39 0 4.68.94 6.4 2.6L21 8"/><path d="M21 2v6h-6"/></svg>
+    <span id="identityRefreshLabel">Refresh</span>
+  </button>
+  <span class="identity-meta" id="identityMeta"></span>
+</div>
+
+<!-- placeholder removed: "Pick one on the Tokens page" -->
+
+<div class="app">
+  <!-- Sidebar Navigation . Groups are collapsible
+       — click a .nav-group-head / .nav-subgroup-head to toggle. State
+       persists in localStorage via app.js's initNavGroups(). Icons are
+       inline SVG (lucide stroke-style). -->
+  <nav class="shell-nav" id="nav">
+    <div class="nav-group nav-group-open" data-group-key="auth">
+      <button class="nav-group-head" data-group-toggle type="button">
+        <span>Auth</span>
+        <span class="nav-group-caret">&#9662;</span>
+      </button>
+      <div class="nav-group-body">
+        <button class="nav-link active" data-section="tokens">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          <span>Tokens</span>
+        </button>
+        <button class="nav-link" data-section="certauth">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="10" cy="15" r="2"/><path d="M10 17v3l-1.5-1L7 20v-3"/></svg>
+          <span>Cert (PFX)</span>
+        </button>
+      </div>
+    </div>
+
+    <hr class="nav-divider">
+
+    <div class="nav-group nav-group-open" data-group-key="postauth">
+      <button class="nav-group-head" data-group-toggle type="button">
+        <span>Post-Auth</span>
+        <span class="nav-group-caret">&#9662;</span>
+      </button>
+      <div class="nav-group-body">
+        <div class="nav-subgroup nav-subgroup-open" data-group-key="postauth.graph">
+          <button class="nav-subgroup-head" data-group-toggle type="button">
+            <span>Microsoft Graph</span>
+            <span class="nav-group-caret">&#9662;</span>
+          </button>
+          <div class="nav-group-body">
+            <button class="nav-link nav-link-nested" data-section="entra">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Entra ID</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="onedrive">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              <span>OneDrive</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="nav-subgroup nav-subgroup-open" data-group-key="postauth.arm">
+          <button class="nav-subgroup-head" data-group-toggle type="button">
+            <span>Azure Resource Manager</span>
+            <span class="nav-group-caret">&#9662;</span>
+          </button>
+          <div class="nav-group-body">
+            <button class="nav-link nav-link-nested" data-section="compute">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/></svg>
+              <span>Compute</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="kv">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4"/><circle cx="16.5" cy="7.5" r="1" fill="currentColor"/></svg>
+              <span>Key Vault</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="storage">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></svg>
+              <span>Storage</span>
+            </button>
+            <button class="nav-link nav-link-nested" data-section="logicapps">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+              <span>Logic Apps</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="nav-divider">
+
+    <!-- Resources sits on its own — no group wrapper. Dev Log moved
+         out of nav (event capture still runs in the background; the
+         section just isn't reachable through the sidebar). -->
+    <button class="nav-link nav-link-standalone" data-section="resources">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>Resources</span>
+    </button>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="content">
+
+    <!-- ═══════════════════════════════════ TOKENS ═══════════════════════════════════ -->
+    <div class="section active" id="sec-tokens">
+      <div class="identities-layout">
+
+        <!-- Device code strip on top  -->
+        <div class="identities-devicecode">
+          <div class="card">
+            <div class="card-header"><h2>Device Code Phishing</h2></div>
+            <div class="card-body">
+              <div class="dc-form-row">
+              <form id="dcForm" autocomplete="off" class="dc-form-col">
+                <div class="form-grid form-grid-stack">
+                  <div class="field">
+                    <label>Tenant ID <em>*</em></label>
+                    <input type="text" id="dcTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field">
+                    <label>Client ID</label>
+                    <select id="dcClientId">
+                      <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (FOCI)</option>
+                      <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (FOCI)</option>
+                      <option value="14d82eec-204b-4c2f-b7e8-296a70dab67e">Microsoft Graph PowerShell (FOCI)</option>
+                      <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (FOCI)</option>
+                      <option value="1fec8e78-bce4-4aaf-ab1b-5451cc387264">Teams (FOCI)</option>
+                      <option value="9ba1a5c7-f17a-4de9-a1f1-6178c8d51223">Edge (FOCI)</option>
+                      <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (FOCI)</option>
+                      <option value="4813382a-8fa7-425e-ab75-3b753aab3abb">Authenticator (FOCI)</option>
+                      <option value="ecd6b820-32c2-49b6-98a6-444530e5a77a">Outlook Desktop (FOCI)</option>
+                      <option value="872cd9fa-d31f-45e0-9eab-6e460a02d1f1">Visual Studio (FOCI)</option>
+                      <option value="custom">Custom&hellip;</option>
+                    </select>
+                    <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
+                      Quota: dev clients (Graph PowerShell · Azure CLI · Azure PowerShell) → high. Productivity clients (Office · Teams · OneDrive Sync · Outlook Desktop) → low, will 429 on bulk.
+                    </div>
+                  </div>
+                  <div class="field" id="dcCustomClientIdField" style="display:none">
+                    <label>Custom Client ID <em>*</em></label>
+                    <input type="text" id="dcCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Scope</label>
+                    <select id="dcScopePreset">
+                      <optgroup label="Entra ID enumeration (delegated, prompts for consent)">
+                        <option value="https://graph.microsoft.com/Directory.Read.All offline_access" selected>Graph &mdash; Directory.Read.All (users / SPs / groups / apps / devices / roles)</option>
+                        <option value="https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Policy.Read.All offline_access">Graph &mdash; Directory + AuditLog + Policy (adds Last-Sign-In + CAPs)</option>
+                        <option value="https://graph.microsoft.com/User.Read.All https://graph.microsoft.com/Group.Read.All offline_access">Graph &mdash; User.Read.All + Group.Read.All only</option>
+                      </optgroup>
+                      <optgroup label="Default (only works if the client app is pre-consented)">
+                        <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph (.default)</option>
+                        <option value="https://management.azure.com/.default offline_access">Azure Management (.default)</option>
+                        <option value="https://vault.azure.net/.default offline_access">Key Vault (.default)</option>
+                        <option value="https://storage.azure.com/.default offline_access">Azure Storage (.default)</option>
+                        <option value="https://outlook.office365.com/.default offline_access">Outlook / Exchange (.default)</option>
+                        <option value="https://graph.windows.net/.default offline_access">Azure AD Graph (legacy)</option>
+                        <option value="https://api.spaces.skype.com/.default offline_access">Teams Skype API</option>
+                        <option value="https://substrate.office.com/.default offline_access">Substrate (M365 search)</option>
+                      </optgroup>
+                      <option value="custom">Custom&hellip;</option>
+                    </select>
+                    <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
+                      <code>.default</code> returns only what the client app has been pre-consented to. Most first-party clients (Office, Teams, Edge) don't have Directory.Read.All — request it explicitly or pair Microsoft Graph PowerShell with .default.
+                    </div>
+                  </div>
+                  <div class="field full" id="dcCustomScopeField" style="display:none">
+                    <label>Custom Scope <em>*</em></label>
+                    <input type="text" id="dcScope" value="https://graph.microsoft.com/.default offline_access" placeholder="https://resource/.default offline_access" spellcheck="false">
+                  </div>
+                </div>
+                <div class="actions">
+                  <button type="submit" class="btn-primary" id="dcStartBtn">Start Device Code Flow</button>
+                  <span class="status" id="dcStatus"><span class="spinner"></span><span id="dcStatusText"></span></span>
+                </div>
+              </form>
+
+              <!-- Device-login URLs DeviceCodePanel.tsx.
+                   Each row: `.copy-icon-btn` (reusable ⧉ button) + the
+                   full URL as a clickable link that opens in a new
+                   tab (azprowl-specific — upstream URL was static text). -->
+              <aside class="dc-urls-panel">
+                <div class="dc-urls-label">Device Login URLs</div>
+                <div class="dc-urls-list">
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://login.microsoftonline.com/common/oauth2/deviceauth" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://login.microsoftonline.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoftonline.com/common/oauth2/deviceauth</a>
+                  </div>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://login.microsoft.com/common/oauth2/deviceauth" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://login.microsoft.com/common/oauth2/deviceauth" target="_blank" rel="noopener noreferrer">https://login.microsoft.com/common/oauth2/deviceauth</a>
+                  </div>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://microsoft.com/devicelogin" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://microsoft.com/devicelogin" target="_blank" rel="noopener noreferrer">https://microsoft.com/devicelogin</a>
+                  </div>
+                  <div class="dc-url-row">
+                    <button type="button" class="copy-icon-btn" data-copy="https://aka.ms/devicelogin" title="Copy URL">⧉</button>
+                    <a class="dc-url-text mono" href="https://aka.ms/devicelogin" target="_blank" rel="noopener noreferrer">https://aka.ms/devicelogin</a>
+                  </div>
+                </div>
+              </aside>
+              </div><!-- /dc-form-row -->
+
+              <!-- standard sessions table: ID | Label | User Code | Client | Status | Started | Expires | Actions -->
+              <div class="tbl-wrap" style="margin-top:14px">
+                <table class="dc-sessions-table">
+                  <thead>
+                    <tr>
+                      <th style="width:40px">ID</th>
+                      <th>Label</th>
+                      <th style="width:110px">User Code</th>
+                      <th>Client</th>
+                      <th style="width:88px">Status</th>
+                      <th style="width:120px">Started</th>
+                      <th style="width:120px">Expires</th>
+                      <th style="width:140px">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dcSessionsBody">
+                    <tr class="empty-row"><td colspan="8">No sessions yet. Start a device code flow above.</td></tr>
+                  </tbody>
+                </table>
+                <nav class="dc-pager" id="dcSessionsPager" aria-label="Sessions pagination">
+                  <!-- Page-number buttons injected by refreshSessions() when there's > 5 sessions. -->
+                </nav>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-col body  -->
+        <div class="identities-grid">
+
+          <!-- LEFT: stored token list -->
+          <section class="identities-list">
+            <header class="panel-head">
+              <h2>Stored Tokens</h2>
+              <button class="btn-ghost btn-sm" id="refreshTokenListBtn" title="Refresh">&#8635;</button>
+            </header>
+            <ul class="identity-rows" id="tokenRows"></ul>
+          </section>
+
+          <!-- MIDDLE: detail panel for the locally-selected row -->
+          <section class="identities-detail">
+            <header class="panel-head">
+              <h2>Selected Token</h2>
+              <div class="id-tabs" id="detailTabs" style="display:none">
+                <button class="id-tab id-tab-on" data-detail-tab="info">Info</button>
+                <button class="id-tab" data-detail-tab="identity">Identity</button>
+                <button class="id-tab" data-detail-tab="capabilities">Capabilities</button>
+                <button class="id-tab" data-detail-tab="jwt">JWT</button>
+                <button class="id-tab" data-detail-tab="foci">FOCI Exchange</button>
+              </div>
+            </header>
+            <div class="detail-body">
+              <div id="jwtEmptyState" class="empty-detail">Click a token on the left to inspect.</div>
+              <div id="detailBody" style="display:none">
+
+                <!-- INFO pane: token metadata + operator-authored notes -->
+                <div class="detail-pane active" data-detail-pane="info">
+                  <div class="kv-grid" id="infoKv"></div>
+
+                  <div id="infoNotes" style="display:none;margin-top:18px">
+                    <div style="font-size:10px;font-weight:700;color:var(--color-fg-dim);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:6px">
+                      Operator Notes
+                    </div>
+                    <textarea id="tokenNotesField" rows="5"
+                      placeholder="Free-text — who minted this, what it was for, scope quirks, refresh deadlines. Saved per-token."
+                      style="width:100%;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:var(--r-md);color:var(--color-fg);font-size:13px;line-height:1.5;padding:8px 10px;font-family:inherit;resize:vertical"></textarea>
+                    <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+                      <button type="button" class="btn-primary btn-sm" id="tokenNotesSaveBtn">Save Notes</button>
+                      <span id="tokenNotesStatus" style="font-size:11px;color:var(--color-fg-dim);font-style:italic"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- IDENTITY pane: derived from JWT claims (mirrors Identity tile) -->
+                <div class="detail-pane" data-detail-pane="identity">
+                  <div id="identityEmptyClaims" class="empty-detail" style="display:none">
+                    Access token has no decodable claims (opaque token or non-JWT).
+                  </div>
+                  <div id="identityBody">
+                    <div class="kv-grid" id="identityKv"></div>
+                  </div>
+                </div>
+
+                <!-- CAPABILITIES pane: what this token can do -->
+                <div class="detail-pane" data-detail-pane="capabilities">
+                  <div id="capabilitiesEmpty" class="empty-detail" style="display:none">
+                    Access token has no decodable claims (opaque token or non-JWT).
+                  </div>
+                  <div id="capabilitiesBody">
+                    <div class="kv-grid" id="capabilitiesKv"></div>
+                    <div id="capabilitiesScopes" style="margin-top:16px"></div>
+                    <div id="capabilitiesRoles" style="margin-top:16px"></div>
+                  </div>
+                </div>
+
+                <!-- JWT pane: raw + decoded -->
+                <div class="detail-pane" data-detail-pane="jwt">
+                  <div class="tabs" id="jwtTabs">
+                    <button class="tab-btn active" data-tab="jwtRaw">Raw</button>
+                    <button class="tab-btn" data-tab="jwtDecoded">Decoded</button>
+                  </div>
+                  <div class="tab-pane active" id="jwtRaw">
+                    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+                      <span style="font-size:12px;color:var(--color-fg-dim)">Access Token</span>
+                      <button class="btn-ghost btn-sm" onclick="copyJWT('access')">Copy</button>
+                    </div>
+                    <div class="jwt-box" id="jwtRawAccess"></div>
+                    <div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">
+                      <span style="font-size:12px;color:var(--color-fg-dim)">Refresh Token</span>
+                      <button class="btn-ghost btn-sm" onclick="copyJWT('refresh')">Copy</button>
+                    </div>
+                    <div class="jwt-box" id="jwtRawRefresh"></div>
+                  </div>
+                  <div class="tab-pane" id="jwtDecoded">
+                    <div class="jwt-box" id="jwtDecodedBox"></div>
+                  </div>
+                </div>
+
+                <!-- FOCI pane: exchange form, source = currently selected row -->
+                <div class="detail-pane" data-detail-pane="foci">
+                  <p style="font-size:12px;color:var(--color-fg-dim);margin-bottom:12px">
+                    Source = the token selected on the left. Pick a target client ID + scope to
+                    derive a new access token using the family-of-client-IDs trick. The new token
+                    inherits whatever the source already has consented &mdash; FOCI does not re-prompt
+                    the user, so the scope you pick must be something the source identity already
+                    granted (any <code>.default</code> across audiences usually works; explicit Graph
+                    scopes only work if they were granted at the original consent screen).
+                  </p>
+                  <form id="fociForm" autocomplete="off">
+                    <div class="form-grid">
+                      <div class="field full">
+                        <label>Target Client ID <em>*</em></label>
+                        <select id="fociClientId">
+                          <option value="04b07795-8ddb-461a-bbee-02f9e1bf7b46">Azure CLI (FOCI)</option>
+                          <option value="1950a258-227b-4e31-a9cf-717495945fc2">Azure PowerShell (FOCI)</option>
+                          <option value="14d82eec-204b-4c2f-b7e8-296a70dab67e">Microsoft Graph PowerShell (FOCI)</option>
+                          <option value="d3590ed6-52b3-4102-aeff-aad2292ab01c">Microsoft Office (FOCI)</option>
+                          <option value="1fec8e78-bce4-4aaf-ab1b-5451cc387264">Teams (FOCI)</option>
+                          <option value="9ba1a5c7-f17a-4de9-a1f1-6178c8d51223">Edge (FOCI)</option>
+                          <option value="ab9b8c07-8f02-4f72-87fa-80105867a763">OneDrive Sync (FOCI)</option>
+                          <option value="4813382a-8fa7-425e-ab75-3b753aab3abb">Authenticator (FOCI)</option>
+                          <option value="ecd6b820-32c2-49b6-98a6-444530e5a77a">Outlook Desktop (FOCI)</option>
+                          <option value="872cd9fa-d31f-45e0-9eab-6e460a02d1f1">Visual Studio (FOCI)</option>
+                          <option value="custom">Custom&hellip;</option>
+                        </select>
+                        <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
+                          Quota: dev clients high, productivity-app clients (Office · Teams · OneDrive Sync · Outlook Desktop) low.
+                        </div>
+                      </div>
+                      <div class="field full" id="fociCustomClientIdField" style="display:none">
+                        <label>Custom Client ID <em>*</em></label>
+                        <input type="text" id="fociCustomClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                      </div>
+                      <div class="field full">
+                        <label>Scope <em>*</em></label>
+                        <select id="fociScopePreset" onchange="fociScopePresetChange()">
+                          <optgroup label="Audience switch (.default — usually works for FOCI)">
+                            <option value="https://management.azure.com/.default offline_access" selected>Azure Management (.default)</option>
+                            <option value="https://graph.microsoft.com/.default offline_access">Microsoft Graph (.default)</option>
+                            <option value="https://vault.azure.net/.default offline_access">Key Vault (.default)</option>
+                            <option value="https://storage.azure.com/.default offline_access">Azure Storage (.default)</option>
+                            <option value="https://outlook.office365.com/.default offline_access">Outlook / Exchange (.default)</option>
+                            <option value="https://graph.windows.net/.default offline_access">Azure AD Graph (legacy)</option>
+                            <option value="https://api.spaces.skype.com/.default offline_access">Teams Skype API</option>
+                            <option value="https://substrate.office.com/.default offline_access">Substrate (M365 search)</option>
+                          </optgroup>
+                          <optgroup label="Explicit Graph (only if source already granted these)">
+                            <option value="https://graph.microsoft.com/Directory.Read.All offline_access">Graph &mdash; Directory.Read.All</option>
+                            <option value="https://graph.microsoft.com/Directory.Read.All https://graph.microsoft.com/AuditLog.Read.All https://graph.microsoft.com/Policy.Read.All offline_access">Graph &mdash; Directory + AuditLog + Policy</option>
+                            <option value="https://graph.microsoft.com/User.Read.All https://graph.microsoft.com/Group.Read.All offline_access">Graph &mdash; User.Read.All + Group.Read.All</option>
+                          </optgroup>
+                          <option value="custom">Custom&hellip;</option>
+                        </select>
+                        <div style="font-size:11px;color:var(--color-fg-dim);margin-top:4px;font-style:italic">
+                          Tip: to switch audience (e.g. from a Graph token to ARM), use <code>.default</code>.
+                          To get a Graph token with directory perms, the source identity already needs those scopes consented.
+                        </div>
+                      </div>
+                      <div class="field full" id="fociCustomScopeField" style="display:none">
+                        <label>Custom Scope</label>
+                        <input type="text" id="fociCustomScope" placeholder="https://resource.azure.com/.default offline_access" spellcheck="false">
+                      </div>
+                      <div class="field full">
+                        <label>Label <span style="font-weight:400;color:var(--color-fg-dim)">(optional)</span></label>
+                        <input type="text" id="fociLabel" placeholder="e.g. arm-token-from-graph" spellcheck="false">
+                      </div>
+                    </div>
+                    <div class="actions">
+                      <button type="submit" class="btn-primary" id="fociExchangeBtn">Exchange Token</button>
+                      <span class="status" id="fociStatus"><span class="spinner"></span><span id="fociStatusText"></span></span>
+                    </div>
+                  </form>
+
+                  <div id="fociResultCard" style="display:none;margin-top:16px;padding:12px;background:var(--color-bg-2);border:1px solid var(--color-border);border-radius:6px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                      <div style="font-size:12px;font-weight:600;color:var(--color-ok)">&#10003; New token saved to the stored list on the left</div><!-- ✓ kept: status-line semantic -->
+                      <button class="btn-primary btn-sm" id="fociUseTokenBtn" style="font-size:11px" title="Set the new token active for every service panel">Set Active</button>
+                    </div>
+                    <div class="jwt-box" id="fociAccessTokenBox" style="max-height:120px;margin-bottom:8px"></div>
+                    <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--color-fg-dim)">
+                      <span>Expires in <span id="fociExpiresIn" class="mono" style="color:var(--color-fg)"></span></span>
+                      <button class="btn-ghost btn-sm" onclick="fociCopyToken()" style="margin-left:auto">Copy Access Token</button>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </section>
+
+          <!-- RIGHT: Add Token via refresh token -->
+          <section class="identities-add">
+            <header class="panel-head"><h2>Add Token</h2></header>
+            <div class="add-body">
+              <form id="addTokenForm" autocomplete="off">
+                <div class="form-grid">
+                  <div class="field full">
+                    <label>Refresh Token <em>*</em></label>
+                    <input type="password" id="tRefreshToken" data-mono placeholder="0.AROA..." spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Tenant ID <em>*</em></label>
+                    <input type="text" id="tTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                  <div class="field full">
+                    <label>Client ID <em>*</em></label>
+                    <input type="text" id="tClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+                  </div>
+                </div>
+                <div class="actions">
+                  <button type="submit" class="btn-primary" id="addTokenBtn">+ Add Token</button>
+                  <span class="status" id="addTokenStatus">
+                    <span class="spinner"></span>
+                    <span id="addTokenStatusText"></span>
+                  </span>
+                </div>
+              </form>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════ AZURE ENUM ═══════════════════════════════ -->
+    <div class="section" id="sec-compute">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Compute</span>
+        <button type="button" class="btn-primary" id="enumBtn" style="margin-left:auto">Enumerate</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="enumStatus"><span class="spinner"></span><span id="enumStatusText"></span></span>
+      </div>
+      <p class="dim" style="font-size:13px;margin:0 0 14px;">
+        Walks every subscription, lists each resource, then evaluates per-resource permissions and buckets them into critical / high / medium / low. Subscriptions, Key Vaults, and Storage accounts can reach critical; everything else caps at high.
+      </p>
+
+      <!-- standard summary strip — counts populated after a run. -->
+      <div class="entra-summary" id="enumSummary">
+        <div class="entra-summary-item"><div class="count" data-cat="total">&mdash;</div><div class="label">Resources</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="critical">&mdash;</div><div class="label">Critical</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="high">&mdash;</div><div class="label">High</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="medium">&mdash;</div><div class="label">Medium</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="low">&mdash;</div><div class="label">Low</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="admin">&mdash;</div><div class="label">Admin/Owner</div></div>
+        <div class="entra-summary-meta" id="enumSummaryMeta">Last activity: &mdash;</div>
+      </div>
+
+      <!-- Results table (hidden until results arrive) -->
+      <div id="enumResultsCard" style="display:none;">
+        <div class="toolbar">
+          <input type="search" id="enumSearch" placeholder="Filter by name / type / id…">
+          <label class="toolbar-check dim small">
+            <input type="checkbox" id="enumHidelow" checked> Hide low-risk
+          </label>
+          <span style="flex:1"></span>
+          <span class="count-badge" id="enumCount">0</span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('compute','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('compute','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="compute-table">
+            <thead>
+              <tr>
+                <th style="width:104px">Risk</th>
+                <th>Resource</th>
+                <th>Findings</th>
+              </tr>
+            </thead>
+            <tbody id="enumTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Streaming log demoted to collapsible <details> below the table -->
+      <details class="compute-log-details" id="enumLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="enumLogMeta"></span>
+        </summary>
+        <div class="log-box" id="enumLog" role="log" aria-live="polite"></div>
+      </details>
+    </div>
+
+    <!-- ═══════════════════════════════════ LOGIC APPS ══════════════════════════════ -->
+    <div class="section" id="sec-logicapps">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Logic Apps</span>
+        <button class="btn-primary" id="logicappsRunBtn" style="margin-left:auto">Enumerate Logic Apps</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="logicappsStatus"><span class="spinner"></span><span id="logicappsStatusText"></span></span>
+      </div>
+
+      <div class="toolbar" style="margin-bottom:6px">
+        <input type="search" id="logicappsSearch" placeholder="Filter by name / location / trigger…" oninput="filterTable('logicappsTbody',this.value)">
+        <span style="flex:1"></span>
+        <span class="count-badge" id="logicappsCount">0</span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('logicapps','json')" title="Export as JSON">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('logicapps','csv')" title="Export as CSV">CSV</button>
+      </div>
+      <div class="tbl-wrap">
+        <table class="logicapps-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th style="width:90px">State</th>
+              <th style="width:110px">Location</th>
+              <th>Trigger</th>
+              <th>Identity</th>
+              <th style="width:100px">Risk</th>
+              <th style="width:120px">Last change</th>
+            </tr>
+          </thead>
+          <tbody id="logicappsTbody">
+            <tr class="empty-row"><td colspan="7" class="dim" style="text-align:center;padding:20px;font-style:italic">
+              No Logic Apps yet &mdash; hit <strong>Enumerate Logic Apps</strong> above.
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ KV RECON ═════════════════════════════════ -->
+    <div class="section" id="sec-kv">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Key Vault</span>
+        <button class="btn-primary" id="kvRunBtn" form="kvForm" style="margin-left:auto">Enumerate</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="kvStatus">
+          <span class="spinner" id="kvSpinner"></span>
+          <span id="kvStatusText"></span>
+        </span>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <form id="kvForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label>Vault Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional filter)</span></label>
+                <input type="text" id="kvVaultName" placeholder="my-vault" spellcheck="false">
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Results toolbar &mdash; breadcrumb + per-tab exports -->
+      <div class="toolbar" id="kvToolbar">
+        <span class="dim small" id="kvBreadcrumb">No vaults enumerated yet.</span>
+        <span style="flex:1"></span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('kv','json')" title="Export current view as JSON">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('kv','csv')" title="Export current view as CSV">CSV</button>
+      </div>
+
+      <!-- Vaults inline table (click row to drill into Secrets + Certs) -->
+      <div class="card" id="kvVaultsCard" style="display:none">
+        <div class="card-header">
+          <h2>Vaults</h2>
+          <span class="count-badge" id="kvVaultsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Vault</th>
+                  <th>Resource Group</th>
+                  <th>Location</th>
+                  <th style="width:80px">Soft Del</th>
+                  <th style="width:80px">Purge Prot</th>
+                  <th style="width:80px">Secrets</th>
+                  <th style="width:80px">Certs</th>
+                  <th style="width:90px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="kvVaultsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secrets drill-down (set by clicking a vault) -->
+      <div class="card" id="kvSecretsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="kvSecretsTitle">Secrets</h2>
+          <span class="count-badge" id="kvSecretsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th style="width:80px">Enabled</th>
+                  <th style="width:120px">Expires</th>
+                  <th>Content Type</th>
+                  <th style="width:90px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="kvSecretsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Certificates drill-down (set by clicking a vault) -->
+      <div class="card" id="kvCertsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="kvCertsTitle">Certificates</h2>
+          <span class="count-badge" id="kvCertsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Thumbprint</th>
+                  <th style="width:120px">Valid From</th>
+                  <th style="width:120px">Expires</th>
+                  <th>Content Type</th>
+                </tr>
+              </thead>
+              <tbody id="kvCertsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streaming log demoted to collapsible <details> below the tables -->
+      <details class="kv-log-details" id="kvLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="kvLogMeta"></span>
+          <button type="button" class="btn-ghost btn-sm" id="kvClearBtn" onclick="event.stopPropagation()">Clear</button>
+        </summary>
+        <div class="log-box" id="kvLog" role="log" aria-live="polite"></div>
+      </details>
+    </div>
+
+    <!-- ══════════════════════════ STORAGE ══════════════════════════ -->
+    <div class="section" id="sec-storage">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Storage</span>
+        <button type="button" class="btn-primary" id="storageRunBtn" style="margin-left:auto">Enumerate</button>
+      </div>
+
+      <!-- Findings table is the primary surface. Each row's Browse
+           button lazy-loads the containers / blobs / viewer cards
+           further down. -->
+
+      <div class="entra-status-row">
+        <span class="status" id="storageStatus">
+          <span class="spinner" id="storageSpinner"></span>
+          <span id="storageStatusText"></span>
+        </span>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <form id="storageForm" autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label>Storage Account Name <span style="font-weight:400;color:var(--color-fg-dim)">(optional filter)</span></label>
+                <input type="text" id="storageAccountName" placeholder="mystorageaccount" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                  <input type="checkbox" id="storageListBlobs" style="width:auto">
+                  Enumerate blobs within containers (slower, more detailed)
+                </label>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Results toolbar — exports + breadcrumb -->
+      <div class="toolbar" id="storageToolbar">
+        <span class="dim small" id="storageBreadcrumb">No accounts enumerated yet.</span>
+        <span style="flex:1"></span>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storage','json')" title="Export accounts as JSON">JSON</button>
+        <button class="btn-ghost btn-sm" onclick="downloadEntra('storage','csv')" title="Export accounts as CSV">CSV</button>
+      </div>
+
+      <!-- Storage Accounts inline table (Entra-shape: click row to expand) -->
+      <div class="card" id="storageAccountsCard" style="display:none">
+        <div class="card-header">
+          <h2>Storage Accounts</h2>
+          <span class="count-badge" id="storageAccountsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Resource Group</th>
+                  <th>Location</th>
+                  <th>Kind</th>
+                  <th style="width:90px">Public</th>
+                  <th style="width:80px">HTTPS</th>
+                  <th style="width:90px">Containers</th>
+                  <th style="width:80px">Severity</th>
+                </tr>
+              </thead>
+              <tbody id="storageAccountsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Containers drill-down (set by clicking "Browse" on an account) -->
+      <div class="card" id="storageContainersCard" style="display:none">
+        <div class="card-header">
+          <h2 id="storageContainersTitle">Containers</h2>
+          <span class="count-badge" id="storageContainersCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Container</th>
+                  <th style="width:140px">Public Access</th>
+                  <th>Last Modified</th>
+                  <th style="width:90px">Blobs</th>
+                  <th style="width:90px">Browse</th>
+                </tr>
+              </thead>
+              <tbody id="storageContainersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blobs drill-down (only populated if "Enumerate blobs" was checked) -->
+      <div class="card" id="storageBlobsCard" style="display:none">
+        <div class="card-header">
+          <h2 id="storageBlobsTitle">Blobs</h2>
+          <span class="count-badge" id="storageBlobsCount">0</span>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="toolbar" style="padding:10px 16px;">
+            <input type="search" id="storageBlobSearch" placeholder="Filter blobs…">
+          </div>
+          <div class="tbl-wrap entra-table-wrap">
+            <table class="entra-users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th style="width:110px">Size</th>
+                  <th>Content Type</th>
+                  <th style="width:160px">Last Modified</th>
+                  <th style="width:90px">Findings</th>
+                  <th style="width:130px">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="storageBlobsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blob viewer — opens when the operator clicks View on a blob row.
+           Fetches the content via /api/blob/view, runs the same sensitive-
+           data scan Logic Apps uses on action I/O, marks the row + caches
+           the findings so re-navigation re-paints the badge. -->
+      <div class="card" id="storageViewCard" style="display:none;">
+        <div class="card-header">
+          <h2 id="storageViewTitle">Blob Content</h2>
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" id="storageViewClose">&times; Close</button>
+        </div>
+        <div class="card-body">
+          <div id="storageViewLoading" style="display:none;padding:16px;color:var(--color-fg-dim);">
+            <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px"></span> Loading content…
+          </div>
+          <div id="storageViewMeta" style="font-size:11px;color:var(--color-fg-dim);margin-bottom:8px;"></div>
+          <div id="storageViewFindings" style="display:none;margin-bottom:10px"></div>
+          <pre id="storageViewContent" style="background:var(--color-bg-0);padding:12px;border-radius:6px;overflow:auto;max-height:600px;font-size:12px;white-space:pre-wrap;word-break:break-all;border:1px solid var(--color-border);"></pre>
+        </div>
+      </div>
+
+      <!-- Streaming log demoted to collapsible <details> below the table -->
+      <details class="storage-log-details" id="storageLogDetails">
+        <summary>
+          <span>Streaming log</span>
+          <span class="log-meta" id="storageLogMeta"></span>
+          <button type="button" class="btn-ghost btn-sm" id="storageClearBtn" onclick="event.stopPropagation()">Clear</button>
+        </summary>
+        <div class="log-box" id="storageLog" role="log" aria-live="polite"></div>
+      </details>
+
+
+    </div><!-- /sec-storage -->
+
+    <!-- ══════════════════════════ CERT AUTH ══════════════════════════ -->
+    <div class="section certauth-section" id="sec-certauth">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Cert Auth (PFX)</span>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Configuration</h2></div>
+        <div class="card-body">
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Authenticate as an app registration using a stolen PFX certificate (OAuth 2.0 <strong>client credentials</strong> + signed JWT client assertion). The resulting access token is saved to the token store.</p>
+          <form id="certForm" autocomplete="off" enctype="multipart/form-data">
+            <div class="form-grid form-grid-stack">
+              <div class="field full">
+                <label>PFX File <em>*</em></label>
+                <input type="file" id="certPfxFile" accept=".pfx,.p12" style="padding:6px 10px;cursor:pointer">
+              </div>
+              <div class="field">
+                <label>PFX Password <span style="font-weight:400;color:#484f58">(leave blank if none)</span></label>
+                <input type="password" id="certPfxPassword" placeholder="password" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Client ID <em>*</em></label>
+                <input type="text" id="certClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field">
+                <label>Tenant ID <em>*</em></label>
+                <input type="text" id="certTenantId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Scope <em>*</em></label>
+                <select id="certScopePreset" onchange="certScopePresetChange()">
+                  <option value="https://management.azure.com/.default">Azure Management (ARM)</option>
+                  <option value="https://graph.microsoft.com/.default">Microsoft Graph</option>
+                  <option value="https://vault.azure.net/.default">Key Vault</option>
+                  <option value="https://storage.azure.com/.default">Azure Storage</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div class="field full" id="certCustomScopeField" style="display:none">
+                <label>Custom Scope</label>
+                <input type="text" id="certCustomScope" placeholder="https://resource.azure.com/.default" spellcheck="false">
+              </div>
+              <div class="field full">
+                <label>Label <span style="font-weight:400;color:#484f58">(optional — auto-derived from token if blank)</span></label>
+                <input type="text" id="certLabel" placeholder="e.g. corp-app-arm" spellcheck="false">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="certAuthBtn">Authenticate</button>
+              <span class="status" id="certStatus"><span class="spinner"></span><span id="certStatusText"></span></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Result card (hidden until auth succeeds) -->
+      <div class="card" id="certResultCard" style="display:none;margin-top:16px">
+        <div class="card-header"><h2>Token Acquired</h2></div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="field" style="grid-column:1/-1">
+              <label>Saved as</label>
+              <div id="certResultLabel" style="font-size:13px;padding:4px 0;font-family:monospace"></div>
+            </div>
+            <div class="field" style="grid-column:1/-1">
+              <label>Access Token (preview)</label>
+              <div class="jwt-box" id="certAccessTokenBox" style="max-height:120px"></div>
+            </div>
+            <div class="field">
+              <label>Expires In</label>
+              <div id="certExpiresIn" style="font-size:13px;padding:4px 0"></div>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:8px">
+            <button class="btn-ghost" onclick="certCopyToken()">Copy Access Token</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manual command reference card -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <h2>Manual Commands</h2>
+          <span style="font-size:11px;color:var(--muted)">Updates as you fill in the form above</span>
+        </div>
+        <div class="card-body">
+          <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Use these if you prefer to run the authentication manually in PowerShell instead of through the web UI.</p>
+
+          <div style="margin-bottom:16px">
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Microsoft Graph (Connect-MgGraph)</div>
+            <div style="position:relative">
+              <pre id="cmdMgGraph" class="code-block"></pre>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdMgGraph')" title="Copy">Copy</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:16px">
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Azure PowerShell (Connect-AzAccount)</div>
+            <div style="position:relative">
+              <pre id="cmdAzAccount" class="code-block"></pre>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdAzAccount')" title="Copy">Copy</button>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px">Raw REST token request (PowerShell)</div>
+            <div style="position:relative">
+              <pre id="cmdRawRest" class="code-block"></pre>
+              <button class="copy-code-btn" onclick="copyCertCmd('cmdRawRest')" title="Copy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ ENTRA ID (tabbed) ═══════════════════════ -->
+    <div class="section" id="sec-entra">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>Entra ID</span>
+        <button class="btn-primary" id="entraEnumerateAllBtn" style="margin-left:auto">Enumerate All</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="entraStatus"><span class="spinner"></span><span id="entraStatusText"></span></span>
+      </div>
+
+      <!-- standard category summary strip — counts + last-activity stamp -->
+      <div class="entra-summary" id="entraSummary">
+        <div class="entra-summary-item"><div class="count" data-cat="users">—</div><div class="label">Users</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="sps">—</div><div class="label">Service Principals</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="groups">—</div><div class="label">Groups</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="applications">—</div><div class="label">Applications</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="roles">—</div><div class="label">Directory Roles</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="devices">—</div><div class="label">Devices</div></div>
+        <div class="entra-summary-item"><div class="count" data-cat="caps">—</div><div class="label">Conditional Access</div></div>
+        <div class="entra-summary-meta" id="entraSummaryMeta">Last activity: —</div>
+      </div>
+
+      <div class="sv-fn-tabs" id="entraTabs">
+        <button class="sv-ftab sv-ftab-on" data-entra-tab="interesting">Most Interesting</button>
+        <button class="sv-ftab" data-entra-tab="users">Users</button>
+        <button class="sv-ftab" data-entra-tab="sps">Service Principals</button>
+        <button class="sv-ftab" data-entra-tab="groups">Groups</button>
+        <button class="sv-ftab" data-entra-tab="roles">Directory Roles</button>
+        <button class="sv-ftab" data-entra-tab="applications">Applications</button>
+        <button class="sv-ftab" data-entra-tab="devices">Devices</button>
+        <button class="sv-ftab" data-entra-tab="caps">Conditional Access</button>
+        <button class="sv-ftab" data-entra-tab="adminunits">Admin Units</button>
+        <button class="sv-ftab" data-entra-tab="groupowners">Group Owners</button>
+        <button class="sv-ftab" data-entra-tab="oauthgrants">OAuth2 Grants</button>
+        <button class="sv-ftab" data-entra-tab="externalapps">External Apps</button>
+        <button class="sv-ftab" data-entra-tab="shadowadmins">Shadow Admins</button>
+        <button class="sv-ftab" data-entra-tab="tenantpolicy">Tenant Policy</button>
+      </div>
+
+      <!-- MOST INTERESTING — per-category sections  -->
+      <div class="entra-tab-pane active" data-entra-pane="interesting">
+        <div class="toolbar" style="margin-bottom:8px">
+          <span style="font-size:12px;color:var(--color-fg-dim)">
+            Attack-path findings, per-section: who's a high-risk user, which groups have membership-rule abuse surface, which apps declare dangerous Graph permissions, where the shadow-admin paths live.
+          </span>
+          <input type="search" id="interestingSearch" placeholder="Filter findings…" oninput="filterInteresting(this.value)">
+          <span class="count-badge" id="interestingTotal" style="margin-left:auto">0 findings</span>
+        </div>
+        <div class="entra-interesting" id="interestingSections">
+          <div class="dim" style="padding:24px;text-align:center;font-style:italic">
+            No findings yet — hit <strong>Enumerate All</strong> above.
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS (Entra Users layout) -->
+      <div class="entra-tab-pane" data-entra-pane="users">
+        <div class="toolbar">
+          <input type="search" id="usersSearch" placeholder="Filter..." oninput="filterTable('usersBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('users','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('users','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table class="entra-users-table">
+            <thead>
+              <tr>
+                <th>UPN</th>
+                <th>Display name</th>
+                <th>Title</th>
+                <th style="width:80px">Type</th>
+                <th style="width:80px">Risk</th>
+                <th>Roles</th>
+                <th style="width:110px">Last sign-in</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SERVICE PRINCIPALS -->
+      <div class="entra-tab-pane" data-entra-pane="sps">
+        <div class="toolbar">
+          <input type="search" id="spsSearch" placeholder="Filter..." oninput="filterTable('spsBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('sps','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('sps','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>App ID</th><th>Type</th><th>Enabled</th><th>Audience</th><th>Reply URLs</th><th>Created</th></tr></thead>
+            <tbody id="spsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- GROUPS (mirrors standard GroupsTable: Display name / Type / Flags / Membership rule / Description) -->
+      <div class="entra-tab-pane" data-entra-pane="groups">
+        <div class="toolbar">
+          <input type="search" id="groupsSearch" placeholder="Filter by name / oid / rule…" oninput="filterTable('groupsBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('groups','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('groups','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table class="entra-users-table">
+            <thead>
+              <tr>
+                <th>Display name</th>
+                <th style="width:90px">Type</th>
+                <th>Flags</th>
+                <th>Membership rule</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody id="groupsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- DIRECTORY ROLES -->
+      <div class="entra-tab-pane" data-entra-pane="roles">
+        <div class="toolbar">
+          <input type="search" id="rolesSearch" placeholder="Filter..." oninput="filterTable('rolesBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('roles','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('roles','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Role</th><th>Description</th><th>Members</th></tr></thead>
+            <tbody id="rolesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- APPLICATIONS -->
+      <div class="entra-tab-pane" data-entra-pane="applications">
+        <div class="toolbar">
+          <input type="search" id="appsSearch" placeholder="Filter..." oninput="filterTable('appsBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('applications','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('applications','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>App ID</th><th>Sign-in Audience</th><th>Publisher Domain</th><th>Created</th></tr></thead>
+            <tbody id="appsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- DEVICES -->
+      <div class="entra-tab-pane" data-entra-pane="devices">
+        <div class="toolbar">
+          <input type="search" id="devicesSearch" placeholder="Filter..." oninput="filterTable('devicesBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('devices','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('devices','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>OS</th><th>Version</th><th>Compliant</th><th>Managed</th><th>Trust Type</th><th>Last Sign-in</th></tr></thead>
+            <tbody id="devicesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CONDITIONAL ACCESS -->
+      <div class="entra-tab-pane" data-entra-pane="caps">
+        <div class="toolbar">
+          <input type="search" id="capsSearch" placeholder="Filter..." oninput="filterTable('capsBody',this.value)">
+          <span style="flex:1"></span>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('caps','json')" title="Export as JSON">JSON</button>
+          <button class="btn-ghost btn-sm" onclick="downloadEntra('caps','csv')" title="Export as CSV">CSV</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Display Name</th><th>State</th><th>Include Users</th><th>Include Apps</th><th>Grant Controls</th><th>Created</th></tr></thead>
+            <tbody id="capsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ADMIN UNITS — scoped role assignment containers -->
+      <div class="entra-tab-pane" data-entra-pane="adminunits">
+        <div class="toolbar">
+          <input type="search" id="adminunitsSearch" placeholder="Filter by name / rule…" oninput="filterTable('adminunitsBody',this.value)">
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Display name</th><th>Type</th><th>Visibility</th><th>Membership rule</th><th>Description</th></tr></thead>
+            <tbody id="adminunitsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- GROUP OWNERS — owners of high-signal groups -->
+      <div class="entra-tab-pane" data-entra-pane="groupowners">
+        <div class="toolbar">
+          <input type="search" id="groupownersSearch" placeholder="Filter by group / owner…" oninput="filterTable('groupownersBody',this.value)">
+          <span class="dim small" style="margin-left:auto">Bounded to ≤60 high-signal groups (admin-pattern, dynamic, public M365)</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Group</th><th>Group type</th><th>Owners</th></tr></thead>
+            <tbody id="groupownersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- OAUTH2 GRANTS — delegated permission consents -->
+      <div class="entra-tab-pane" data-entra-pane="oauthgrants">
+        <div class="toolbar">
+          <input type="search" id="oauthgrantsSearch" placeholder="Filter by scope / client / resource…" oninput="filterTable('oauthgrantsBody',this.value)">
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Consent</th><th>Client</th><th>Resource</th><th>Scope</th><th>Principal</th></tr></thead>
+            <tbody id="oauthgrantsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- EXTERNAL APPS — third-party SPs (appOwnerOrganizationId ≠ tenant) -->
+      <div class="entra-tab-pane" data-entra-pane="externalapps">
+        <div class="toolbar">
+          <input type="search" id="externalappsSearch" placeholder="Filter…" oninput="filterTable('externalappsBody',this.value)">
+          <span class="dim small" style="margin-left:auto">Filtered view of Service Principals where the publisher tenant ≠ this tenant</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Display name</th><th>App ID</th><th>Audience</th><th>Publisher tenant</th><th>Type</th><th>Created</th></tr></thead>
+            <tbody id="externalappsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SHADOW ADMINS — composite of non-role privilege paths -->
+      <div class="entra-tab-pane" data-entra-pane="shadowadmins">
+        <div class="toolbar">
+          <input type="search" id="shadowadminsSearch" placeholder="Filter…" oninput="filterTable('shadowadminsBody',this.value)">
+          <span class="dim small" style="margin-left:auto">Composite — dynamic groups w/ admin rules, owners of admin-pattern groups, SPs in tier-0 roles</span>
+        </div>
+        <div class="tbl-wrap entra-table-wrap">
+          <table>
+            <thead><tr><th>Kind</th><th>Principal</th><th>Capability</th><th>Why</th></tr></thead>
+            <tbody id="shadowadminsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TENANT POLICY — authorizationPolicy + guest invite posture -->
+      <div class="entra-tab-pane" data-entra-pane="tenantpolicy">
+        <div class="toolbar">
+          <span style="font-size:12px;color:var(--color-fg-dim)">Tenant-wide default permissions, guest invite posture, and SSPR/MSOL toggles. Most impactful settings tinted.</span>
+        </div>
+        <div id="tenantpolicyBody" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ ONEDRIVE ═════════════════════════════════ -->
+    <div class="section" id="sec-onedrive">
+      <div class="page-title" style="display:flex;align-items:center;gap:14px">
+        <span>OneDrive Files</span>
+        <button class="btn-primary" id="onedriveRunBtn" style="margin-left:auto">Enumerate</button>
+      </div>
+      <div class="entra-status-row">
+        <span class="status" id="onedriveStatus"><span class="spinner"></span><span id="onedriveStatusText"></span></span>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="onedriveSearch" placeholder="Filter..." oninput="filterTable('onedriveBody',this.value)">
+        <span class="count-badge" id="onedriveCount">0 results</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Last Modified</th><th>View</th><th>Download</th></tr></thead>
+          <tbody id="onedriveBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ FOCI ═══════════════════════════════════════════ -->
+
+    <!-- ═══════════════════════════════════ RESOURCES ═══════════════════════════════════════════ -->
+    <div class="section" id="sec-resources">
+      <header class="resources-header">
+        <h1>Resources</h1>
+        <p class="dim">Per-function documentation.</p>
+      </header>
+      <div class="resources-layout">
+        <aside class="resources-list">
+          <div class="resources-search-wrap">
+            <input class="resources-search" id="resourcesSearch" type="search" placeholder="Search docs (title + content)…" spellcheck="false">
+            <button type="button" class="resources-search-clear" id="resourcesSearchClear" title="Clear">&times;</button>
+          </div>
+          <div id="resourcesNav"><!-- Filled by app.js initResources() --></div>
+        </aside>
+        <article class="resources-body" id="resourcesBody">
+          <!-- Filled by app.js when a topic is selected -->
+        </article>
+      </div>
+    </div>
+
+    <!-- Dev Log section removed per user request. The window.devLog
+         event capture in app.js continues to ring-buffer fetches +
+         nav events + JS errors silently in memory; only the UI
+         surface is gone. -->
+  </div><!-- .content -->
+</div><!-- .app -->
+
+<script src="/app.js"></script>
+</body>
+</html>
