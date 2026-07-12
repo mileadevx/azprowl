@@ -102,7 +102,7 @@ go version
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/0xDanje/azprowl.git
+git clone https://github.com/GonePhishing402/azprowl.git
 cd azprowl
 go build -o azprowl.exe ./cmd/azprowl
 .\azprowl.exe
@@ -111,7 +111,7 @@ go build -o azprowl.exe ./cmd/azprowl
 ### Linux / macOS
 
 ```bash
-git clone https://github.com/0xDanje/azprowl.git
+git clone https://github.com/GonePhishing402/azprowl.git
 cd azprowl
 go build -o azprowl ./cmd/azprowl
 ./azprowl
